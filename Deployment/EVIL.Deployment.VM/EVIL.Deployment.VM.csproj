@@ -29,18 +29,16 @@
   <ItemGroup>
     <ProjectReference Include="..\EVIL.Deployment.Core\EVIL.Deployment.Core.csproj" />
 
-    <ProjectReference Include="..\..\EVIL\VM\EVIL.VM.Runtime\EVIL.VM.Runtime.csproj"
-                      PrivateAssets="all" />
+    <ProjectReference Include="..\..\EVIL\SVM\EVIL.SVM.Runtime\EVIL.SVM.Runtime.csproj" PrivateAssets="all" />
     
-    <ProjectReference Include="..\..\EVIL\VM\EVIL.VM\EVIL.VM.csproj"
-                      PrivateAssets="all" />
+    <ProjectReference Include="..\..\EVIL\SVM\EVIL.SVM\EVIL.SVM.csproj" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
     <Content Include="..\..\Shared\artwork\evil_logo.png" PackagePath="\" />
     <Content Include="..\..\Shared\docs\nuget.readme.md" PackagePath="\" />
     
-    <Content Include="$(OutDir)EVIL.VM.dll" PackagePath="lib\$(TargetFramework)\EVIL.VM.dll"/>
-    <Content Include="$(OutDir)EVIL.VM.Runtime.dll" PackagePath="lib\$(TargetFramework)\EVIL.VM.Runtime.dll"/>
+    <Content Include="$(OutDir)EVIL.SVM.dll" PackagePath="lib\$(TargetFramework)\EVIL.SVM.dll"/>
+    <Content Include="$(OutDir)EVIL.SVM.Runtime.dll" PackagePath="lib\$(TargetFramework)\EVIL.SVM.Runtime.dll"/>
   </ItemGroup>
 </Project>

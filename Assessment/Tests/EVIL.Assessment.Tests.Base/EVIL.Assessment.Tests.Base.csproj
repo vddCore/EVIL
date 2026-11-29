@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\EVIL\VM\EVIL.VM\EVIL.VM.csproj" />
+    <ProjectReference Include="..\..\..\EVIL\SVM\EVIL.SVM\EVIL.SVM.csproj" />
     <ProjectReference Include="..\..\..\EVIL\Core\EVIL.Core.Grammar\EVIL.Core.Grammar.csproj" />
   </ItemGroup>
 </Project>

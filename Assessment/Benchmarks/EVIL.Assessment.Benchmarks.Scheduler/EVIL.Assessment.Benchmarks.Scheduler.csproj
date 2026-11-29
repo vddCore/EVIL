@@ -6,6 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\EVIL\VM\EVIL.VM\EVIL.VM.csproj" />
+    <ProjectReference Include="..\..\..\EVIL\SVM\EVIL.SVM\EVIL.SVM.csproj" />
   </ItemGroup>
 </Project>

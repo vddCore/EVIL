@@ -8,11 +8,11 @@ using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using EVIL.VM.ExecutionEngine;
-using EVIL.VM.ExecutionEngine.Concurrency;
-using EVIL.VM.ExecutionEngine.Diagnostics;
-using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
-using EVIL.VM.TranslationEngine;
+using EVIL.SVM.ExecutionEngine;
+using EVIL.SVM.ExecutionEngine.Concurrency;
+using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
+using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Concurrency;
 
 internal static class Program

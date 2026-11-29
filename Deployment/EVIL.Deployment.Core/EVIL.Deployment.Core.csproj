@@ -38,7 +38,6 @@
     <Content Include="..\..\Shared\artwork\evil_logo.png" PackagePath="\" />
     <Content Include="..\..\Shared\docs\nuget.readme.md" PackagePath="\" />
 
-    <Content Include="$(OutDir)EVIL.Core.Common.dll" PackagePath="lib\$(TargetFramework)\EVIL.Core.Common.dll" />
     <Content Include="$(OutDir)EVIL.Core.Grammar.dll" PackagePath="lib\$(TargetFramework)\EVIL.Core.Grammar.dll" />
     <Content Include="$(OutDir)EVIL.Core.Lexical.dll" PackagePath="lib\$(TargetFramework)\EVIL.Core.Lexical.dll" />
     <Content Include="$(OutDir)EVIL.Core.Analysis.dll" PackagePath="lib\$(TargetFramework)\EVIL.Core.Analysis.dll" />

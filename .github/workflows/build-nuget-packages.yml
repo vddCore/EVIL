@@ -36,12 +36,12 @@ jobs:
         Configuration: ${{ matrix.configuration }}
 
     - name: Run language tests (code optimizations disabled)
-      working-directory: Assessment/Tests/EVIL.Assessment.Tests.VM.Language/bin/${{ matrix.configuration }}/net9.0
-      run: dotnet EVIL.Assessment.Tests.VM.Language.dll tests --fail-on-compiler-errors --fail-on-test-errors
+      working-directory: Assessment/Tests/SVM/EVIL.Assessment.Tests.SVM.Language/bin/${{ matrix.configuration }}/net9.0
+      run: dotnet EVIL.Assessment.Tests.SVM.Language.dll tests --fail-on-compiler-errors --fail-on-test-errors
       
     - name: Run language tests (code optimizations enabled)
-      working-directory: Assessment/Tests/EVIL.Assessment.Tests.VM.Language/bin/${{ matrix.configuration }}/net9.0
-      run: dotnet EVIL.Assessment.Tests.VM.Language.dll tests --fail-on-compiler-errors --fail-on-test-errors -o
+      working-directory: Assessment/Tests/SVM/EVIL.Assessment.Tests.SVM.Language/bin/${{ matrix.configuration }}/net9.0
+      run: dotnet EVIL.Assessment.Tests.SVM.Language.dll tests --fail-on-compiler-errors --fail-on-test-errors -o
     
     - name: Create NuGet packages
       run: |
