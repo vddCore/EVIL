@@ -22,7 +22,5 @@ public partial class Compiler
             OpCode.RETRY,
             BlockProtector
         );
-        
-        _isUnreachable = true;
     }
 }

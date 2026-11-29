@@ -10,11 +10,7 @@ public partial class Compiler
         Line = node.Line;
         Column = node.Column;
 
-        if (node is Expression expression)
-        {
-            node = expression.Reduce();
-        }
-        else if (node is Statement stmt and not BlockStatement)
+        if (node is Statement stmt and not BlockStatement)
         {
             MarkStatementBoundary(stmt);
         }

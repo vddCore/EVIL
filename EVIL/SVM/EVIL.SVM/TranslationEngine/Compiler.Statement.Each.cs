@@ -93,11 +93,7 @@ public partial class Compiler
                 }
 
                 Visit(eachStatement.Statement);
-                
-                if (!_isUnreachable)
-                {
-                    Chunk.CodeGenerator.Emit(OpCode.JUMP, Loop.StartLabel);
-                }
+                Chunk.CodeGenerator.Emit(OpCode.JUMP, Loop.StartLabel);
                 
                 Chunk.UpdateLabel(Loop.EndLabel, Chunk.CodeGenerator.IP);
                 Chunk.CodeGenerator.Emit(OpCode.EEND);

@@ -35,18 +35,6 @@ public class CompilerDiagnosticTests
         return ((ICollection)field!.GetValue(compiler)!).Count;
     }
 
-    private static object? GetCompilerField(Compiler compiler, string fieldName)
-    {
-        var field = typeof(Compiler)
-            .GetField(
-                fieldName,
-                BindingFlags.Instance 
-                | BindingFlags.NonPublic
-            );
-        
-        return field!.GetValue(compiler);
-    }
-
     [Test]
     public void Compiler_ThrowingNestedVisitor_RestoresTemporaryStateAndCanBeReused()
     {
@@ -60,7 +48,6 @@ public class CompilerDiagnosticTests
         GetCompilerCollectionCount(compiler, "_chunks").ShouldBe(0);
         GetCompilerCollectionCount(compiler, "_closedScopes").ShouldBe(0);
         GetCompilerCollectionCount(compiler, "_loopDescent").ShouldBe(0);
-        GetCompilerField(compiler, "_isUnreachable").ShouldBe(false);
 
         var recoveredChunk = compiler.Compile("fn recovered() -> 1;", "recovered.vil");
         recoveredChunk.SubChunks.Select(chunk => chunk.Name).ShouldContain("recovered");

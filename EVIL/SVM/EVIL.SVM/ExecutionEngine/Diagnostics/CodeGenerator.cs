@@ -398,6 +398,16 @@ public sealed class CodeGenerator : IDisposable
         _writer.Write(labelId);
     }
 
+    internal void ResetAfterRewrite(int codeLength)
+    {
+        _opCodeAddresses.Clear();
+        _jumpFixups.Clear();
+        
+        _nextOperandIsJumpFixup = false;
+        
+        _code.Position = codeLength;
+    }
+
     public void Emit(bool value)
         => _writer.Write(value);
 

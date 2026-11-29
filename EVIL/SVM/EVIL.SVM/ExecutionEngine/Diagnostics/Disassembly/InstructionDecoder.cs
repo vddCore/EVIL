@@ -12,9 +12,15 @@ public static class InstructionDecoder
     public static ChunkDisassembly Decode(Chunk chunk)
     {
         ArgumentNullException.ThrowIfNull(chunk);
+        return Decode(chunk, chunk.Code);
+    }
 
-        var code = chunk.Code;
-        var reader = chunk.SpawnCodeReader();
+    public static ChunkDisassembly Decode(Chunk chunk, byte[] code)
+    {
+        ArgumentNullException.ThrowIfNull(chunk);
+        ArgumentNullException.ThrowIfNull(code);
+
+        var reader = new CodeReader(code);
         var instructions = new List<Instruction>();
         var jumpTargets = new HashSet<int>();
 
@@ -74,6 +80,8 @@ public static class InstructionDecoder
         var opCodeByte = reader.ReadByte();
         var opCode = (OpCode)opCodeByte;
         var operands = new List<InstructionOperand>();
+        var branchTargets = new List<InstructionBranchTarget>();
+        
         string? annotation = null;
         int? targetOffset = null;
 
@@ -403,9 +411,17 @@ public static class InstructionDecoder
             case OpCode.NJMP:
             case OpCode.VJMP:
             {
+                var operandOffset = (int)reader.IP - startIp;
                 var target = reader.ReadInt32();
                 targetOffset = target;
+                
                 jumpTargets.Add(target);
+                branchTargets.Add(
+                    new InstructionBranchTarget(
+                        operandOffset,
+                        target
+                    )
+                );
 
                 var delta = target - startIp;
                 var sign = delta >= 0 ? "+" : "";
@@ -443,9 +459,17 @@ public static class InstructionDecoder
 
             case OpCode.SWITCH:
             {
+                var defaultOperandOffset = (int)reader.IP - startIp;
                 var defaultIp = reader.ReadInt32();
                 var count = reader.ReadInt32();
+                
                 jumpTargets.Add(defaultIp);
+                branchTargets.Add(
+                    new InstructionBranchTarget(
+                        defaultOperandOffset,
+                        defaultIp
+                    )
+                );
 
                 operands.Add(new InstructionOperand(
                     OperandKind.JumpTargetAddress,
@@ -501,8 +525,16 @@ public static class InstructionDecoder
                             break;
                     }
 
+                    var targetOperandOffset = (int)reader.IP - startIp;
                     var caseTargetIp = reader.ReadInt32();
+                    
                     jumpTargets.Add(caseTargetIp);
+                    branchTargets.Add(
+                        new InstructionBranchTarget(
+                            targetOperandOffset,
+                            caseTargetIp
+                        )
+                    );
 
                     operands.Add(new InstructionOperand(
                         OperandKind.SwitchTableRef,
@@ -764,6 +796,7 @@ public static class InstructionDecoder
             RawBytes = rawBytes,
             Mnemonic = opCode.ToString(),
             Operands = operands,
+            BranchTargets = branchTargets,
             TargetOffset = targetOffset,
             SymbolicAnnotation = annotation,
             Statement = stmt,

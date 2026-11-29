@@ -10,20 +10,6 @@ public partial class Compiler
 {
     protected override void Visit(BinaryExpression binaryExpression)
     {
-        var reduced = binaryExpression.Reduce();
-        if (reduced != binaryExpression)
-        {
-            if (reduced is BinaryExpression reducedBinary)
-            {
-                binaryExpression = reducedBinary;
-            }
-            else
-            {
-                Visit(reduced);
-                return;
-            }
-        }
-
         if (binaryExpression.Type == BinaryOperationType.LogicalAnd)
         {
             EmitLogicalAnd(binaryExpression);
@@ -198,7 +184,6 @@ public partial class Compiler
 
         Visit(binaryExpression.Left);
         
-        // if it's a table then can't afford to short circuit - __land exists.
         Chunk.CodeGenerator.Emit(OpCode.DUP);
         Chunk.CodeGenerator.Emit(OpCode.TYPE);
         Chunk.CodeGenerator.Emit(OpCode.LDTYPE, (byte)DynamicValueType.Table);
@@ -228,7 +213,6 @@ public partial class Compiler
 
         Visit(binaryExpression.Left);
 
-        // same as above but __lor exists.
         Chunk.CodeGenerator.Emit(OpCode.DUP);
         Chunk.CodeGenerator.Emit(OpCode.TYPE);
         Chunk.CodeGenerator.Emit(OpCode.LDTYPE, (byte)DynamicValueType.Table);

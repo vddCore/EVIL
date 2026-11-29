@@ -3,6 +3,7 @@ namespace EVIL.SVM.TranslationEngine;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using EVIL.Core.Analysis;
 using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar;
@@ -14,6 +15,8 @@ using EVIL.Core.Grammar.AST.Statements;
 using EVIL.Core.Lexical;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.TranslationEngine.Diagnostics;
+using EVIL.SVM.TranslationEngine.Optimization;
+using EVIL.SVM.TranslationEngine.Optimization.Optimizers;
 using EVIL.SVM.TranslationEngine.Repl;
 using EVIL.SVM.TranslationEngine.Scoping;
 using EVIL.VM.VIK.TypeSystem;
@@ -22,7 +25,6 @@ using DynamicValueType = EVIL.VM.VIK.TypeSystem.DynamicValueType;
 public partial class Compiler : AstVisitor
 {
     private Chunk _rootChunk = null!;
-    private bool _isUnreachable;
     private Dictionary<string, Symbol>? _replSymbols;
     private ExpressionStatement? _replExpressionStatement;
 
@@ -132,7 +134,6 @@ public partial class Compiler : AstVisitor
     {
         CurrentFileName = fileName;
         HasReplResult = false;
-        _isUnreachable = false;
         _closedScopes.Clear();
         _chunks.Clear();
 
@@ -141,7 +142,21 @@ public partial class Compiler : AstVisitor
             AnalyzerDriver.Analyze(programNode, CurrentFileName, Log);
         }
 
-        return InRootChunkDo(() => Visit(programNode));
+        var chunk = InRootChunkDo(
+            () => Visit(programNode)
+        );
+        
+        if (Options.OptimizeCodeGeneration)
+        {
+            var optimizers = DefaultBytecodeOptimizers
+                .Create()
+                .Concat(Options.BytecodeOptimizers);
+            
+            new BytecodeOptimizerPipeline(optimizers)
+                .Optimize(chunk);
+        }
+
+        return chunk;
     }
 
     public Chunk CompileForRepl(
@@ -195,14 +210,6 @@ public partial class Compiler : AstVisitor
     private void OnChunkOpCodeEmitted(int ip, OpCode opCode)
         => Chunk.DebugDatabase.AddDebugRecord(Line, ip);
 
-    private void OnChunkLabelUpdated(int labelId, int ip)
-    {
-        if (Chunk.IsLabelTargeted(labelId))
-        {
-            _isUnreachable = false;
-        }
-    }
-
     private Chunk InRootChunkDo(Action action)
     {
         var sourceName = Path.GetFileName(CurrentFileName.Replace('\\', Path.DirectorySeparatorChar));
@@ -213,13 +220,10 @@ public partial class Compiler : AstVisitor
         _rootChunk = new Chunk(chunkName);
         _rootChunk.DebugDatabase.DefinedInFile = CurrentFileName;
         _rootChunk.CodeGenerator.OpCodeEmitted = OnChunkOpCodeEmitted;
-        _rootChunk.LabelUpdated = OnChunkLabelUpdated;
 
-        var wasUnreachable = _isUnreachable;
         _chunks.Push(_rootChunk);
         try
         {
-            _isUnreachable = false;
             InNewClosedScopeDo(action);
             FinalizeChunk();
 
@@ -228,7 +232,6 @@ public partial class Compiler : AstVisitor
         finally
         {
             _chunks.Pop();
-            _isUnreachable = wasUnreachable;
         }
     }
 
@@ -264,10 +267,6 @@ public partial class Compiler : AstVisitor
         var result = Chunk.AllocateAnonymousSubChunk();
         result.SubChunk.DebugDatabase.DefinedInFile = CurrentFileName;
         result.SubChunk.CodeGenerator.OpCodeEmitted = OnChunkOpCodeEmitted;
-        result.SubChunk.LabelUpdated = OnChunkLabelUpdated;
-
-        var wasUnreachable = _isUnreachable;
-        _isUnreachable = false;
 
         _chunks.Push(result.SubChunk);
         try
@@ -277,7 +276,6 @@ public partial class Compiler : AstVisitor
         finally
         {
             _chunks.Pop();
-            _isUnreachable = wasUnreachable;
         }
 
         return result.Id;
@@ -299,10 +297,6 @@ public partial class Compiler : AstVisitor
         );
         result.SubChunk.DebugDatabase.DefinedInFile = CurrentFileName;
         result.SubChunk.CodeGenerator.OpCodeEmitted = OnChunkOpCodeEmitted;
-        result.SubChunk.LabelUpdated = OnChunkLabelUpdated;
-
-        var wasUnreachable = _isUnreachable;
-        _isUnreachable = false;
 
         _chunks.Push(result.SubChunk);
         try
@@ -312,7 +306,6 @@ public partial class Compiler : AstVisitor
         finally
         {
             _chunks.Pop();
-            _isUnreachable = wasUnreachable;
         }
 
         return result.Id;

@@ -198,6 +198,50 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         DefinedInFile = string.Empty;
     }
 
+    internal void RemapInstructionOffsets(
+        IReadOnlyDictionary<int, int> offsetMap,
+        int codeLength)
+    {
+        var lineRecords = _records
+            .SelectMany(record => record.Value.Select(ip => (record.Key, IP: ip)))
+            .OrderBy(record => record.IP)
+            .ToArray();
+        var statementRecords = _statementRecords.Values
+            .OrderBy(record => record.IP)
+            .ToArray();
+
+        _records.Clear();
+        _statementRecords.Clear();
+        _lineRecords.Clear();
+
+        foreach (var (line, ip) in lineRecords)
+        {
+            if (offsetMap.TryGetValue(ip, out var newIp) && (uint)newIp < (uint)codeLength)
+            {
+                AddDebugRecord(line, newIp);
+            }
+        }
+
+        foreach (var statement in statementRecords)
+        {
+            if (!offsetMap.TryGetValue(statement.IP, out var newIp)
+                || (uint)newIp >= (uint)codeLength
+                || _statementRecords.ContainsKey(newIp))
+            {
+                continue;
+            }
+
+            AddStatementRecord(
+                newIp,
+                statement.Line,
+                statement.Column,
+                statement.EndLine,
+                statement.EndColumn,
+                statement.IsStepBoundary
+            );
+        }
+    }
+
     internal void Serialize(
         BinaryWriter bw,
         Action<BinaryWriter, string> writeString,

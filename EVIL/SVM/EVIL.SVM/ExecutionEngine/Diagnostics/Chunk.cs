@@ -1,6 +1,7 @@
 namespace EVIL.SVM.ExecutionEngine.Diagnostics;
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -9,6 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
+using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.VM.VIK.TypeSystem;
 
 public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValueExtension
@@ -154,7 +156,9 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     public Chunk(string name, byte[] code)
     {
         _cachedCode = code;
-        _code = new MemoryStream(code, 0, code.Length, true, true);
+        _code = new MemoryStream(code.Length);
+        _code.Write(code);
+        _code.Position = 0;
         _labels = new List<int>();
         _attributes = new List<ChunkAttribute>();
         _parameterInitializers = new Dictionary<int, DynamicValue>();
@@ -184,7 +188,9 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     public Chunk(string name, byte[] code, string[] stringConstants)
     {
         _cachedCode = code;
-        _code = new MemoryStream(code, 0, code.Length, true, true);
+        _code = new MemoryStream(code.Length);
+        _code.Write(code);
+        _code.Position = 0;
         _labels = new List<int>();
         _attributes = new List<ChunkAttribute>();
         _parameterInitializers = new Dictionary<int, DynamicValue>();
@@ -214,7 +220,9 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     public Chunk(string name, byte[] code, StringPool stringPool)
     {
         _cachedCode = code;
-        _code = new MemoryStream(code, 0, code.Length, true, true);
+        _code = new MemoryStream(code.Length);
+        _code.Write(code);
+        _code.Position = 0;
         _labels = new List<int>();
         _attributes = new List<ChunkAttribute>();
         _parameterInitializers = new Dictionary<int, DynamicValue>();
@@ -353,6 +361,87 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     {
         BackpatchLabels();
         return _code.ToArray();
+    }
+
+    internal void RewriteCode(byte[] code, IReadOnlyDictionary<int, int> offsetMap)
+    {
+        var rewrittenCode = (byte[])code.Clone();
+        var disassembly = InstructionDecoder.Decode(this, rewrittenCode);
+
+        foreach (var instruction in disassembly.Instructions)
+        {
+            foreach (var branchTarget in instruction.BranchTargets)
+            {
+                if (!offsetMap.TryGetValue(branchTarget.TargetOffset, out var newTarget))
+                {
+                    throw new InvalidOperationException(
+                        $"Bytecode rewrite target {branchTarget.TargetOffset} is not an instruction boundary."
+                    );
+                }
+
+                BinaryPrimitives.WriteInt32LittleEndian(
+                    rewrittenCode.AsSpan(
+                        instruction.Offset + branchTarget.OperandOffset,
+                        sizeof(int)
+                    ),
+                    newTarget
+                );
+            }
+        }
+
+        var remappedLabels = new int[_labels.Count];
+        for (var i = 0; i < _labels.Count; i++)
+        {
+            remappedLabels[i] = RemapOffset(_labels[i], offsetMap);
+        }
+
+        var remappedRegions = new (int Start, int End, int Handler)[_protectedRegions.Count];
+        for (var i = 0; i < _protectedRegions.Count; i++)
+        {
+            var region = _protectedRegions[i];
+            remappedRegions[i] = (
+                RemapOffset(region.BodyStartAddress, offsetMap),
+                RemapOffset(region.BodyEndAddress, offsetMap),
+                RemapOffset(region.HandlerAddress, offsetMap)
+            );
+        }
+
+        DebugDatabase.RemapInstructionOffsets(offsetMap, rewrittenCode.Length);
+
+        _code.SetLength(0);
+        _code.Position = 0;
+        _code.Write(rewrittenCode);
+        _code.Position = rewrittenCode.Length;
+        _cachedCode = rewrittenCode;
+
+        for (var i = 0; i < _labels.Count; i++)
+        {
+            _labels[i] = remappedLabels[i];
+        }
+
+        for (var i = 0; i < _protectedRegions.Count; i++)
+        {
+            _protectedRegions[i].BodyStartAddress = remappedRegions[i].Start;
+            _protectedRegions[i].BodyEndAddress = remappedRegions[i].End;
+            _protectedRegions[i].HandlerAddress = remappedRegions[i].Handler;
+        }
+
+        _switchTables.Clear();
+        _propertyInlineCaches = null;
+        _labelsBackpatched = true;
+        CodeGenerator.ResetAfterRewrite(rewrittenCode.Length);
+    }
+
+    private static int RemapOffset(int offset, IReadOnlyDictionary<int, int> offsetMap)
+    {
+        if (offsetMap.TryGetValue(offset, out var remappedOffset))
+        {
+            return remappedOffset;
+        }
+
+        throw new InvalidOperationException(
+            $"Bytecode rewrite offset {offset} is not an instruction boundary."
+        );
     }
 
     public CodeReader SpawnCodeReader()

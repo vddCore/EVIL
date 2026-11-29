@@ -13,6 +13,7 @@ public sealed class Instruction
     public required string Mnemonic { get; init; }
     public required IReadOnlyList<InstructionOperand> Operands { get; init; }
     public required ReadOnlyMemory<byte> RawBytes { get; init; }
+    public IReadOnlyList<InstructionBranchTarget> BranchTargets { get; init; } = Array.Empty<InstructionBranchTarget>();
 
     public string? Label { get; internal set; }
     public int? TargetOffset { get; init; }

@@ -49,16 +49,12 @@ public partial class Compiler
             _rootChunk
         ) && _replExpressionStatement != null;
 
-        if (!_isUnreachable)
+        if (!returnsReplExpression)
         {
-            if (!returnsReplExpression)
-            {
-                Chunk.CodeGenerator.Emit(OpCode.LDNIL);
-            }
-
-            Chunk.CodeGenerator.Emit(OpCode.RET);
+            Chunk.CodeGenerator.Emit(OpCode.LDNIL);
         }
 
+        Chunk.CodeGenerator.Emit(OpCode.RET);
         Chunk.BackpatchLabels();
     }
         

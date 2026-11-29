@@ -10,35 +10,7 @@ public partial class Compiler
     {
         if (indexerExpression.IsConditional)
         {
-            var isPartOfOuterChain = false;
-            int endIndexerLabel = 0;
-
-            if (Options.OptimizeCodeGeneration 
-                && indexerExpression.Parent is IndexerExpression outer 
-                && outer.IsConditional 
-                && outer.Indexable == indexerExpression)
-            {
-                var root = outer;
-                while (root.Parent is IndexerExpression p 
-                       && p.IsConditional 
-                       && p.Indexable == root)
-                {
-                    root = p;
-                }
-
-                if (root.HasTag("safe_nav_end_label"))
-                {
-                    isPartOfOuterChain = true;
-                    endIndexerLabel = root.GetTag<int>("safe_nav_end_label");
-                }
-            }
-
-            if (!isPartOfOuterChain)
-            {
-                endIndexerLabel = Chunk.CreateLabel();
-                indexerExpression.SetTag("safe_nav_end_label", endIndexerLabel);
-            }
-
+            var endIndexerLabel = Chunk.CreateLabel();
             var indexLabel = Chunk.CreateLabel();
             Visit(indexerExpression.Indexable);
 
@@ -48,11 +20,7 @@ public partial class Compiler
             Chunk.UpdateLabel(indexLabel, Chunk.CodeGenerator.IP);
 
             EmitIndexerLookup(indexerExpression);
-            
-            if (!isPartOfOuterChain)
-            {
-                Chunk.UpdateLabel(endIndexerLabel, Chunk.CodeGenerator.IP);
-            }
+            Chunk.UpdateLabel(endIndexerLabel, Chunk.CodeGenerator.IP);
         }
         else
         {

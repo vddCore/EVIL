@@ -18,18 +18,14 @@ public partial class Compiler
             region.BodyStartAddress = Chunk.CodeGenerator.IP;
             Visit(tryStatement.InnerStatement);
             region.BodyEndAddress = Chunk.CodeGenerator.IP;
-            if (!_isUnreachable)
-            {
-                Chunk.CodeGenerator.Emit(OpCode.LEAVE, regionId);
-                Chunk.CodeGenerator.Emit(OpCode.JUMP, statementEndLabel);
-            }
+            Chunk.CodeGenerator.Emit(OpCode.LEAVE, regionId);
+            Chunk.CodeGenerator.Emit(OpCode.JUMP, statementEndLabel);
             region.HandlerAddress = Chunk.CodeGenerator.IP;
 
             if (tryStatement.HandlerStatement != null)
             {
                 InNewLocalScopeDo(() =>
                 {
-                    _isUnreachable = false;
                     Chunk.CodeGenerator.Emit(OpCode.LEAVE_H, regionId);
 
                     if (tryStatement.HandlerExceptionLocal != null)
@@ -54,8 +50,6 @@ public partial class Compiler
             }
             else
             {
-                _isUnreachable = false;
-                
                 Chunk.CodeGenerator.Emit(OpCode.LEAVE_H, regionId);
                 Chunk.CodeGenerator.Emit(OpCode.POP);
             }
