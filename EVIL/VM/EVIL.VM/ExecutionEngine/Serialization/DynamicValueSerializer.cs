@@ -1,14 +1,13 @@
-namespace EVIL.VM.ExecutionEngine.Collections.Serialization;
+namespace EVIL.VM.ExecutionEngine.Serialization;
 
 using System;
 using System.IO;
 using System.Reflection;
-using System.Text;
 using System.Runtime.Serialization.Formatters.Binary;
-using EVIL.Core.Common.TypeSystem;
+using System.Text;
 using EVIL.VM.ExecutionEngine.Diagnostics;
-using EVIL.VM.ExecutionEngine.Serialization;
-using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Serialization;
+using EVIL.VM.VIK.TypeSystem;
 
 internal static class DynamicValueSerializer
 {
@@ -63,7 +62,7 @@ internal static class DynamicValueSerializer
                 {
                     using (var ms = new MemoryStream())
                     {
-                        dynamicValue.Chunk!.Serialize(ms);
+                        dynamicValue.GetExtensionValue<Chunk>()!.Serialize(ms);
                         bw.Write((int)ms.Length);
                         bw.Write(ms.ToArray());
                     }
@@ -73,7 +72,7 @@ internal static class DynamicValueSerializer
 
                 case DynamicValueType.NativeFunction:
                 {
-                    var nativeFunc = dynamicValue.NativeFunction!;
+                    var nativeFunc = dynamicValue.GetExtensionValue<NativeFunction>()!;
 
                     if (!nativeFunc.Method.IsStatic)
                     {
@@ -113,6 +112,7 @@ internal static class DynamicValueSerializer
 
                         break;
                     }
+
                     catch (Exception e)
                     {
                         throw new SerializationException(
@@ -120,6 +120,23 @@ internal static class DynamicValueSerializer
                             e
                         );
                     }
+                }
+
+                case DynamicValueType.Extension:
+                {
+                    var extension = dynamicValue.Extension
+                        ?? throw new SerializationException("The extension value has no extension contract.");
+
+                    if (!DynamicValueExtensionCodecRegistry.TryGet(extension.ExtensionId, out var codec))
+                    {
+                        throw new SerializationException(
+                            $"No serializer is registered for VM extension '{extension.ExtensionId}'."
+                        );
+                    }
+
+                    bw.Write(extension.ExtensionId);
+                    codec!.Serialize(extension, stream);
+                    break;
                 }
             }
         }
@@ -162,6 +179,28 @@ internal static class DynamicValueSerializer
 
                 case DynamicValueType.NativeObject:
                     return DeserializeNativeObject(br);
+
+                case DynamicValueType.Extension:
+                {
+                    var extensionId = br.ReadString();
+                    if (!DynamicValueExtensionCodecRegistry.TryGet(extensionId, out var codec))
+                    {
+                        throw new SerializationException(
+                            $"No deserializer is registered for VM extension '{extensionId}'."
+                        );
+                    }
+
+                    var extension = codec!.Deserialize(stream);
+                    if (extension.ValueType != DynamicValueType.Extension
+                        || extension.ExtensionId != extensionId)
+                    {
+                        throw new SerializationException(
+                            $"The codec for VM extension '{extensionId}' returned an incompatible value."
+                        );
+                    }
+
+                    return DynamicValue.FromExtension(extension);
+                }
             }
 
             if (throwOnErrors)
@@ -246,9 +285,8 @@ internal static class DynamicValueSerializer
 
         try
         {
-            return new DynamicValue(
-                (NativeFunction)Delegate.CreateDelegate(typeof(NativeFunction), method)
-            );
+            var nativeFunction = (NativeFunction)Delegate.CreateDelegate(typeof(NativeFunction), method);
+            return DynamicValue.FromExtension(new NativeFunctionExtension(nativeFunction));
         }
         catch
         {

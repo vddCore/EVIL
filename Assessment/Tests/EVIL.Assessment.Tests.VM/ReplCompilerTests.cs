@@ -6,6 +6,7 @@ using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.TranslationEngine;
 using EVIL.VM.TranslationEngine.Repl;
+using EVIL.VM.VIK.TypeSystem;
 using Shouldly;
 
 [TestFixture]

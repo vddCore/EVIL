@@ -1,9 +1,8 @@
-namespace EVIL.VM.ExecutionEngine.Collections;
+namespace EVIL.VM.VIK.Collections;
 
 using System.Collections;
 using System.Collections.Generic;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 using static TypeSystem.DynamicValue;
 
 public class Array : IDynamicValueCollection, IIndexableObject, IWriteableObject
@@ -186,13 +185,17 @@ public class Array : IDynamicValueCollection, IIndexableObject, IWriteableObject
 
             if (thisElement.Type is DynamicValueType.Table or DynamicValueType.Array)
             {
-                if (!IsTruth(thisElement.IsDeeplyEqualTo(otherElement)))
+                if (!DynamicValueEquality.AreDeeplyEqual(thisElement, otherElement))
+                {
                     return false;
+                }
             }
             else
             {
-                if (!IsTruth(thisElement.IsEqualTo(otherElement)))
+                if (!DynamicValueEquality.AreEqual(thisElement, otherElement))
+                {
                     return false;
+                }
             }
         }
 

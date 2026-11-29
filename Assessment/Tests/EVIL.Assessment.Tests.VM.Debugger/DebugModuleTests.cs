@@ -1,9 +1,9 @@
 namespace EVIL.Assessment.Tests.VM.Debugger;
 
 using EVIL.Assessment.Tests.Base;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.Runtime;
 using EVIL.VM.Runtime.Modules;
+using EVIL.VM.VIK.Collections;
 using NUnit.Framework;
 using Shouldly;
 

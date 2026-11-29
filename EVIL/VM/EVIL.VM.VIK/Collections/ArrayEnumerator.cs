@@ -1,9 +1,9 @@
-namespace EVIL.VM.ExecutionEngine.Collections;
+namespace EVIL.VM.VIK.Collections;
 
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 internal sealed class ArrayEnumerator : IEnumerator<KeyValuePair<DynamicValue, DynamicValue>>, ICloneable
 {
@@ -25,10 +25,8 @@ internal sealed class ArrayEnumerator : IEnumerator<KeyValuePair<DynamicValue, D
                 {
                     throw new InvalidOperationException("Enumeration has not started yet.");
                 }
-                else
-                {
-                    throw new InvalidOperationException("Enumeration has already finished.");
-                }
+
+                throw new InvalidOperationException("Enumeration has already finished.");
             }
 
             return new(index, array[index]);
@@ -57,6 +55,7 @@ internal sealed class ArrayEnumerator : IEnumerator<KeyValuePair<DynamicValue, D
         }
             
         _index = index;
+        
         return true;
     }
 

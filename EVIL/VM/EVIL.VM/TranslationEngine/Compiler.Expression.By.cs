@@ -2,13 +2,13 @@ namespace EVIL.VM.TranslationEngine;
 
 using System;
 using System.Collections.Generic;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
 using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public partial class Compiler
 {
@@ -33,6 +33,7 @@ public partial class Compiler
         for (var i = 0; i < arms.Count; i++)
         {
             var selector = arms[i].Selector.Reduce();
+            
             if (TryGetConstantValue(selector, out var val))
             {
                 constantValues.Add(val);
@@ -68,7 +69,7 @@ public partial class Compiler
                 return true;
 
             case TypeCodeConstant tc:
-                value = new DynamicValue(tc.Value);
+                value = new DynamicValue((DynamicValueType)tc.Value);
                 return true;
 
             default:

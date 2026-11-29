@@ -1,8 +1,8 @@
-﻿namespace EVIL.VM.ExecutionEngine.Collections;
+﻿namespace EVIL.VM.VIK.Collections;
 
 using System;
 using System.Collections.Generic;
-using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public class PropertyTable : Table
 {

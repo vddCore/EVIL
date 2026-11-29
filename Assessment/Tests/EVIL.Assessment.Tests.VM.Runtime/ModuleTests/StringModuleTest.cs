@@ -1,7 +1,7 @@
 ﻿namespace EVIL.Assessment.Tests.VM.Runtime.ModuleTests;
 
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.Runtime.Modules;
+using EVIL.VM.VIK.Collections;
 using NUnit.Framework;
 using Shouldly;
 

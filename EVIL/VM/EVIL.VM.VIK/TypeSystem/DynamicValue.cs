@@ -1,14 +1,12 @@
-namespace EVIL.VM.ExecutionEngine.TypeSystem;
+namespace EVIL.VM.VIK.TypeSystem;
 
 using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
-using EVIL.VM.ExecutionEngine.Collections.Serialization;
-using EVIL.VM.ExecutionEngine.Concurrency;
-using EVIL.VM.ExecutionEngine.Diagnostics;
-using Collections_Array = EVIL.VM.ExecutionEngine.Collections.Array;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.Serialization;
+using Collections_Array = EVIL.VM.VIK.Collections.Array;
 
 public readonly struct DynamicValue : IEquatable<DynamicValue>
 {
@@ -28,11 +26,11 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
     public string? String => (string?)_reference;
     public Table? Table => (Table?)_reference;
     public Collections_Array? Array => (Collections_Array?)_reference;
-    public Fiber? Fiber => (Fiber?)_reference;
-    public Chunk? Chunk => (Chunk?)_reference;
-    public Error? Error => (Error?)_reference;
-    public NativeFunction? NativeFunction => (NativeFunction?)_reference;
+    public IDynamicValueExtension? Extension => _reference as IDynamicValueExtension;
     public object? NativeObject => _reference;
+
+    public T? GetExtensionValue<T>()
+        => Extension?.Value is T value ? value : default;
 
     public DynamicValue()
     {
@@ -90,27 +88,12 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
         Number = 0;
     }
 
-    public DynamicValue(Fiber value)
+    public DynamicValue(IDynamicValueExtension value)
     {
+        ArgumentNullException.ThrowIfNull(value);
         _reference = value;
-        
-        Type = DynamicValueType.Fiber;
-        Number = 0;
-    }
 
-    public DynamicValue(Chunk value)
-    {
-        _reference = value;
-        
-        Type = DynamicValueType.Chunk;
-        Number = 0;
-    }
-
-    public DynamicValue(Error value)
-    {
-        _reference = value;
-    
-        Type = DynamicValueType.Error;
+        Type = value.ValueType;
         Number = 0;
     }
 
@@ -122,27 +105,29 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
         Type = DynamicValueType.TypeCode;
     }
 
-    public DynamicValue(NativeFunction value)
-    {
-        Type = DynamicValueType.NativeFunction;
-        Number = 0;
-        _reference = value;
-    }
-
     public DynamicValue(object? value)
     {
+        if (value is IDynamicValueExtension extension)
+        {
+            _reference = extension;
+            Type = extension.ValueType;
+            Number = 0;
+            return;
+        }
+
+        if (DynamicValueExtensionRegistry.TryCreate(value, out var registeredExtension))
+        {
+            _reference = registeredExtension;
+            Type = registeredExtension!.ValueType;
+            Number = 0;
+            return;
+        }
+
         _reference = value;
-        
         Type = DynamicValueType.NativeObject;
         Number = 0;
     }
 
-    public void Serialize(Stream stream, bool throwOnUnsupported = false)
-        => DynamicValueSerializer.Serialize(this, stream, throwOnUnsupported);
-
-    public static DynamicValue Deserialize(Stream stream)
-        => DynamicValueSerializer.Deserialize(stream);
-        
     public static bool IsTruth(DynamicValue value) 
         => value != Nil
            && value != Zero
@@ -173,17 +158,7 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
 
             case DynamicValueType.Error:
             {
-                var msg = Error!["msg"];
-
-                if (msg == DynamicValueType.String)
-                {
-                    sb.Append($"'{msg.String}'");
-                }
-                else
-                {
-                    sb.Append($"[{msg.Error!.Length} userdata record(s)]");
-                }
-
+                sb.Append(Extension?.ToDisplayString() ?? "");
                 break;
             }
                 
@@ -192,7 +167,7 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
                 
             default:
                 sb.Append(' ');
-                sb.Append(this.ConvertToString());
+                sb.Append($"<String> \"{ConvertToDisplayString()}\"");
                 break;
         }
 
@@ -202,6 +177,13 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
     public bool Equals(DynamicValue other) 
     {
         if (Type != other.Type) return false;
+
+        if (_reference is IDynamicValueExtension extension
+            && other._reference is IDynamicValueExtension otherExtension)
+        {
+            return extension.IsEqualTo(otherExtension);
+        }
+
         return Type switch
         {
             DynamicValueType.Nil => true,
@@ -224,6 +206,11 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
 
     public override int GetHashCode()
     {
+        if (_reference is IDynamicValueExtension extension)
+        {
+            return extension.GetValueHashCode();
+        }
+
         return Type switch
         {
             DynamicValueType.Nil => 0,
@@ -246,12 +233,52 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
     public static implicit operator DynamicValue(bool value) => new(value);
     public static implicit operator DynamicValue(Table value) => new(value);
     public static implicit operator DynamicValue(Collections_Array value) => new(value);
-    public static implicit operator DynamicValue(Fiber value) => new(value);
-    public static implicit operator DynamicValue(Chunk value) => new(value);
-    public static implicit operator DynamicValue(Error value) => new(value);
     public static implicit operator DynamicValue(DynamicValueType value) => new(value);
-    public static implicit operator DynamicValue(NativeFunction value) => new(value);
     public static DynamicValue FromObject(object value) => new(value);
+    public static DynamicValue FromExtension(IDynamicValueExtension value) => new(value);
+
+    public void Serialize(Stream stream, bool throwOnUnsupported = false)
+        => DynamicValueSerializerRegistry.GetRequired().Serialize(this, stream, throwOnUnsupported);
+
+    public void Serialize(
+        Stream stream,
+        IDynamicValueSerializer serializer,
+        bool throwOnUnsupported = false)
+        => serializer.Serialize(this, stream, throwOnUnsupported);
+
+    public static DynamicValue Deserialize(Stream stream, bool throwOnErrors = false)
+        => DynamicValueSerializerRegistry.GetRequired().Deserialize(stream, throwOnErrors);
+
+    public static DynamicValue Deserialize(
+        Stream stream,
+        IDynamicValueSerializer serializer,
+        bool throwOnErrors = false)
+        => serializer.Deserialize(stream, throwOnErrors);
+
+    public bool IsValueEqualTo(DynamicValue other)
+    {
+        if (Type != other.Type)
+        {
+            return false;
+        }
+
+        if (_reference is IDynamicValueExtension extension
+            && other._reference is IDynamicValueExtension otherExtension)
+        {
+            return extension.IsEqualTo(otherExtension);
+        }
+
+        return Type switch
+        {
+            DynamicValueType.Nil => true,
+            DynamicValueType.Number => Number.Equals(other.Number),
+            DynamicValueType.Boolean => Boolean == other.Boolean,
+            DynamicValueType.TypeCode => TypeCode == other.TypeCode,
+            DynamicValueType.String => String == other.String,
+            DynamicValueType.NativeObject => ReferenceEquals(_reference, other._reference),
+            _ => Equals(_reference, other._reference)
+        };
+    }
 
     public static explicit operator double(DynamicValue value)
     {
@@ -296,7 +323,7 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
     }
         
     public static explicit operator string(DynamicValue value)
-        => value.ConvertToString().String!;
+        => value.ConvertToDisplayString();
 
     public static explicit operator bool(DynamicValue value)
     {
@@ -319,27 +346,6 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
             : value.Array!;
     }
 
-    public static explicit operator Fiber(DynamicValue value)
-    {
-        return value.Type != DynamicValueType.Fiber 
-            ? throw new InvalidCastException($"Cannot cast dynamic type '{value.Type}' to a Fiber.") 
-            : value.Fiber!;
-    }
-        
-    public static explicit operator Chunk(DynamicValue value)
-    {
-        return value.Type != DynamicValueType.Chunk
-            ? throw new InvalidCastException($"Cannot cast dynamic type '{value.Type}' to a Chunk.") 
-            : value.Chunk!;
-    }
-
-    public static explicit operator Error(DynamicValue value)
-    {
-        return value.Type != DynamicValueType.Error 
-            ? throw new InvalidCastException($"Cannot cast dynamic type '{value.Type}' to an Error.")
-            : value.Error!;
-    }
-        
     public static explicit operator DynamicValueType(DynamicValue value)
     {
         return value.Type != DynamicValueType.TypeCode 
@@ -347,17 +353,34 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
             : value.TypeCode;
     }
         
-    public static explicit operator NativeFunction(DynamicValue value)
-    {
-        return value.Type != DynamicValueType.NativeFunction 
-            ? throw new InvalidCastException($"Cannot cast dynamic type '{value.Type}' to a NativeFunction.") 
-            : value.NativeFunction!;
-    }
-
     public static object ToObject(DynamicValue value)
     {
         return value.Type != DynamicValueType.NativeObject 
             ? throw new InvalidCastException($"Cannot cast dynamic type '{value.Type}' to a NativeObject.") 
             : value.NativeObject!;
     }        
+
+    private string ConvertToDisplayString()
+    {
+        return Type switch
+        {
+            DynamicValueType.Nil => "nil",
+            DynamicValueType.Number => Number.ToString(CultureInfo.InvariantCulture),
+            DynamicValueType.String => String!,
+            DynamicValueType.Boolean => Boolean.ToString().ToLowerInvariant(),
+            DynamicValueType.Table => $"Table {Table!.Length}",
+            DynamicValueType.Array => $"Array {Array!.Length}",
+            DynamicValueType.TypeCode => TypeCode switch
+            {
+                DynamicValueType.Chunk => "Function",
+                DynamicValueType.TypeCode => "Type",
+                _ => TypeCode.ToString()
+            },
+            DynamicValueType.NativeObject => NativeObject == null
+                ? "NativeObject null"
+                : $"NativeObject {NativeObject.GetType().FullName} ({NativeObject})",
+            _ => Extension?.ToValueString()
+                 ?? throw new InvalidOperationException($"No extension value is available for '{Type}'.")
+        };
+    }
 }

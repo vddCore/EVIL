@@ -1,7 +1,6 @@
 ﻿namespace EVIL.Core.Grammar;
 
 using System.Globalization;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.StringInterpolation;
@@ -101,84 +100,84 @@ public partial class Parser
             {
                 var (line, col) = Match(Token.NilTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.Nil)
+                return new TypeCodeConstant(DynamicValueTypeCode.Nil)
                     { Line = line, Column = col };
             }
             case TokenType.NumberTypeCode:
             {
                 var (line, col) = Match(Token.NumberTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.Number)
+                return new TypeCodeConstant(DynamicValueTypeCode.Number)
                     { Line = line, Column = col };
             }
             case TokenType.StringTypeCode:
             {
                 var (line, col) = Match(Token.StringTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.String)
+                return new TypeCodeConstant(DynamicValueTypeCode.String)
                     { Line = line, Column = col };
             }
             case TokenType.BooleanTypeCode:
             {
                 var (line, col) = Match(Token.BooleanTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.Boolean)
+                return new TypeCodeConstant(DynamicValueTypeCode.Boolean)
                     { Line = line, Column = col };
             }
             case TokenType.TableTypeCode:
             {
                 var (line, col) = Match(Token.TableTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.Table)
+                return new TypeCodeConstant(DynamicValueTypeCode.Table)
                     { Line = line, Column = col };
             }
             case TokenType.ArrayTypeCode:
             {
                 var (line, col) = Match(Token.ArrayTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.Array)
+                return new TypeCodeConstant(DynamicValueTypeCode.Array)
                     { Line = line, Column = col };
             }
             case TokenType.FiberTypeCode:
             {
                 var (line, col) = Match(Token.FiberTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.Fiber)
+                return new TypeCodeConstant(DynamicValueTypeCode.Fiber)
                     { Line = line, Column = col };
             }
             case TokenType.ChunkTypeCode:
             {
                 var (line, col) = Match(Token.ChunkTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.Chunk)
+                return new TypeCodeConstant(DynamicValueTypeCode.Chunk)
                     { Line = line, Column = col };
             }
             case TokenType.ErrorTypeCode:
             {
                 var (line, col) = Match(Token.ErrorTypeCode);
 
-                return new TypeCodeConstant(DynamicValueType.Error)
+                return new TypeCodeConstant(DynamicValueTypeCode.Error)
                     { Line = line, Column = col };
             }
             case TokenType.TypeCodeTypeCode:
             {
                 var (line, col) = Match(Token.TypeCodeTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.TypeCode)
+                return new TypeCodeConstant(DynamicValueTypeCode.TypeCode)
                     { Line = line, Column = col };
             }
             case TokenType.NativeFunctionTypeCode:
             {
                 var (line, col) = Match(Token.NativeFunctionTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.NativeFunction)
+                return new TypeCodeConstant(DynamicValueTypeCode.NativeFunction)
                     { Line = line, Column = col };
             }
             case TokenType.NativeObjectTypeCode:
             {
                 var (line, col) = Match(Token.NativeObjectTypeCode);
                     
-                return new TypeCodeConstant(DynamicValueType.NativeObject)
+                return new TypeCodeConstant(DynamicValueTypeCode.NativeObject)
                     { Line = line, Column = col };
             }
             default:

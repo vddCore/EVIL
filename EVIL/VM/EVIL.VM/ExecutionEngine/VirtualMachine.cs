@@ -2,9 +2,9 @@ namespace EVIL.VM.ExecutionEngine;
 
 using System.Threading;
 using System.Threading.Tasks;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.VM.ExecutionEngine.Marshaling;
+using EVIL.VM.VIK.Collections;
 
 public class VirtualMachine : VirtualMachineBase
 {

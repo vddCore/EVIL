@@ -1,7 +1,8 @@
 namespace EVIL.VM.ExecutionEngine.TypeSystem;
 
-using EVIL.Core.Common.TypeSystem;
-using static DynamicValue;
+using EVIL.VM.ExecutionEngine.Diagnostics;
+using EVIL.VM.VIK.TypeSystem;
+using static VIK.TypeSystem.DynamicValue;
 
 public static partial class DynamicValueOperations
 {
@@ -19,7 +20,7 @@ public static partial class DynamicValueOperations
 
         if (a.Type == DynamicValueType.Error && b.Type == DynamicValueType.Error)
         {
-            return new(a.Error!.IsDeeplyEqualTo(b.Error!));
+            return new(a.GetExtensionValue<Error>()!.IsDeeplyEqualTo(b.GetExtensionValue<Error>()!));
         }
 
         try
@@ -48,7 +49,7 @@ public static partial class DynamicValueOperations
             
         if (a.Type == DynamicValueType.Error && b.Type == DynamicValueType.Error)
         {
-            return new(!a.Error!.IsDeeplyEqualTo(b.Error!));
+            return new(!a.GetExtensionValue<Error>()!.IsDeeplyEqualTo(b.GetExtensionValue<Error>()!));
         }
 
         try
@@ -86,19 +87,13 @@ public static partial class DynamicValueOperations
                 return a.Table == b.Table;
 
             case DynamicValueType.Fiber:
-                return a.Fiber == b.Fiber;
-
             case DynamicValueType.Chunk:
-                return a.Chunk == b.Chunk;
-                
             case DynamicValueType.Error:
-                return a.Error == b.Error;
+            case DynamicValueType.NativeFunction:
+                return a.Extension!.IsEqualTo(b.Extension!);
                 
             case DynamicValueType.TypeCode:
                 return a.TypeCode == b.TypeCode;
-
-            case DynamicValueType.NativeFunction:
-                return a.NativeFunction == b.NativeFunction;
                 
             case DynamicValueType.NativeObject:
                 return a.NativeObject == b.NativeObject;
@@ -132,19 +127,13 @@ public static partial class DynamicValueOperations
                 return a.Table != b.Table;
 
             case DynamicValueType.Fiber:
-                return a.Fiber != b.Fiber;
-
             case DynamicValueType.Chunk:
-                return a.Chunk != b.Chunk;
-                
             case DynamicValueType.Error:
-                return a.Error != b.Error;
+            case DynamicValueType.NativeFunction:
+                return !a.Extension!.IsEqualTo(b.Extension!);
                 
             case DynamicValueType.TypeCode:
                 return a.TypeCode != b.TypeCode;
-
-            case DynamicValueType.NativeFunction:
-                return a.NativeFunction != b.NativeFunction;
                 
             case DynamicValueType.NativeObject:
                 return a.NativeObject != b.NativeObject;

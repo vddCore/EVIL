@@ -1,8 +1,9 @@
 ﻿namespace EVIL.VM.ExecutionEngine;
 
 using System;
+using EVIL.VM.VIK;
 
-public class RecoverableVirtualMachineException : VirtualMachineException
+public class RecoverableVirtualMachineException : VirtualMachineException, IRecoverableRuntimeException
 {
     internal RecoverableVirtualMachineException(string message, Exception innerException) 
         : base(message, innerException)

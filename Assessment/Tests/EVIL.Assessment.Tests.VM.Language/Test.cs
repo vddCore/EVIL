@@ -5,11 +5,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.VM.Language.TestModules;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Concurrency;
+using EVIL.VM.VIK.TypeSystem;
 
 public class Test
 {
@@ -78,7 +79,7 @@ public class Test
         {
             if (uuee.EvilExceptionObject.Type == DynamicValueType.Error)
             {
-                var e = uuee.EvilExceptionObject.Error!;
+                var e = uuee.EvilExceptionObject.GetExtensionValue<Error>()!;
                 if (e["__should_have_thrown"] == true)
                 {
                     CallsAnyAsserts = true;

@@ -15,6 +15,9 @@
   </ItemGroup>
   
   <ItemGroup>
+    <ProjectReference Include="..\..\VM\EVIL.VM.VIK\EVIL.VM.VIK.csproj">
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </ProjectReference>
     <ProjectReference Include="..\..\VM\EVIL.VM.Runtime\EVIL.VM.Runtime.csproj">
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </ProjectReference>
@@ -24,10 +27,6 @@
     </ProjectReference>
     
     <ProjectReference Include="..\..\VM\EVIL.VM.Debugger\EVIL.VM.Debugger.csproj">
-      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
-    </ProjectReference>
-    
-    <ProjectReference Include="..\..\Core\EVIL.Core.Common\EVIL.Core.Common.csproj">
       <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </ProjectReference>
     

@@ -1,10 +1,10 @@
 namespace EVIL.Assessment.Tests.VM.Runtime.ModuleTests;
 
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.Runtime.Modules;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 using Shouldly;
-using static EVIL.VM.ExecutionEngine.TypeSystem.DynamicValue;
+using static EVIL.VM.VIK.TypeSystem.DynamicValue;
 
 public class ArrayModuleTest : ModuleTest<ArrayModule>
 {

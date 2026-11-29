@@ -8,11 +8,11 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
-public sealed partial class Chunk : IDisposable, IEquatable<Chunk>
+public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValueExtension
 {
     private byte[]? _cachedCode;
     private readonly MemoryStream _code;
@@ -712,4 +712,20 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>
 
     public static bool operator !=(Chunk? left, Chunk? right)
         => !Equals(left, right);
+
+    DynamicValueType IDynamicValueExtension.ValueType => DynamicValueType.Chunk;
+    string IDynamicValueExtension.ExtensionId => "evil.bytecode.chunk";
+    object IDynamicValueExtension.Value => this;
+
+    bool IDynamicValueExtension.IsEqualTo(IDynamicValueExtension other)
+        => other.Value is Chunk chunk && Equals(chunk);
+
+    int IDynamicValueExtension.GetValueHashCode()
+        => GetHashCode();
+
+    string IDynamicValueExtension.ToDisplayString()
+        => $"Function {Name}({ParameterCount})";
+
+    string IDynamicValueExtension.ToValueString()
+        => $"Function {Name}({ParameterCount})";
 }

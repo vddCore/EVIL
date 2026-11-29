@@ -1,5 +1,7 @@
 namespace EVIL.VM.ExecutionEngine.TypeSystem;
 
+using EVIL.VM.VIK.TypeSystem;
+
 public static partial class DynamicValueOperations
 {
     public static DynamicValue LogicallyNegate(this DynamicValue a)

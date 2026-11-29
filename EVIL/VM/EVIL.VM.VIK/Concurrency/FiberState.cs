@@ -1,4 +1,4 @@
-namespace EVIL.VM.ExecutionEngine.Concurrency;
+namespace EVIL.VM.VIK.Concurrency;
 
 public enum FiberState
 {

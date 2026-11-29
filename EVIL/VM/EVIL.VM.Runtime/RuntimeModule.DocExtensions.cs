@@ -3,8 +3,8 @@ namespace EVIL.VM.Runtime;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public static class RuntimeModuleDocExtensions
 {

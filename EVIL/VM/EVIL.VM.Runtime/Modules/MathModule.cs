@@ -1,11 +1,11 @@
 ﻿namespace EVIL.VM.Runtime.Modules;
 
 using System;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 using static EvilDocPropertyMode;
 
 public sealed class MathModule : RuntimeModule

@@ -3,11 +3,12 @@
 using System;
 using System.Linq;
 using System.Reflection;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public abstract class RuntimeModule : PropertyTable
 {

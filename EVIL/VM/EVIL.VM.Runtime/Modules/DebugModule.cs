@@ -1,11 +1,11 @@
 ﻿namespace EVIL.VM.Runtime.Modules;
 
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public partial class DebugModule : RuntimeModule
 {
@@ -109,7 +109,7 @@ public partial class DebugModule : RuntimeModule
 
         if (!expr)
         {
-            return fiber.ThrowFromNative(new Error(failMsg));
+            return fiber.ThrowFromNative(DynamicValue.FromExtension(new Error(failMsg)));
         }
             
         return DynamicValue.Nil;

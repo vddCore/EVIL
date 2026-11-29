@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
+using EVIL.VM.VIK.Concurrency;
 
 public sealed class FiberScheduler(
     VirtualMachineBase vm,
@@ -18,7 +19,6 @@ public sealed class FiberScheduler(
     private int _idlePassCount;
     private int _wakePending;
     private int _schedulerThreadId;
-    private long _nextTurn;
     private IDebuggerSession? _previousDebugger;
     private Fiber? _previousActiveFiber;
     private bool _previousDebuggerFrozen;
@@ -26,11 +26,9 @@ public sealed class FiberScheduler(
     private readonly AutoResetEvent _workAvailable = new(false);
     private readonly ConcurrentQueue<(int Id, Fiber Fiber)> _readyIngress = new();
     private readonly ConcurrentQueue<(int Id, Fiber Fiber)> _pendingCrashIngress = new();
-    private readonly PriorityQueue<ReadyEntry, (long Turn, int Id)> _readyFibers = new();
+    private readonly FiberReadyQueue<Fiber> _readyFibers = new();
     private readonly SortedDictionary<int, Fiber> _debuggerDeferredFibers = new();
     private readonly SortedDictionary<int, Fiber> _debuggerDeferredCrashes = new();
-
-    private readonly record struct ReadyEntry(long Turn, int Id, Fiber Fiber);
     
     internal int IdlePassCount => Volatile.Read(ref _idlePassCount);
     
@@ -133,7 +131,7 @@ public sealed class FiberScheduler(
                 }
 
                 Fibers.RemoveFinished(readyEntry.Id, fiber);
-                _nextTurn++;
+                _readyFibers.AdvanceTurn();
 
                 if (fiber.State == FiberState.Running)
                 {
@@ -200,8 +198,7 @@ public sealed class FiberScheduler(
             }
 
             _debuggerDeferredFibers.Remove(item.Id);
-            var readyEntry = new ReadyEntry(_nextTurn, item.Id, item.Fiber);
-            _readyFibers.Enqueue(readyEntry, (readyEntry.Turn, readyEntry.Id));
+            _readyFibers.Enqueue(item.Id, item.Fiber);
         }
     }
 

@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\EVIL\VM\EVIL.VM.VIK\EVIL.VM.VIK.csproj" />
     <ProjectReference Include="..\..\..\EVIL\VM\EVIL.VM\EVIL.VM.csproj" />
     <ProjectReference Include="..\..\..\EVIL\VM\EVIL.VM.Runtime\EVIL.VM.Runtime.csproj" />
   </ItemGroup>

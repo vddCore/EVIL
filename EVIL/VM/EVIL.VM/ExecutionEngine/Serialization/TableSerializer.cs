@@ -3,9 +3,9 @@ namespace EVIL.VM.ExecutionEngine.Serialization;
 using System;
 using System.IO;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 internal static class TableSerializer
 {
@@ -28,14 +28,14 @@ internal static class TableSerializer
                     throw new SerializationException("Circular reference in table value.");
                 }
 
-                key.Serialize(stream);
-                value.Serialize(stream);
+                DynamicValueSerializer.Serialize(key, stream);
+                DynamicValueSerializer.Serialize(value, stream);
             }
 
             bw.Write(table.HasMetaTable);
             if (table.HasMetaTable)
             {
-                table.MetaTable!.Serialize(stream);
+                Serialize(table.MetaTable!, stream);
             }
         }
     }
@@ -62,8 +62,8 @@ internal static class TableSerializer
 
                 for (var i = 0; i < valueCount; i++)
                 {
-                    var key = DynamicValue.Deserialize(stream);
-                    var value = DynamicValue.Deserialize(stream);
+                    var key = DynamicValueSerializer.Deserialize(stream);
+                    var value = DynamicValueSerializer.Deserialize(stream);
 
                     table[key] = value;
                 }
@@ -71,7 +71,7 @@ internal static class TableSerializer
                 var hasMetaTable = br.ReadBoolean();
                 if (hasMetaTable)
                 {
-                    var metaTable = Table.Deserialize(stream);
+                    var metaTable = Deserialize(stream);
                     table.MetaTable = metaTable;
                 }
 

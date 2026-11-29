@@ -2,16 +2,16 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.Core.Diagnostics;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
 using EVIL.VM.TranslationEngine;
 using EVIL.VM.TranslationEngine.Diagnostics;
-using static EVIL.Core.Common.TypeSystem.DynamicValueType;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
+using static VIK.TypeSystem.DynamicValueType;
 
 public sealed class EvilModule : RuntimeModule
 {
@@ -88,7 +88,7 @@ public sealed class EvilModule : RuntimeModule
             return new Table
             {
                 { "success", true },
-                { "chunk", rootChunk },
+                { "chunk", DynamicValue.FromExtension(rootChunk) },
                 { "diagnostics", DiagnosticsToDynamicValue(compiler.Log.Diagnostics) },
                 { "log", compiler.Log.ToDynamicValue() }
             };

@@ -1,11 +1,11 @@
 ﻿namespace EVIL.VM.Runtime.Extensions;
 
 using System.Diagnostics.CodeAnalysis;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public static partial class FunctionArguments
 {
@@ -172,7 +172,7 @@ public static partial class FunctionArguments
         bool allowNil = false)
     {
         args.ExpectTypeAt(index, DynamicValueType.Fiber, allowNil);
-        value = args[index].Fiber!;
+        value = args[index].GetExtensionValue<Fiber>()!;
 
         return args;
     }
@@ -184,7 +184,7 @@ public static partial class FunctionArguments
         bool allowNil = false)
     {
         args.ExpectTypeAt(index, DynamicValueType.Chunk, allowNil);
-        value = args[index].Chunk!;
+        value = args[index].GetExtensionValue<Chunk>()!;
 
         return args;
     }
@@ -208,7 +208,7 @@ public static partial class FunctionArguments
         bool allowNil = false)
     {
         args.ExpectTypeAt(index, DynamicValueType.NativeFunction, allowNil);
-        value = args[index].NativeFunction!;
+        value = args[index].GetExtensionValue<NativeFunction>()!;
 
         return args;
     }

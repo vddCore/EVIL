@@ -5,12 +5,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.Base;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.Concurrency;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
 [TestFixture]

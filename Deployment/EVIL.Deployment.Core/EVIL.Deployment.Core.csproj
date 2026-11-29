@@ -28,7 +28,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\EVIL\Core\EVIL.Core.Common\EVIL.Core.Common.csproj" PrivateAssets="all" />    
     <ProjectReference Include="..\..\EVIL\Core\EVIL.Core.Grammar\EVIL.Core.Grammar.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\EVIL\Core\EVIL.Core.Lexical\EVIL.Core.Lexical.csproj" PrivateAssets="all" />
     <ProjectReference Include="..\..\EVIL\Core\EVIL.Core.Analysis\EVIL.Core.Analysis.csproj" PrivateAssets="all" />

@@ -6,12 +6,13 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using EVIL.VM.ExecutionEngine;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Marshaling;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
 using EVIL.VM.Runtime.Modules;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class EvilRuntime(VirtualMachineBase vm)
 {

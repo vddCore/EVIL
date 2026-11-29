@@ -1,9 +1,9 @@
-namespace EVIL.VM.ExecutionEngine.Collections;
+namespace EVIL.VM.VIK.Collections;
 
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public struct TableValueEnumerator : IEnumerator<KeyValuePair<DynamicValue, DynamicValue>>
 {

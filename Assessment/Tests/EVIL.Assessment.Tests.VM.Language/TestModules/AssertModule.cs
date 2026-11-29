@@ -1,13 +1,13 @@
 namespace EVIL.Assessment.Tests.VM.Language.TestModules;
 
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime;
 using EVIL.VM.Runtime.Extensions;
 using EVIL.VM.TranslationEngine;
-
-using static EVIL.VM.ExecutionEngine.TypeSystem.DynamicValue;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
+using static EVIL.VM.VIK.TypeSystem.DynamicValue;
 
 public class AssertModule : RuntimeModule
 {
@@ -18,7 +18,7 @@ public class AssertModule : RuntimeModule
         var compiler = new Compiler();
         var rootChunk = compiler.Compile("fn __invk(t, expr) -> t.is_true(expr);");
 
-        this["throws"] = compiler.Compile(
+        this["throws"] = DynamicValue.FromExtension(compiler.Compile(
             "fn throws(func) {\n" +
             "  if (func !is Function) throw error('This function can only test Functions.');\n" +
             "\n" +
@@ -34,9 +34,9 @@ public class AssertModule : RuntimeModule
             "    __threw: threw" +
             "  };\n" +
             "}"
-        )["throws"]!;
+        )["throws"]!);
         
-        this["does_not_throw"] = compiler.Compile(
+        this["does_not_throw"] = DynamicValue.FromExtension(compiler.Compile(
             "fn does_not_throw(func) {\n" +
             "  if (func !is Function) throw error('This function can only test Functions.');\n" +
             "\n" +
@@ -52,11 +52,11 @@ public class AssertModule : RuntimeModule
             "    __threw: threw" +
             "  };\n" +
             "}"
-        )["does_not_throw"]!;
+        )["does_not_throw"]!);
             
         MetaTable ??= new Table
         {
-            { InvokeMetaKey, rootChunk.SubChunks[0] }
+            { InvokeMetaKey, DynamicValue.FromExtension(rootChunk.SubChunks[0]) }
         };
     }
 

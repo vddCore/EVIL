@@ -1,4 +1,4 @@
-namespace EVIL.VM.ExecutionEngine.Collections;
+namespace EVIL.VM.VIK.Collections;
 
 using System;
 using System.Collections;
@@ -6,9 +6,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Serialization;
-using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Serialization;
+using EVIL.VM.VIK.TypeSystem;
 using static TypeSystem.DynamicValue;
 
 public class Table : IDynamicValueCollection, IIndexableObject, IWriteableObject
@@ -384,14 +383,14 @@ public class Table : IDynamicValueCollection, IIndexableObject, IWriteableObject
         IncrementVersion();
     }
 
-    public void Serialize(Stream stream)
-        => TableSerializer.Serialize(this, stream);
-
-    public static Table Deserialize(Stream stream)
-        => TableSerializer.Deserialize(stream);
-
     public void Add(DynamicValue key, DynamicValue value)
         => Set(key, value);
+
+    public void Serialize(Stream stream)
+        => DynamicValueSerializerRegistry.GetRequired().SerializeTable(this, stream);
+
+    public static Table Deserialize(Stream stream)
+        => DynamicValueSerializerRegistry.GetRequired().DeserializeTable(stream);
 
     public void Set(DynamicValue key, DynamicValue value)
     {
@@ -957,17 +956,16 @@ public class Table : IDynamicValueCollection, IIndexableObject, IWriteableObject
                 return false;
             }
 
-            if (val.Type == DynamicValueType.Table)
+            if (val.Type is DynamicValueType.Table or DynamicValueType.Array)
             {
-                if (otherVal.Type != DynamicValueType.Table 
-                    || !IsTruth(val.IsDeeplyEqualTo(otherVal)))
+                if (!DynamicValueEquality.AreDeeplyEqual(val, otherVal))
                 {
                     return false;
                 }
             }
             else
             {
-                if (!IsTruth(val.IsEqualTo(otherVal)))
+                if (!DynamicValueEquality.AreEqual(val, otherVal))
                 {
                     return false;
                 }

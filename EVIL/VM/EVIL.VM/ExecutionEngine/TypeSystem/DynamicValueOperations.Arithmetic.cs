@@ -1,7 +1,7 @@
 namespace EVIL.VM.ExecutionEngine.TypeSystem;
 
 using System;
-using EVIL.Core.Common.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public static partial class DynamicValueOperations
 {

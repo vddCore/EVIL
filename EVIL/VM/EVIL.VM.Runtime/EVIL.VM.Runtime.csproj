@@ -13,6 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\EVIL.VM.VIK\EVIL.VM.VIK.csproj" />
     <ProjectReference Include="..\EVIL.VM\EVIL.VM.csproj" />
     <ProjectReference Include="..\..\Core\EVIL.Core.Diagnostics\EVIL.Core.Diagnostics.csproj" />
   </ItemGroup>

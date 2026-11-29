@@ -1,10 +1,11 @@
 namespace EVIL.VM.ExecutionEngine.Diagnostics;
 
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
+using System.Runtime.CompilerServices;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
-public sealed class Error
+public sealed class Error : IDynamicValueExtension
 {
     private Table UserData { get; } = new();
         
@@ -56,4 +57,20 @@ public sealed class Error
 
     public bool IsDeeplyEqualTo(Error other)
         => UserData.IsDeeplyEqualTo(other.UserData);
+
+    DynamicValueType IDynamicValueExtension.ValueType => DynamicValueType.Error;
+    string IDynamicValueExtension.ExtensionId => "evil.bytecode.error";
+    object IDynamicValueExtension.Value => this;
+
+    bool IDynamicValueExtension.IsEqualTo(IDynamicValueExtension other)
+        => other.Value is Error error && ReferenceEquals(this, error);
+
+    int IDynamicValueExtension.GetValueHashCode()
+        => RuntimeHelpers.GetHashCode(this);
+
+    string IDynamicValueExtension.ToDisplayString()
+        => Message is { } message ? $"'{message}'" : $"[{Length} userdata record(s)]";
+
+    string IDynamicValueExtension.ToValueString()
+        => Message is { } message ? $"Error[{message}]" : $"Error[{Length}]";
 }

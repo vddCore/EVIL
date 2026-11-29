@@ -24,10 +24,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Core\EVIL.Core.Common\EVIL.Core.Common.csproj" />
+    <ProjectReference Include="..\EVIL.VM.VIK\EVIL.VM.VIK.csproj" />
+    <ProjectReference Include="..\..\Core\EVIL.Core.Analysis\EVIL.Core.Analysis.csproj" />
     <ProjectReference Include="..\..\Core\EVIL.Core.Diagnostics\EVIL.Core.Diagnostics.csproj" />
     <ProjectReference Include="..\..\Core\EVIL.Core.Grammar\EVIL.Core.Grammar.csproj" />
-    <ProjectReference Include="..\..\Core\EVIL.Core.Analysis\EVIL.Core.Analysis.csproj" />
   </ItemGroup>
 
   <ItemGroup>

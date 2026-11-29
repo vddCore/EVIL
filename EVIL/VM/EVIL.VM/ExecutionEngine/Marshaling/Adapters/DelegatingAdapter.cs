@@ -2,6 +2,7 @@ namespace EVIL.VM.ExecutionEngine.Marshaling.Adapters;
 
 using System;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class DelegatingAdapter<T>(
     Func<T, DynamicValue> toDynamicValue,

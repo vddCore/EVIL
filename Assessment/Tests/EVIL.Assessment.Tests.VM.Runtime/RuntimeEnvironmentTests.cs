@@ -2,10 +2,10 @@ namespace EVIL.Assessment.Tests.VM.Runtime;
 
 using System;
 using System.Threading.Tasks;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.Runtime;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
 public class RuntimeEnvironmentTests

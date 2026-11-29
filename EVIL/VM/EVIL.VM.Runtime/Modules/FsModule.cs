@@ -1,10 +1,11 @@
 namespace EVIL.VM.Runtime.Modules;
 
 using System.IO;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 using static EvilDocPropertyMode;
-using static EVIL.Core.Common.TypeSystem.DynamicValueType;
+using static VIK.TypeSystem.DynamicValueType;
 
 public partial class FsModule : RuntimeModule
 {

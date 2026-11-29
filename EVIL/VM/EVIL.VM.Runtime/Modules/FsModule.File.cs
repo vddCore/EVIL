@@ -4,13 +4,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
-using static EVIL.VM.ExecutionEngine.TypeSystem.DynamicValue;
+using EVIL.VM.VIK.TypeSystem;
+using static VIK.TypeSystem.DynamicValue;
 
-using Array = EVIL.VM.ExecutionEngine.Collections.Array;
+using Array = EVIL.VM.VIK.Collections.Array;
 
 public partial class FsModule
 {

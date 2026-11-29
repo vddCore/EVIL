@@ -18,6 +18,7 @@ using EVIL.VM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class DapServer
 {

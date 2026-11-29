@@ -10,7 +10,6 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
     <ItemGroup>
-        <ProjectReference Include="..\EVIL.Core.Common\EVIL.Core.Common.csproj" />
         <ProjectReference Include="..\EVIL.Core.Diagnostics\EVIL.Core.Diagnostics.csproj" />
     </ItemGroup>
 </Project>

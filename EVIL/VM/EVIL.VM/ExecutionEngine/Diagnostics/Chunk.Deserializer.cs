@@ -6,9 +6,9 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Buffers.Binary;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Serialization;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed partial class Chunk
 {

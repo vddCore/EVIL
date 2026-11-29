@@ -3,7 +3,8 @@ namespace EVIL.VM.Runtime.Modules;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
-using static EVIL.Core.Common.TypeSystem.DynamicValueType;
+using EVIL.VM.VIK.TypeSystem;
+using static VIK.TypeSystem.DynamicValueType;
 
 public class ConvertModule : RuntimeModule
 {

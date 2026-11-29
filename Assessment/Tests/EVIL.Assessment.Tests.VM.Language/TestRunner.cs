@@ -8,7 +8,6 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.VM.Language.TestModules;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
@@ -16,6 +15,8 @@ using EVIL.VM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.Concurrency;
+using EVIL.VM.VIK.TypeSystem;
 
 public class TestRunner
 {
@@ -141,22 +142,25 @@ public class TestRunner
             await TextOut.WriteLineAsync($"--- [TEST '{path}'] ---");
 
             VM.Global.Clear();
-            VM.Global.Set("__native_func", new((_, args) => args[3]));
+            VM.Global.Set("__native_func", DynamicValue.FromExtension(
+                new NativeFunctionExtension((_, args) => args[3])
+            ));
 
             VM.Global.Set("__native_object", DynamicValue.FromObject(new object()));
             VM.Global.Set("__tricky", new TrickyTable());
-            VM.Global.Set("__new_dummy_object", new(
-                (_, _) => DynamicValue.FromObject(new DummyNativeClass()))
-            );
-            VM.Global.Set("__new_dummy_object_2", new(
-                (_, _) => DynamicValue.FromObject(new DummyNativeClass()))
-            );
-            VM.Global.Set("__new_native_type_provider_object", new (
-                (_, _) => DynamicValue.FromObject(new NativeTypeProviderObject())));
+            VM.Global.Set("__new_dummy_object", DynamicValue.FromExtension(
+                new NativeFunctionExtension((_, _) => DynamicValue.FromObject(new DummyNativeClass()))
+            ));
+            VM.Global.Set("__new_dummy_object_2", DynamicValue.FromExtension(
+                new NativeFunctionExtension((_, _) => DynamicValue.FromObject(new DummyNativeClass()))
+            ));
+            VM.Global.Set("__new_native_type_provider_object", DynamicValue.FromExtension(
+                new NativeFunctionExtension((_, _) => DynamicValue.FromObject(new NativeTypeProviderObject()))
+            ));
                 
-            VM.Global.Set("__throw_test", new(
-                (fiber, args) => fiber.ThrowFromNative(args[0]))
-            );
+            VM.Global.Set("__throw_test", DynamicValue.FromExtension(
+                new NativeFunctionExtension((fiber, args) => fiber.ThrowFromNative(args[0]))
+            ));
 
             Runtime.RegisterBuiltInModules();
             Runtime.RegisterBuiltInFunctions();
@@ -181,9 +185,10 @@ public class TestRunner
                 var v = VM.Global[name];
                 if (v.Type == DynamicValueType.Chunk)
                 {
-                    if (v.Chunk!.HasAttribute("test"))
+                    var chunk = v.GetExtensionValue<Chunk>()!;
+                    if (chunk.HasAttribute("test"))
                     {
-                        testChunks.Add(v.Chunk);
+                        testChunks.Add(chunk);
                     }
                 }
             }
@@ -328,7 +333,7 @@ public class TestRunner
                 if (test.Exception is UserUnhandledExceptionException uuee 
                     && uuee.EvilExceptionObject.Type == DynamicValueType.Error)
                 {
-                    vmError = uuee.EvilExceptionObject.Error!.Message;
+                    vmError = uuee.EvilExceptionObject.GetExtensionValue<Error>()!.Message;
                 }
                 
                 msg.AppendLine("  [CLR exception]");

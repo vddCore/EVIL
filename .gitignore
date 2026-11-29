@@ -1,3 +1,7 @@
+# JetBrains-specific
+.idea/
+.junie/
+
 # Obsidian metadata
 .obsidian/
 

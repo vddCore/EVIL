@@ -2,7 +2,9 @@
 
 using System;
 using System.Globalization;
-using EVIL.Core.Common.TypeSystem;
+using EVIL.VM.ExecutionEngine.Concurrency;
+using EVIL.VM.ExecutionEngine.Diagnostics;
+using EVIL.VM.VIK.TypeSystem;
 
 public static partial class DynamicValueOperations
 {
@@ -32,7 +34,7 @@ public static partial class DynamicValueOperations
             {
                 unsafe
                 {
-                    var fib = a.Fiber!;
+                    var fib = a.GetExtensionValue<Fiber>()!;
                     var reference = __makeref(fib);
 
                     #pragma warning disable 8500
@@ -41,17 +43,21 @@ public static partial class DynamicValueOperations
                 }
             }
             case DynamicValueType.Chunk:
-                return $"Function {a.Chunk!.Name}({a.Chunk.ParameterCount})";
+            {
+                var chunk = a.GetExtensionValue<Chunk>()!;
+                return $"Function {chunk.Name}({chunk.ParameterCount})";
+            }
             
             case DynamicValueType.Error:
             {
-                if (a.Error!["msg"].Type == DynamicValueType.String)
+                var error = a.GetExtensionValue<Error>()!;
+                if (error["msg"].Type == DynamicValueType.String)
                 {
-                    return $"Error[{a.Error["msg"].String}]";
+                    return $"Error[{error["msg"].String}]";
                 }
                 else
                 {
-                    return $"Error[{a.Error.Length}]";
+                    return $"Error[{error.Length}]";
                 }
             }
 
@@ -66,7 +72,10 @@ public static partial class DynamicValueOperations
             }
             
             case DynamicValueType.NativeFunction:
-                return $"NativeFunction {a.NativeFunction!.Method.DeclaringType!.FullName}::{a.NativeFunction!.Method.Name}";
+            {
+                var nativeFunction = a.GetExtensionValue<NativeFunction>()!;
+                return $"NativeFunction {nativeFunction.Method.DeclaringType!.FullName}::{nativeFunction.Method.Name}";
+            }
             
             case DynamicValueType.NativeObject:
             {

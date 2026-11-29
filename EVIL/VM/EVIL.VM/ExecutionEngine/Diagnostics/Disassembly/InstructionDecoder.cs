@@ -4,8 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
+using EVIL.VM.VIK.TypeSystem;
 
 public static class InstructionDecoder
 {

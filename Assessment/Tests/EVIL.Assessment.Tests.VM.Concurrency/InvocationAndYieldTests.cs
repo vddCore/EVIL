@@ -1,7 +1,7 @@
 namespace EVIL.Assessment.Tests.VM.Concurrency;
 
 using EVIL.Assessment.Tests.Base;
-using EVIL.Core.Common.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 [TestFixture]
 public class InvocationAndYieldTests : EvilTest

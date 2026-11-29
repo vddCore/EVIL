@@ -4,10 +4,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class BreakpointManager
 {

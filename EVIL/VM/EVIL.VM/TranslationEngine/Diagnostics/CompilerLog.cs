@@ -7,10 +7,11 @@ using System.Linq;
 using System.Text;
 using EVIL.Core.Diagnostics;
 using EVIL.Core.Diagnostics.Formatters;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Marshaling;
 using EVIL.VM.ExecutionEngine.TypeSystem;
-using EvilArray = EVIL.VM.ExecutionEngine.Collections.Array;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
+using EvilArray = EVIL.VM.VIK.Collections.Array;
 
 public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
 {

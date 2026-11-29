@@ -3,9 +3,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Marshaling;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed record ChunkAttribute : IDynamicValueProvider
 {

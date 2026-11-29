@@ -3,9 +3,9 @@ namespace EVIL.VM.ExecutionEngine.Serialization;
 using System;
 using System.IO;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.TypeSystem;
-using Array = EVIL.VM.ExecutionEngine.Collections.Array;
+using EVIL.VM.VIK.TypeSystem;
+using Array = EVIL.VM.VIK.Collections.Array;
 
 internal static class ArraySerializer
 {
@@ -25,7 +25,7 @@ internal static class ArraySerializer
                     throw new SerializationException("Circular reference in serialized array.");
                 }
 
-                array[i].Serialize(stream);
+                DynamicValueSerializer.Serialize(array[i], stream);
             }
         }
     }
@@ -52,7 +52,7 @@ internal static class ArraySerializer
 
                 for (var i = 0; i < length; i++)
                 {
-                    array[i] = DynamicValue.Deserialize(stream);
+                    array[i] = DynamicValueSerializer.Deserialize(stream);
                 }
 
                 return array;

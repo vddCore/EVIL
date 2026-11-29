@@ -1,10 +1,11 @@
 ﻿namespace EVIL.VM.Runtime.Modules;
 
 using System;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
+using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class TimeModule : RuntimeModule
 {
@@ -77,19 +78,19 @@ public sealed class TimeModule : RuntimeModule
             { "day_of_week_name", dt.DayOfWeek.ToString() },
             {
                 "as_stamp_ms", 
-                new((_, args) =>
+                DynamicValue.FromExtension(new NativeFunctionExtension((_, args) =>
                 {
                     args.ExpectNone();
                     return new DateTimeOffset(dt).ToUnixTimeMilliseconds();
-                })
+                }))
             },
             {
                 "as_stamp_secs", 
-                new((_, args) =>
+                DynamicValue.FromExtension(new NativeFunctionExtension((_, args) =>
                 {
                     args.ExpectNone();
                     return new DateTimeOffset(dt).ToUnixTimeSeconds();
-                })
+                }))
             }
         };
 

@@ -2,12 +2,12 @@ namespace EVIL.VM.Runtime.Modules;
 
 using System;
 using System.IO;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
-using Array = EVIL.VM.ExecutionEngine.Collections.Array;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
+using Array = EVIL.VM.VIK.Collections.Array;
 
 public partial class FsModule
 {

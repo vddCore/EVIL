@@ -13,6 +13,7 @@ using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.Concurrency;
 
 internal static class Program
 {
@@ -248,8 +249,12 @@ internal static class Program
     {
         var vm = new VirtualMachine();
         var compiler = new Compiler();
-        var source = $"fn work() {{ rw val i = 0; while (i < {iterationsPerFiber}) {{ i += 1; }} }}";
-        var workChunk = compiler.Compile(source, "scheduler_active.vil")["work"]!;
+        
+        var workChunk = compiler.Compile(
+            $"fn work() {{ rw val i = 0; while (i < {iterationsPerFiber}) {{ i += 1; }} }}",
+            "scheduler_active.vil"
+        )["work"]!;
+        
         var crashCount = 0;
         var fibers = new Fiber[fiberCount];
 
@@ -275,8 +280,10 @@ internal static class Program
             }
 
             var allocationStart = GC.GetTotalAllocatedBytes(true);
+            
             using var process = Process.GetCurrentProcess();
             process.Refresh();
+            
             var cpuStart = process.TotalProcessorTime;
             var wall = Stopwatch.StartNew();
 
@@ -497,8 +504,10 @@ internal static class Program
             var wakeCpuStart = process.TotalProcessorTime;
             var wakeAllocationStart = GC.GetTotalAllocatedBytes(true);
             var wakeStartedAt = Stopwatch.GetTimestamp();
+            
             target.Schedule(chunk["complete"]!, false);
             target.Resume();
+            
             if (!SpinWait.SpinUntil(
                     () => vm.Scheduler.Fibers.Count == runnableFiberCount + 1,
                     StartupTimeout
@@ -517,8 +526,10 @@ internal static class Program
 
             var wakeLatency = Stopwatch.GetElapsedTime(wakeStartedAt).TotalMicroseconds;
             process.Refresh();
+            
             var wakeCpu = process.TotalProcessorTime - wakeCpuStart;
             var wakeAllocatedBytes = GC.GetTotalAllocatedBytes() - wakeAllocationStart;
+            
             WriteRow(
                 "mixed_await_wake_cycle",
                 workload,
@@ -542,16 +553,26 @@ internal static class Program
     private static void WriteLatencyResult(string workload, int repetition, int sampleCount)
     {
         var vm = new VirtualMachine();
-        var chunk = new Compiler().Compile("fn work() { }", "scheduler_latency.vil")["work"]!;
+        
+        var chunk = new Compiler().Compile(
+            "fn work() { }", "scheduler_latency.vil"
+        )["work"]!;
+        
         var fiberCountPerSample = workload == "schedule_to_completion" ? 1 : 2;
         var baseFiberCount = 1 + fiberCountPerSample * sampleCount;
         var crashCount = 0;
+        
         var fibers = new Fiber[sampleCount];
-        var targets = workload == "schedule_to_completion" ? null : new Fiber[sampleCount];
+        var targets = workload == "schedule_to_completion" 
+            ? null 
+            : new Fiber[sampleCount];
 
         for (var i = 0; i < sampleCount; i++)
         {
-            fibers[i] = CreatePausedFiber(vm, (_, _) => Interlocked.Increment(ref crashCount));
+            fibers[i] = CreatePausedFiber(
+                vm, 
+                (_, _) => Interlocked.Increment(ref crashCount)
+            );
 
             if (targets != null)
             {
@@ -605,6 +626,7 @@ internal static class Program
 
             var allocatedBytes = GC.GetTotalAllocatedBytes() - allocationStart;
             Array.Sort(latencies);
+            
             WriteRow(
                 "latency",
                 workload,
@@ -632,6 +654,7 @@ internal static class Program
         int iterationsPerFiber)
     {
         var vm = new VirtualMachine();
+        
         var source = $"fn work() {{ rw val i = 0; while (i < {iterationsPerFiber}) {{ i += 1; }} }}";
         var chunk = new Compiler().Compile(source, "scheduler_completion_wait.vil")["work"]!;
         var warmupFiber = CreatePausedFiber(vm);
@@ -651,6 +674,7 @@ internal static class Program
             {
                 var fiber = vm.Scheduler.CreateFiber(false);
                 var startedAt = Stopwatch.GetTimestamp();
+                
                 fiber.Schedule(chunk);
                 await WaitForCompletion(fiber, waitMode);
                 latencies[i] = Stopwatch.GetElapsedTime(startedAt).TotalMicroseconds;
@@ -659,6 +683,7 @@ internal static class Program
             wall.Stop();
             var allocatedBytes = GC.GetTotalAllocatedBytes() - allocationStart;
             Array.Sort(latencies);
+            
             WriteRow(
                 "completion_wait",
                 waitMode,
@@ -681,8 +706,15 @@ internal static class Program
 
     private static Task WaitForCompletion(Fiber fiber, string waitMode)
     {
-        var isAsync = waitMode.StartsWith("async_", StringComparison.Ordinal);
-        var useNotification = waitMode.EndsWith("notification", StringComparison.Ordinal);
+        var isAsync = waitMode.StartsWith(
+            "async_",
+            StringComparison.Ordinal
+        );
+        
+        var useNotification = waitMode.EndsWith(
+            "notification",
+            StringComparison.Ordinal
+        );
 
         if (isAsync)
         {
@@ -773,12 +805,14 @@ internal static class Program
         }
 
         var exceptionValue = userException.EvilExceptionObject;
+        
         var exceptionMessage = exceptionValue.NativeObject switch
         {
             Error error => error.Message ?? "<no message>",
             string message => message,
             _ => "<unknown>"
         };
+        
         var frameNames = userException.EvilStackTrace
             .OfType<ScriptStackFrame>()
             .Select(frame => frame.Chunk.Name);
@@ -828,6 +862,7 @@ internal static class Program
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
+        
         return GC.GetTotalMemory(true);
     }
 

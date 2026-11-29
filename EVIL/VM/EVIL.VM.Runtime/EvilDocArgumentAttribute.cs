@@ -1,7 +1,7 @@
 namespace EVIL.VM.Runtime;
 
 using System;
-using EVIL.Core.Common.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
 public class EvilDocArgumentAttribute : Attribute

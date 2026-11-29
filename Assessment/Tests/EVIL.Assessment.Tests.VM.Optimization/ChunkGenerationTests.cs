@@ -1,9 +1,9 @@
 namespace EVIL.Assessment.Tests.VM.Optimization;
 
 using EVIL.Assessment.Tests.Base;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
 [TestFixture]

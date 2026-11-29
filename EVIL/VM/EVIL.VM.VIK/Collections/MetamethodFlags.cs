@@ -1,4 +1,4 @@
-namespace EVIL.VM.ExecutionEngine.Collections;
+namespace EVIL.VM.VIK.Collections;
 
 using System;
 

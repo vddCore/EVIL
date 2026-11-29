@@ -1,7 +1,7 @@
 namespace EVIL.Assessment.Tests.VM.Runtime.ModuleTests;
 
 using System.IO;
-using EVIL.Core.Common.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 using Shouldly;
 

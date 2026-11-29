@@ -7,6 +7,7 @@ using EVIL.VM.ExecutionEngine;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.Concurrency;
 using NUnit.Framework;
 
 [TestFixture]

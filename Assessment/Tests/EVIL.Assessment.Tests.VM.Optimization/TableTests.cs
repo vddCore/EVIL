@@ -5,12 +5,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using EVIL.Assessment.Tests.Base;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
 [TestFixture]
@@ -551,7 +551,7 @@ public class TableTests : EvilTest
 
         var mt = new Table();
         var handlerChunk = Compiler.Compile("fn get_handler(t, k) -> 999;", "handler_chunk");
-        mt.Set(Table.GetMetaKeyVal, handlerChunk["get_handler"]!);
+        mt.Set(Table.GetMetaKeyVal, DynamicValue.FromExtension(handlerChunk["get_handler"]!));
 
         var t = new Table
         {

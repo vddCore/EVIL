@@ -4,10 +4,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Marshaling.Adapters;
 using EVIL.VM.ExecutionEngine.Marshaling.Adapters.Internal;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class MarshalingRegistry
 {

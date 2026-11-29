@@ -9,6 +9,7 @@ using EVIL.VM.ExecutionEngine;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
 public class ChunkSerializationTests
@@ -304,7 +305,7 @@ public class ChunkSerializationTests
     {
         var chunk = new Chunk("invalid-reference");
         chunk.AllocateParameter();
-        chunk.InitializeParameter(0, new EVIL.VM.ExecutionEngine.TypeSystem.DynamicValue(1.0));
+        chunk.InitializeParameter(0, new DynamicValue(1.0));
         var frame = Serialize(chunk);
         var metadataEntry = FindSectionEntry(frame, 1);
         var metadataOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(

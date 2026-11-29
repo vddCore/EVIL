@@ -2,15 +2,19 @@ namespace EVIL.VM.ExecutionEngine.Concurrency;
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.Concurrency;
+using EVIL.VM.VIK.TypeSystem;
 
-public sealed class Fiber
+public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
 {
     private static long _nextLockOrderId;
 
@@ -36,7 +40,7 @@ public sealed class Fiber
     private readonly Stack<DynamicValue[]>[] _argumentsPool = new Stack<DynamicValue[]>[16];
     private readonly Stack<DynamicValue[]>[] _localsPool = new Stack<DynamicValue[]>[32];
 
-    private readonly ExecutionUnit _executionUnit;
+    private readonly IFiberExecutionAdapter<Fiber> _executionAdapter;
 
     internal volatile FiberState _state;
     internal int RegistryId { get; set; }
@@ -107,8 +111,8 @@ public sealed class Fiber
         _sharedUpvalues = sharedUpvalues ?? new Dictionary<(string FunctionName, int Slot, bool IsLocal), Upvalue>();
         _sharedOwnerUpvalues = sharedOwnerUpvalues ?? new Dictionary<(Guid OwnerId, int Slot, bool IsLocal), Upvalue>();
             
-        _executionUnit = new ExecutionUnit(
-            virtualMachine.Global,
+        _executionAdapter = new BytecodeFiberExecutionAdapter(
+            virtualMachine,
             this,
             EvaluationStack,
             CallStack
@@ -282,7 +286,7 @@ public sealed class Fiber
                 }
             }
 
-            _executionUnit.Step(_processingBatchQuantum);
+            _executionAdapter.Execute(this, _processingBatchQuantum);
 
             if (CallStack.Count == 0)
             {
@@ -307,15 +311,16 @@ public sealed class Fiber
         }
         catch (Exception e)
         {
-            if (e is RecoverableVirtualMachineException rvme)
+            if (e is IRecoverableRuntimeException)
             {
+                var rvme = e;
                 try
                 {
                     ThrowFromNative(
-                        new Error(
+                        DynamicValue.FromExtension(new Error(
                             new Table { { "native_exception", DynamicValue.FromObject(rvme) } },
                             rvme.Message
-                        )
+                        ))
                     );
                 }
                 catch (Exception e2)
@@ -1167,4 +1172,26 @@ public sealed class Fiber
     {
         CallStack.Push(RentScriptFrame(chunk, args));
     }
+
+    DynamicValueType IDynamicValueExtension.ValueType => DynamicValueType.Fiber;
+    string IDynamicValueExtension.ExtensionId => "evil.bytecode.fiber";
+    object IDynamicValueExtension.Value => this;
+
+    int IFiberRuntime.RegistrationId
+    {
+        get => RegistryId;
+        set => RegistryId = value;
+    }
+
+    bool IDynamicValueExtension.IsEqualTo(IDynamicValueExtension other)
+        => other.Value is Fiber fiber && ReferenceEquals(this, fiber);
+
+    int IDynamicValueExtension.GetValueHashCode()
+        => RuntimeHelpers.GetHashCode(this);
+
+    string IDynamicValueExtension.ToDisplayString()
+        => $"Fiber {RuntimeHelpers.GetHashCode(this)}";
+
+    string IDynamicValueExtension.ToValueString()
+        => $"Fiber {RuntimeHelpers.GetHashCode(this)}";
 }

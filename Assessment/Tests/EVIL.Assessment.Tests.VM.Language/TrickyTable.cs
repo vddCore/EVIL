@@ -1,9 +1,9 @@
 ﻿namespace EVIL.Assessment.Tests.VM.Language;
 
 using System;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public class TrickyTable : Table
 {

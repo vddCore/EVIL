@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>EVIL.VM.VIK</AssemblyName>
+    <RootNamespace>EVIL.VM.VIK</RootNamespace>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
+    <PackageId>EVIL.VM.VIK</PackageId>
+    <Description>VM-neutral values, collections, and runtime primitives for EVIL virtual machines.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EVIL.Assessment.Tests.VM.Concurrency" />
+    <InternalsVisibleTo Include="EVIL.Assessment.Tests.VM.Debugger" />
+    <InternalsVisibleTo Include="EVIL.Assessment.Tests.VM.Optimization" />
+    <InternalsVisibleTo Include="EVIL.Assessment.Tests.VM.Runtime" />
+    <InternalsVisibleTo Include="EVIL.Assessment.Tests.VM.Serialization" />
+    <InternalsVisibleTo Include="EVIL.VM.Debugger" />
+  </ItemGroup>
+</Project>

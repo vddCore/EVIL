@@ -6,9 +6,10 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
+using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public static class DisassemblyFormatter
 {
@@ -529,8 +530,8 @@ public static class DisassemblyFormatter
             DynamicValueType.String => value.String != null ? $"\"{value.String}\"" : "\"\"",
             DynamicValueType.Table => $"[Table: {value.Table?.Length ?? 0} items]",
             DynamicValueType.Array => $"[Array: {value.Array?.Length ?? 0} items]",
-            DynamicValueType.Fiber => $"[Fiber: {value.Fiber?.State}]",
-            DynamicValueType.Chunk => $"[fn {value.Chunk?.Name ?? "anon"}]",
+            DynamicValueType.Fiber => $"[Fiber: {value.GetExtensionValue<Fiber>()?.State}]",
+            DynamicValueType.Chunk => $"[fn {value.GetExtensionValue<Chunk>()?.Name ?? "anon"}]",
             DynamicValueType.NativeFunction => "[native fn]",
             DynamicValueType.TypeCode => value.TypeCode.ToString(),
             _ => value.ToString() ?? "<value>"

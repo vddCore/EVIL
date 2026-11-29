@@ -1,6 +1,6 @@
-﻿namespace EVIL.VM.ExecutionEngine.Collections;
+﻿namespace EVIL.VM.VIK.Collections;
 
-using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public interface IWriteableObject
 {

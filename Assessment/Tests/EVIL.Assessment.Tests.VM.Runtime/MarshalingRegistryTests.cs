@@ -1,11 +1,12 @@
 namespace EVIL.Assessment.Tests.VM.Runtime;
 
 using System;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine;
 using EVIL.VM.ExecutionEngine.Marshaling;
 using EVIL.VM.ExecutionEngine.Marshaling.Adapters;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
 public class MarshalingRegistryTests
@@ -275,7 +276,7 @@ public class MarshalingRegistryTests
     {
         public DynamicValue ToDynamicValue(GraphNode value, MarshalingContext context)
         {
-            var table = new EVIL.VM.ExecutionEngine.Collections.Table();
+            var table = new Table();
             context.RegisterDynamicValue(value, table);
             table["name"] = value.Name;
             table["next"] = value.Next == null ? DynamicValue.Nil : context.ToDynamicValue(value.Next);

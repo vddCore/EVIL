@@ -17,6 +17,8 @@ using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.TranslationEngine.Diagnostics;
 using EVIL.VM.TranslationEngine.Repl;
 using EVIL.VM.TranslationEngine.Scoping;
+using EVIL.VM.VIK.TypeSystem;
+using DynamicValueType = EVIL.VM.VIK.TypeSystem.DynamicValueType;
 
 public partial class Compiler : AstVisitor
 {
@@ -378,7 +380,7 @@ public partial class Compiler : AstVisitor
                 return stringConst.Value;
 
             case TypeCodeConstant typeCodeConst:
-                return typeCodeConst.Value;
+                return (DynamicValueType)typeCodeConst.Value;
 
             default:
             {

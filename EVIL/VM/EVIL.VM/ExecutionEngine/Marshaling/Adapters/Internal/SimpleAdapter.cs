@@ -2,6 +2,7 @@ namespace EVIL.VM.ExecutionEngine.Marshaling.Adapters.Internal;
 
 using System;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 internal abstract class SimpleAdapter
 {

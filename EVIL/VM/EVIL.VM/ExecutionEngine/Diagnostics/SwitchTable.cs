@@ -2,6 +2,7 @@ namespace EVIL.VM.ExecutionEngine.Diagnostics;
 
 using System.Collections.Generic;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class SwitchTable
 {

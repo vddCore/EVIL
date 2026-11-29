@@ -1,10 +1,11 @@
 namespace EVIL.VM.TranslationEngine;
 
-using EVIL.Core.Common.TypeSystem;
 using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar;
 using EVIL.Core.Grammar.AST.Expressions;
 using EVIL.VM.ExecutionEngine.Diagnostics;
+
+using DynamicValueType = EVIL.VM.VIK.TypeSystem.DynamicValueType;
 
 public partial class Compiler
 {

@@ -2,6 +2,7 @@ namespace EVIL.VM.ExecutionEngine;
 
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public class UserUnhandledExceptionException : VirtualMachineException
 {

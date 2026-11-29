@@ -1,9 +1,10 @@
 namespace EVIL.VM.ExecutionEngine.TypeSystem;
 
 using System;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Diagnostics;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
+using Array = EVIL.VM.VIK.Collections.Array;
 
 public static partial class DynamicValueOperations
 {
@@ -35,7 +36,7 @@ public static partial class DynamicValueOperations
 
         if (a.Type == DynamicValueType.Error)
         {
-            return new(a.Error!.Contains(b));
+            return new(a.GetExtensionValue<Error>()!.Contains(b));
         }
 
         throw new UnsupportedDynamicValueOperationException(
@@ -62,7 +63,7 @@ public static partial class DynamicValueOperations
 
         if (a.Type == DynamicValueType.Error)
         {
-            return new(a.Error!.Length);
+            return new(a.GetExtensionValue<Error>()!.Length);
         }
 
         throw new UnsupportedDynamicValueOperationException(
@@ -110,10 +111,13 @@ public static partial class DynamicValueOperations
                 );
 
             case DynamicValueType.Chunk:
-                return a.Chunk![key.String!] ?? DynamicValue.Nil;
+            {
+                var chunk = a.GetExtensionValue<Chunk>()![key.String!];
+                return chunk == null ? DynamicValue.Nil : DynamicValue.FromExtension(chunk);
+            }
 
             case DynamicValueType.Error:
-                return a.Error![key];
+                return a.GetExtensionValue<Error>()![key];
                 
             default:
                 throw new UnsupportedDynamicValueOperationException(
@@ -205,7 +209,7 @@ public static partial class DynamicValueOperations
             items[i] = value.Array![(int)start + i];
         }
 
-        return new DynamicValue(new Collections.Array(items));
+        return new DynamicValue(new Array(items));
     }
 
     private static long ResolveSliceBound(DynamicValue value, bool fromEnd, int length)

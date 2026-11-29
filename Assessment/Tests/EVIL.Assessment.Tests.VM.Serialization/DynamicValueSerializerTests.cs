@@ -1,17 +1,20 @@
 namespace EVIL.Assessment.Tests.VM.Serialization;
 
-using Array = EVIL.VM.ExecutionEngine.Collections.Array;
+using Array = EVIL.VM.VIK.Collections.Array;
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
+using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.Serialization;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.Serialization;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 using Shouldly;
 
@@ -145,7 +148,7 @@ public class DynamicValueSerializerTests
             vm.Run();
             
             #pragma warning restore CS4014
-            vm.MainFiber.Schedule(deserialized.Chunk!);
+            vm.MainFiber.Schedule(deserialized.GetExtensionValue<Chunk>()!);
             vm.MainFiber.BlockUntilFinished();
             var ret = vm.MainFiber.PopValue();
             vm.Stop();
@@ -203,7 +206,7 @@ public class DynamicValueSerializerTests
     [Test]
     public void NativeFunctionSerializeDeserialize()
     {
-        var nativeFunctionValue = new DynamicValue(TestNativeFunction);
+        var nativeFunctionValue = new DynamicValue((NativeFunction)TestNativeFunction);
 
         using (var ms = new MemoryStream())
         {
@@ -212,7 +215,7 @@ public class DynamicValueSerializerTests
 
             var deserialized = DynamicValue.Deserialize(ms);
             deserialized.ShouldBeEquivalentTo(
-                new DynamicValue(TestNativeFunction));
+                new DynamicValue((NativeFunction)TestNativeFunction));
 
             var vm = new VirtualMachine();
             var compiler = new Compiler();
@@ -234,7 +237,7 @@ public class DynamicValueSerializerTests
     [Test]
     public void NativeFunctionSerializeShouldThrowOnInstanceMethod()
     {
-        var nativeFunctionValue = new DynamicValue((_, _) => 2137);
+        var nativeFunctionValue = new DynamicValue((NativeFunction)((_, _) => 2137));
 
         Should.Throw<SerializationException>(() =>
         {
@@ -257,6 +260,86 @@ public class DynamicValueSerializerTests
 
             DynamicValue.Deserialize(ms)
                 .ShouldBeEquivalentTo(nativeObjectValue);
+        }
+    }
+
+    [Test]
+    public void ExtensionValueSerializesWithItsRegisteredCodec()
+    {
+        const string extensionId = "assessment.tests.integer.v1";
+        DynamicValueExtensionCodecRegistry.Register(new IntegerExtensionCodec(extensionId));
+
+        var extension = new DynamicValueExtension<int>(
+            DynamicValueType.Extension,
+            42,
+            EqualityComparer<int>.Default,
+            value => value.ToString(),
+            value => value.ToString(),
+            extensionId
+        );
+        var value = DynamicValue.FromExtension(extension);
+        var otherExtension = new DynamicValueExtension<int>(
+            DynamicValueType.Extension,
+            42,
+            EqualityComparer<int>.Default,
+            item => item.ToString(),
+            item => item.ToString(),
+            "assessment.tests.other-integer.v1"
+        );
+
+        value.Equals(DynamicValue.FromExtension(otherExtension)).ShouldBe(false);
+
+        using var stream = new MemoryStream();
+        value.Serialize(stream);
+        stream.Position = 0;
+
+        var deserialized = DynamicValue.Deserialize(stream);
+        deserialized.Type.ShouldBe(DynamicValueType.Extension);
+        deserialized.Extension!.ExtensionId.ShouldBe(extensionId);
+        deserialized.GetExtensionValue<int>().ShouldBe(42);
+    }
+
+    [Test]
+    public void ExtensionValueWithoutCodecFailsClearly()
+    {
+        var extension = new DynamicValueExtension<string>(
+            DynamicValueType.Extension,
+            "payload",
+            EqualityComparer<string>.Default,
+            value => value,
+            value => value,
+            "assessment.tests.unregistered.v1"
+        );
+
+        Should.Throw<SerializationException>(() =>
+        {
+            using var stream = new MemoryStream();
+            DynamicValue.FromExtension(extension).Serialize(stream);
+        });
+    }
+
+    private sealed class IntegerExtensionCodec(string extensionId) : IDynamicValueExtensionCodec
+    {
+        public string ExtensionId { get; } = extensionId;
+
+        public void Serialize(IDynamicValueExtension extension, Stream stream)
+        {
+            using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
+            writer.Write((int)extension.Value);
+        }
+
+        public IDynamicValueExtension Deserialize(Stream stream)
+        {
+            using var reader = new BinaryReader(stream, Encoding.UTF8, true);
+            var value = reader.ReadInt32();
+            return new DynamicValueExtension<int>(
+                DynamicValueType.Extension,
+                value,
+                EqualityComparer<int>.Default,
+                extensionValue => extensionValue.ToString(),
+                extensionValue => extensionValue.ToString(),
+                ExtensionId
+            );
         }
     }
 

@@ -1,17 +1,17 @@
-namespace EVIL.VM.ExecutionEngine.Collections;
+namespace EVIL.VM.VIK.Collections;
 
 using System;
 using System.Runtime.CompilerServices;
-using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 using _Array = System.Array;
 
 public sealed class ValueStack(int initialCapacity = 1024)
 {
-    private readonly int _initialCapacity = initialCapacity;
     private DynamicValue[] _items = new DynamicValue[initialCapacity];
 
-    public int Count { get; private set; }
     internal int Capacity => _items.Length;
+    
+    public int Count { get; private set; }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Push(DynamicValue value)
@@ -80,16 +80,16 @@ public sealed class ValueStack(int initialCapacity = 1024)
         Count = 0;
     }
 
-    internal void TrimExcess()
+    public void TrimExcess()
     {
-        var targetCapacity = Math.Max(_initialCapacity, Count);
+        var targetCapacity = Math.Max(initialCapacity, Count);
         if (targetCapacity < _items.Length)
         {
             _Array.Resize(ref _items, targetCapacity);
         }
     }
 
-    internal void RestoreTo(int count)
+    public void RestoreTo(int count)
     {
         if (count < 0 || count > Count)
         {

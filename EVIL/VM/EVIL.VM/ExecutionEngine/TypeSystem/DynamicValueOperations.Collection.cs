@@ -1,7 +1,8 @@
 ﻿namespace EVIL.VM.ExecutionEngine.TypeSystem;
 
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
+using EVIL.VM.ExecutionEngine.Diagnostics;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public partial class DynamicValueOperations
 {
@@ -17,7 +18,7 @@ public partial class DynamicValueOperations
         }
         else if (a.Type == DynamicValueType.Error)
         {
-            a.Error![key] = value;
+            a.GetExtensionValue<Error>()![key] = value;
         }
         else if (a.Type == DynamicValueType.NativeObject && a.NativeObject is IWriteableObject writeable)
         {

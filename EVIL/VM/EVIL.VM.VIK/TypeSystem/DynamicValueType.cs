@@ -1,4 +1,4 @@
-namespace EVIL.Core.Common.TypeSystem;
+namespace EVIL.VM.VIK.TypeSystem;
 
 public enum DynamicValueType
 {
@@ -13,5 +13,6 @@ public enum DynamicValueType
     Error,
     TypeCode,
     NativeFunction,
-    NativeObject
+    NativeObject,
+    Extension
 }

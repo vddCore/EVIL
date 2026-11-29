@@ -1,8 +1,8 @@
 ﻿namespace EVIL.Assessment.Tests.VM.Language;
 
 using System;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Diagnostics;
+using EVIL.VM.VIK.TypeSystem;
 
 public static class AttributeProcessors
 {

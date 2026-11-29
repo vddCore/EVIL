@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using EVIL.Assessment.Tests.VM.Debugger.Utilities;
 using EVIL.VM.Debugger;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 using Shouldly;
 

@@ -1,7 +1,6 @@
 ﻿namespace EVIL.Core.Grammar;
 
 using System.Linq;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
@@ -151,7 +150,7 @@ public partial class Parser
                     }
 
                     StringConstant? nativeTypeConstant = null;
-                    if (typeCodeConstant.Value == DynamicValueType.NativeObject)
+                    if (typeCodeConstant.Value == DynamicValueTypeCode.NativeObject)
                     {
                         if (CurrentToken.Type == TokenType.PlainString 
                             || CurrentToken is { Type: TokenType.InterpolatedString })

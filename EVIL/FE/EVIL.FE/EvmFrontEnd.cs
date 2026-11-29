@@ -7,7 +7,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.Core.Diagnostics.Formatters;
 using EVIL.Core.Grammar;
 using EVIL.FE.Debugger;
@@ -23,8 +22,11 @@ using EVIL.VM.ExecutionEngine.Diagnostics.Disassembly.Rendering;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime;
 using EVIL.VM.TranslationEngine;
+using EVIL.VM.VIK.Concurrency;
+using EVIL.VM.VIK.TypeSystem;
 using Mono.Options;
-using EvilArray = EVIL.VM.ExecutionEngine.Collections.Array;
+using DynamicValueType = EVIL.VM.VIK.TypeSystem.DynamicValueType;
+using EvilArray = EVIL.VM.VIK.Collections.Array;
 
 public partial class EvmFrontEnd
 {
@@ -587,7 +589,7 @@ public partial class EvmFrontEnd
         {
             if (uuee.EvilExceptionObject.Type == DynamicValueType.Error)
             {
-                var msg = uuee.EvilExceptionObject.Error!["msg"];
+                var msg = uuee.EvilExceptionObject.GetExtensionValue<Error>()!["msg"];
                 if (msg.Type == DynamicValueType.String)
                 {
                     sb.Append($" ({msg.String})");

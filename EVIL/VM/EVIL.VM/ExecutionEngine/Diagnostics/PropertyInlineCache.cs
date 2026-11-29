@@ -1,6 +1,6 @@
 namespace EVIL.VM.ExecutionEngine.Diagnostics;
 
-using EVIL.VM.ExecutionEngine.Collections;
+using EVIL.VM.VIK.Collections;
 
 public struct PropertyInlineCache
 {

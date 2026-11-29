@@ -1,7 +1,8 @@
 ﻿namespace EVIL.VM.Runtime.Extensions;
 
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public static partial class FunctionArguments
 {

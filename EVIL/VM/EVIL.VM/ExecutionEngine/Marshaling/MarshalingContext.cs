@@ -3,8 +3,8 @@ namespace EVIL.VM.ExecutionEngine.Marshaling;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class MarshalingContext
 {

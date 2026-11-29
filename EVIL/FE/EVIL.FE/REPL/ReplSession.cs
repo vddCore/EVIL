@@ -17,7 +17,8 @@ using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime;
 using EVIL.VM.TranslationEngine;
 using EVIL.VM.TranslationEngine.Repl;
-using EvilArray = EVIL.VM.ExecutionEngine.Collections.Array;
+using EVIL.VM.VIK.Concurrency;
+using EvilArray = EVIL.VM.VIK.Collections.Array;
 
 public sealed class ReplSession
 {

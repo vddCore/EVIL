@@ -1,9 +1,9 @@
 ﻿namespace EVIL.VM.Runtime.Extensions;
 
 using System.Linq;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
 
 public static class TableExtensions
 {

@@ -1,11 +1,11 @@
 ﻿namespace EVIL.VM.Runtime.Extensions;
 
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.TypeSystem;
-using static EVIL.VM.ExecutionEngine.TypeSystem.DynamicValue;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
+using static VIK.TypeSystem.DynamicValue;
 
 public static partial class FunctionArguments
 {

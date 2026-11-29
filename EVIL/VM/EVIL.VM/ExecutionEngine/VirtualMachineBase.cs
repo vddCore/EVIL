@@ -1,10 +1,10 @@
 ﻿namespace EVIL.VM.ExecutionEngine;
 
 using System;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.VM.ExecutionEngine.Marshaling;
+using EVIL.VM.VIK.Collections;
 
 public abstract class VirtualMachineBase
 {

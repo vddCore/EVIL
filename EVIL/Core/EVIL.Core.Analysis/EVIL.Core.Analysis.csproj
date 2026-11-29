@@ -11,7 +11,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\EVIL.Core.Common\EVIL.Core.Common.csproj" />
     <ProjectReference Include="..\EVIL.Core.Diagnostics\EVIL.Core.Diagnostics.csproj" />
     <ProjectReference Include="..\EVIL.Core.Grammar\EVIL.Core.Grammar.csproj" />
   </ItemGroup>

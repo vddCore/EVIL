@@ -3,12 +3,14 @@ namespace EVIL.VM.ExecutionEngine;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using EVIL.Core.Common.TypeSystem;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.Diagnostics;
 using EVIL.VM.ExecutionEngine.Marshaling;
 using EVIL.VM.ExecutionEngine.TypeSystem;
+using EVIL.VM.VIK;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.Concurrency;
+using EVIL.VM.VIK.TypeSystem;
 using Array = System.Array;
 
 internal class ExecutionUnit
@@ -159,7 +161,7 @@ internal class ExecutionUnit
                         chunkToPush = clone;
                     }
 
-                    PushValue(chunkToPush);
+                    PushValue(DynamicValue.FromExtension(chunkToPush));
                     break;
                 }
 
@@ -781,7 +783,7 @@ internal class ExecutionUnit
 
                     if (a.Type == DynamicValueType.Chunk)
                     {
-                        InvokeChunkFromStack(a.Chunk!, argumentCount);
+                        InvokeChunkFromStack(a.GetExtensionValue<Chunk>()!, argumentCount);
                         break;
                     }
 
@@ -806,14 +808,15 @@ internal class ExecutionUnit
 
                     if (a.Type == DynamicValueType.NativeFunction)
                     {
-                        _callStack.Push(new NativeStackFrame(a.NativeFunction!));
+                        var nativeFunction = a.GetExtensionValue<NativeFunction>()!;
+                        _callStack.Push(new NativeStackFrame(nativeFunction));
 
                         _fiber.OnNativeFunctionInvoke?.Invoke(
                             _fiber,
-                            a.NativeFunction!
+                            nativeFunction
                         );
 
-                        var value = a.NativeFunction!.Invoke(_fiber, args);
+                        var value = nativeFunction.Invoke(_fiber, args);
 
                         if (_callStack.Peek() is NativeStackFrame)
                         {
@@ -1207,7 +1210,7 @@ internal class ExecutionUnit
                         throw new UnsupportedDynamicValueOperationException("Array size must be a Number.");
                     }
 
-                    PushValue(new Collections.Array((int)a.Number));
+                    PushValue(new VIK.Collections.Array((int)a.Number));
                     break;
                 }
 
@@ -1225,7 +1228,7 @@ internal class ExecutionUnit
                 {
                     var count = frame.FetchInt32();
                     var elements = PopArguments(count);
-                    PushValue(new Collections.Array(elements));
+                    PushValue(new VIK.Collections.Array(elements));
                     break;
                 }
 
@@ -1490,7 +1493,7 @@ internal class ExecutionUnit
                             if (value.Type == DynamicValueType.Chunk)
                             {
                                 InvokeChunk(
-                                    value.Chunk!,
+                                    value.GetExtensionValue<Chunk>()!,
                                     c,
                                     key
                                 );
@@ -1599,28 +1602,29 @@ internal class ExecutionUnit
                         callArgs[0] = receiver;
                         
                         Array.Copy(args, 0, callArgs, 1, argumentCount);
-                        InvokeChunk(method.Chunk!, callArgs);
+                        InvokeChunk(method.GetExtensionValue<Chunk>()!, callArgs);
   
                         break;
                     }
 
                     if (method.Type == DynamicValueType.NativeFunction)
                     {
+                        var nativeFunction = method.GetExtensionValue<NativeFunction>()!;
                         var callArgs = new DynamicValue[argumentCount + 1];
                         callArgs[0] = receiver;
                         
                         Array.Copy(args, 0, callArgs, 1, argumentCount);
                         
                         _callStack.Push(new NativeStackFrame(
-                            method.NativeFunction!
+                            nativeFunction
                         ));
                         
                         _fiber.OnNativeFunctionInvoke?.Invoke(
                             _fiber, 
-                            method.NativeFunction!
+                            nativeFunction
                         );
                         
-                        var value = method.NativeFunction!.Invoke(
+                        var value = nativeFunction.Invoke(
                             _fiber, 
                             callArgs
                         );
@@ -1744,10 +1748,10 @@ internal class ExecutionUnit
                         false,
                         closureContexts: (Dictionary<string, ClosureContext>)frame.Fiber.ClosureContexts
                     );
-                    awaitee.Schedule(a.Chunk!, args);
+                    awaitee.Schedule(a.GetExtensionValue<Chunk>()!, args);
                     awaitee.Resume();
 
-                    PushValue(awaitee);
+                    PushValue(DynamicValue.FromExtension(awaitee));
 
                     _fiber.WaitFor(awaitee);
                     break;
@@ -1765,7 +1769,7 @@ internal class ExecutionUnit
                         );
                     }
 
-                    PushValue(a.Fiber!.PopValue());
+                    PushValue(a.GetExtensionValue<Fiber>()!.PopValue());
                     break;
                 }
 
@@ -1794,7 +1798,7 @@ internal class ExecutionUnit
 
                     if (a.Type == DynamicValueType.String)
                     {
-                        a = Collections.Array.FromString(a.String!);
+                        a = VIK.Collections.Array.FromString(a.String!);
                     }
 
                     switch (a.Type)
@@ -1894,7 +1898,7 @@ internal class ExecutionUnit
                         );
                     }
 
-                    PushValue(new Error(a.Table!));
+                    PushValue(DynamicValue.FromExtension(new Error(a.Table!)));
                     break;
                 }
 
@@ -1933,7 +1937,7 @@ internal class ExecutionUnit
         {
             if (getValue.Type == DynamicValueType.Chunk)
             {
-                InvokeChunk(getValue.Chunk!, tableValue, key);
+                InvokeChunk(getValue.GetExtensionValue<Chunk>()!, tableValue, key);
                 return;
             }
 
@@ -1959,7 +1963,7 @@ internal class ExecutionUnit
 
         if (mt.TryGetValue(opKeyVal, out var value) && value.Type == DynamicValueType.Chunk)
         {
-            chunk = value.Chunk!;
+            chunk = value.GetExtensionValue<Chunk>()!;
             return true;
         }
 
@@ -1986,7 +1990,7 @@ internal class ExecutionUnit
 
         if (mt.TryGetValue(op, out var value) && value.Type == DynamicValueType.Chunk)
         {
-            chunk = value.Chunk!;
+            chunk = value.GetExtensionValue<Chunk>()!;
             return true;
         }
 

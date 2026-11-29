@@ -1,9 +1,9 @@
 ﻿namespace EVIL.VM.Runtime.Modules;
 
-using EVIL.Core.Common.TypeSystem;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.TypeSystem;
 using EVIL.VM.Runtime.Extensions;
+using EVIL.VM.VIK.TypeSystem;
 
 public sealed class CoreModule : RuntimeModule
 {

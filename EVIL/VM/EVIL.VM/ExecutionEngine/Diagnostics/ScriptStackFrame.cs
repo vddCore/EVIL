@@ -3,10 +3,11 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using EVIL.VM.ExecutionEngine.Collections;
 using EVIL.VM.ExecutionEngine.Concurrency;
 using EVIL.VM.ExecutionEngine.TypeSystem;
-using EvilArray = EVIL.VM.ExecutionEngine.Collections.Array;
+using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.TypeSystem;
+using EvilArray = EVIL.VM.VIK.Collections.Array;
 using Array = System.Array;
 
 public sealed record ScriptStackFrame : StackFrame
