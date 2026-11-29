@@ -19,6 +19,14 @@ public class FiberSchedulerTests
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(5);
 
     [Test]
+    public void Fiber_UsesDefaultProcessingBatchQuantum()
+    {
+        var fiber = new VirtualMachine().Scheduler.CreateFiber(false);
+
+        Assert.That(fiber.ProcessingBatchQuantum, Is.EqualTo(128));
+    }
+
+    [Test]
     public async Task Scheduler_ProcessesResumedFiberAfterIdleAndPreservesDeferredScheduling()
     {
         var vm = new VirtualMachine();

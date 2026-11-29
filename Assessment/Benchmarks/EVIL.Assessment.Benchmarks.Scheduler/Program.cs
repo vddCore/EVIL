@@ -18,6 +18,7 @@ using EVIL.VM.VIK.Concurrency;
 internal static class Program
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(10);
+    private static ushort _processingBatchQuantum = 128;
 
     private static async Task<int> Main(string[] args)
     {
@@ -28,6 +29,11 @@ internal static class Program
 
         var duration = TimeSpan.FromSeconds(args.Length > 0 ? int.Parse(args[0]) : 1);
         var repetitions = args.Length > 1 ? int.Parse(args[1]) : 3;
+        
+        _processingBatchQuantum = args.Length > 2 
+            ? ushort.Parse(args[2])
+            : (ushort)128;
+        
         const int latencySamples = 50;
         const int iterationsPerFiber = 100_000;
         const int callInvocationsPerFiber = 100_000;
@@ -41,6 +47,7 @@ internal static class Program
         Console.WriteLine($"# server_gc={GCSettings.IsServerGC}");
         Console.WriteLine($"# idle_duration_ms={duration.TotalMilliseconds.ToString(CultureInfo.InvariantCulture)}");
         Console.WriteLine($"# repetitions={repetitions}");
+        Console.WriteLine($"# fiber_processing_batch_quantum={_processingBatchQuantum}");
         Console.WriteLine($"# active_iterations_per_fiber={iterationsPerFiber}");
         Console.WriteLine($"# call_heavy_invocations_per_fiber={callInvocationsPerFiber}");
         Console.WriteLine($"# recursive_depth={recursiveDepth}");
@@ -98,24 +105,130 @@ internal static class Program
             }
             """;
 
+        var executionWorkloads = new (string Name, string Source)[]
+        {
+            ("arithmetic", $$"""
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{iterationsPerFiber}}) {
+                        value = value + 1;
+                        value = value * 2;
+                        value = value / 2;
+                        i += 1;
+                    }
+                    ret value;
+                }
+                """),
+            ("local_access", $$"""
+                fn work() {
+                    rw val i = 0;
+                    rw val a = 0;
+                    rw val b = 0;
+                    rw val c = 0;
+                    while (i < {{iterationsPerFiber}}) {
+                        a = b + 1;
+                        b = c + 1;
+                        c = a + 1;
+                        i += 1;
+                    }
+                    ret a + b + c;
+                }
+                """),
+            ("branching", $$"""
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{iterationsPerFiber}}) {
+                        if (i < {{iterationsPerFiber / 2}}) {
+                            value += 1;
+                        } else {
+                            value -= 1;
+                        }
+                        i += 1;
+                    }
+                    ret value;
+                }
+                """),
+            ("expression_stack", $$"""
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{iterationsPerFiber}}) {
+                        value = (((value + 1) + 2) + 3) + ((4 + 5) + (6 + 7));
+                        i += 1;
+                    }
+                    ret value;
+                }
+                """),
+            ("argument_transfer", $$"""
+                fn leaf(a, b, c, d, e) -> a + b + c + d + e;
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{iterationsPerFiber}}) {
+                        value = leaf(value, 1, 2, 3, 4);
+                        i += 1;
+                    }
+                    ret value;
+                }
+                """),
+            ("argument_transfer_2", $$"""
+                fn leaf(a, b) -> a + b;
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{iterationsPerFiber}}) {
+                        value = leaf(value, 1);
+                        i += 1;
+                    }
+                    ret value;
+                }
+                """),
+            ("argument_transfer_4", $$"""
+                fn leaf(a, b, c, d) -> a + b + c + d;
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{iterationsPerFiber}}) {
+                        value = leaf(value, 1, 2, 3);
+                        i += 1;
+                    }
+                    ret value;
+                }
+                """)
+        };
+
         foreach (var activeFiberCount in new[] { 1, 8 })
         {
             for (var repetition = 1; repetition <= repetitions; repetition++)
             {
-                WriteCallDepthResult(
+                WriteExecutionWorkloadResult(
                     "call_heavy_invocations",
                     callHeavySource,
                     activeFiberCount,
                     repetition,
                     callInvocationsPerFiber
                 );
-                WriteCallDepthResult(
+                
+                WriteExecutionWorkloadResult(
                     $"recursive_calls_depth_{recursiveDepth}",
                     recursiveSource,
                     activeFiberCount,
                     repetition,
                     (recursiveDepth + 1) * recursiveIterationsPerFiber
                 );
+
+                foreach (var (workload, source) in executionWorkloads)
+                {
+                    WriteExecutionWorkloadResult(
+                        workload,
+                        source,
+                        activeFiberCount,
+                        repetition,
+                        iterationsPerFiber
+                    );
+                }
             }
         }
 
@@ -328,7 +441,7 @@ internal static class Program
         }
     }
 
-    private static void WriteCallDepthResult(
+    private static void WriteExecutionWorkloadResult(
         string workload,
         string source,
         int fiberCount,
@@ -783,6 +896,7 @@ internal static class Program
     private static Fiber CreatePausedFiber(VirtualMachine vm, FiberCrashHandler? crashHandler = null)
     {
         var fiber = vm.Scheduler.CreateFiber(false, crashHandler);
+        fiber.ProcessingBatchQuantum = _processingBatchQuantum;
         fiber.Resume();
         fiber.Yield();
         

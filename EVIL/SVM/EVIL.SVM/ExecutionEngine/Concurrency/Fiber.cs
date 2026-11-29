@@ -17,7 +17,7 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
 {
     private static long _nextLockOrderId;
 
-    private readonly Queue<(Diagnostics.Chunk Chunk, DynamicValue[] Arguments)> _scheduledChunks;
+    private readonly Queue<(Chunk Chunk, DynamicValue[] Arguments)> _scheduledChunks;
     private readonly HashSet<Fiber> _waitingFor;
     private readonly HashSet<Fiber> _waitingOn;
     private readonly HashSet<Fiber> _pendingAwaiteeCrashes;
@@ -27,7 +27,7 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
     private int _queued;
     private int _activeExecutionSteps;
     private int _memoryTrimInProgress;
-    private ushort _processingBatchQuantum = 32;
+    private ushort _processingBatchQuantum = 128;
     
     private readonly Dictionary<string, ClosureContext> _closureContexts;
     private readonly Dictionary<(string FunctionName, int Slot, bool IsLocal), Upvalue> _sharedUpvalues;

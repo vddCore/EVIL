@@ -1,5 +1,6 @@
 namespace EVIL.SVM.ExecutionEngine;
 
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -1592,38 +1593,32 @@ internal class ExecutionUnit
                     var argumentCount = frame.FetchInt32();
                     var key = frame.Chunk.StringPool.GetDynamicValue(strId);
 
-                    var args = PopArguments(argumentCount);
+                    var callArgs = new DynamicValue[argumentCount + 1];
+                    _evaluationStack.PopTo(callArgs.AsSpan(1));
                     var receiver = PopValue();
+                    callArgs[0] = receiver;
 
                     var method = receiver.Index(key);
                     if (method.Type == DynamicValueType.Chunk)
                     {
-                        var callArgs = new DynamicValue[argumentCount + 1];
-                        callArgs[0] = receiver;
-                        
-                        Array.Copy(args, 0, callArgs, 1, argumentCount);
                         InvokeChunk(method.GetExtensionValue<Chunk>()!, callArgs);
-  
+
                         break;
                     }
 
                     if (method.Type == DynamicValueType.NativeFunction)
                     {
                         var nativeFunction = method.GetExtensionValue<NativeFunction>()!;
-                        var callArgs = new DynamicValue[argumentCount + 1];
-                        callArgs[0] = receiver;
-                        
-                        Array.Copy(args, 0, callArgs, 1, argumentCount);
-                        
+
                         _callStack.Push(new NativeStackFrame(
                             nativeFunction
                         ));
-                        
+
                         _fiber.OnNativeFunctionInvoke?.Invoke(
                             _fiber, 
                             nativeFunction
                         );
-                        
+
                         var value = nativeFunction.Invoke(
                             _fiber, 
                             callArgs
@@ -1908,15 +1903,21 @@ internal class ExecutionUnit
                 }
             }
 
-            if (_fiber.State != FiberState.Running || _callStack.Count == 0)
+            if (_fiber.State != FiberState.Running)
             {
                 return;
             }
 
-            if (_callStack.Count != currentDepth)
+            var callStackCount = _callStack.Count;
+            if (callStackCount == 0)
+            {
+                return;
+            }
+
+            if (callStackCount != currentDepth)
             {
                 frame = (_callStack.Peek() as ScriptStackFrame)!;
-                currentDepth = _callStack.Count;
+                currentDepth = callStackCount;
             }
         }
     }

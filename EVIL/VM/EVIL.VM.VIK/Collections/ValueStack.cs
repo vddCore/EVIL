@@ -149,6 +149,39 @@ public sealed class ValueStack(int initialCapacity = 1024)
         }
 
         Count -= count;
+        if (destination.Length >= count)
+        {
+            if (count == 1)
+            {
+                destination[0] = _items[Count];
+                return;
+            }
+
+            if (count == 2)
+            {
+                destination[0] = _items[Count];
+                destination[1] = _items[Count + 1];
+                return;
+            }
+
+            if (count == 3)
+            {
+                destination[0] = _items[Count];
+                destination[1] = _items[Count + 1];
+                destination[2] = _items[Count + 2];
+                return;
+            }
+
+            if (count == 4)
+            {
+                destination[0] = _items[Count];
+                destination[1] = _items[Count + 1];
+                destination[2] = _items[Count + 2];
+                destination[3] = _items[Count + 3];
+                return;
+            }
+        }
+
         new ReadOnlySpan<DynamicValue>(_items, Count, count).CopyTo(destination);
     }
 

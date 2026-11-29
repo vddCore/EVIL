@@ -45,6 +45,20 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
+    public void Calls_SmallArgumentTransfersPreserveArgumentOrder()
+    {
+        var result = EvilTestResult("""
+            fn sum2(a, b) -> a * 10 + b;
+            fn sum3(a, b, c) -> a * 100 + b * 10 + c;
+            fn sum4(a, b, c, d) -> a * 1000 + b * 100 + c * 10 + d;
+            fn sum5(a, b, c, d, e) -> a * 10000 + b * 1000 + c * 100 + d * 10 + e;
+            fn test() -> sum2(1, 2) + sum3(3, 4, 5) + sum4(6, 7, 8, 9) + sum5(1, 2, 3, 4, 5);
+            """);
+
+        Assert.That(result.Number, Is.EqualTo(19491.0));
+    }
+
+    [Test]
     public void Closure_SameSourceRootsKeepCapturedLocalsIsolatedAfterReturning()
     {
         var firstRoot = Compiler.Compile(
