@@ -9,8 +9,7 @@ public partial class Parser
 {
     private TryStatement TryStatement()
     {
-        var (line, col) = Match(Token.Try);
-
+        var location = Match(Token.Try);
         Statement protectedStatement = Statement();
         Statement? handlerStatement = null;
         IdentifierNode? exceptionObjectIdentifier = null;
@@ -33,6 +32,6 @@ public partial class Parser
             protectedStatement,
             exceptionObjectIdentifier,
             handlerStatement
-        ) { Line = line, Column = col };
+        ) { Location = location };
     }
 }

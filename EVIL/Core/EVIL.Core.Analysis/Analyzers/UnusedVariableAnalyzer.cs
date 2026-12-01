@@ -3,7 +3,7 @@ namespace EVIL.Core.Analysis.Analyzers;
 using System.Collections.Generic;
 using EVIL.Core.Diagnostics;
 
-public sealed partial class UnusedVariableAnalyzer : IDiagnosticAnalyzer
+public sealed class UnusedVariableAnalyzer : IDiagnosticAnalyzer
 {
     public IReadOnlyCollection<DiagnosticDescriptor> SupportedDiagnostics { get; } = [
         CompilerDiagnostics.UnusedVariable
@@ -16,11 +16,18 @@ public sealed partial class UnusedVariableAnalyzer : IDiagnosticAnalyzer
 
     private static void AnalyzeProgram(ProgramAnalysisContext context)
     {
-        var walker = new ScopeVariableWalker(
-            context.FilePath,
-            context.DiagnosticSink
-        );
-        
-        walker.Walk(context.Program);
+        foreach (var symbol in context.ScopedSymbols.Symbols)
+        {
+            if (symbol is { Kind: ScopedSymbolKind.Local, IsReferenced: false } 
+                && !symbol.Name.StartsWith('_'))
+            {
+                context.DiagnosticSink.Report(
+                    CompilerDiagnostics.UnusedVariable.Create(
+                        symbol.Location,
+                        symbol.Name
+                    )
+                );
+            }
+        }
     }
 }

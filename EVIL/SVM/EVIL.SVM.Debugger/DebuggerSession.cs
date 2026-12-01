@@ -3,6 +3,7 @@ namespace EVIL.SVM.Debugger;
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
@@ -17,7 +18,7 @@ public sealed class DebuggerSession : IDebuggerSession
 
     private StepMode _stepMode = StepMode.None;
     private int _stepStartDepth;
-    private int _stepStartLine;
+    private SourceLocation _stepStartLocation = SourceLocation.None;
     private Chunk? _stepStartChunk;
     private Fiber? _stepTargetFiber;
     private volatile Fiber? _activeFiber;
@@ -89,22 +90,19 @@ public sealed class DebuggerSession : IDebuggerSession
     }
 
     public int AddBreakpoint(
-        string file,
-        int line,
-        int column = 0,
+        SourceLocation location,
         string? condition = null,
         string? hitCondition = null)
     {
         var bp = BreakpointManager.AddBreakpoint(
-            file, 
-            line,
-            column,
+            location,
             condition,
             hitCondition
         );
         
         return bp.Id;
     }
+
 
     public int AddAddressBreakpoint(
         Chunk chunk,
@@ -151,7 +149,11 @@ public sealed class DebuggerSession : IDebuggerSession
 
         _stepTargetFiber = targetFiber;
         _stepStartDepth = targetFiber.CallStack.Count;
-        _stepStartLine = top != null ? top.Chunk.DebugDatabase.GetLineForIP((int)top.IP) : -1;
+        
+        _stepStartLocation = top != null
+            ? top.Chunk.DebugDatabase.GetLocationForIP((int)top.IP)
+            : SourceLocation.None;
+        
         _stepStartChunk = top?.Chunk;
         _stepMode = StepMode.StepInto;
 
@@ -160,14 +162,20 @@ public sealed class DebuggerSession : IDebuggerSession
 
     public void StepOver()
     {
-        var targetFiber = ActiveFiber ?? VirtualMachine.MainFiber;
+        var targetFiber = ActiveFiber 
+                       ?? VirtualMachine.MainFiber;
+        
         var top = targetFiber.CallStack.Count > 0 
             ? targetFiber.CallStack.Peek() as ScriptStackFrame 
             : null;
 
         _stepTargetFiber = targetFiber;
         _stepStartDepth = targetFiber.CallStack.Count;
-        _stepStartLine = top != null ? top.Chunk.DebugDatabase.GetLineForIP((int)top.IP) : -1;
+        
+        _stepStartLocation = top != null
+            ? top.Chunk.DebugDatabase.GetLocationForIP((int)top.IP)
+            : SourceLocation.None;
+        
         _stepStartChunk = top?.Chunk;
         _stepMode = StepMode.StepOver;
 
@@ -176,12 +184,13 @@ public sealed class DebuggerSession : IDebuggerSession
 
     public void StepOut()
     {
-        var targetFiber = ActiveFiber ?? VirtualMachine.MainFiber;
+        var targetFiber = ActiveFiber
+                       ?? VirtualMachine.MainFiber;
 
         _stepTargetFiber = targetFiber;
         _stepStartDepth = targetFiber.CallStack.Count;
         _stepStartChunk = null;
-        _stepStartLine = -1;
+        _stepStartLocation = SourceLocation.None;
         _stepMode = StepMode.StepOut;
 
         ResumeExecution();
@@ -189,7 +198,9 @@ public sealed class DebuggerSession : IDebuggerSession
 
     public void StepInstruction()
     {
-        _stepTargetFiber = ActiveFiber ?? VirtualMachine.MainFiber;
+        _stepTargetFiber = ActiveFiber 
+                        ?? VirtualMachine.MainFiber;
+        
         _stepMode = StepMode.StepInstruction;
 
         ResumeExecution();
@@ -217,11 +228,21 @@ public sealed class DebuggerSession : IDebuggerSession
         VirtualMachine.Scheduler.Wake();
     }
 
-    public bool ShouldBreakAt(Fiber fiber, ScriptStackFrame frame, int ip, OpCode opCode, out StopReason reason)
+    public bool ShouldBreakAt(
+        Fiber fiber,
+        ScriptStackFrame frame,
+        int ip,
+        OpCode opCode,
+        out StopReason reason)
     {
         reason = StopReason.Step;
 
-        if (frame.Chunk.DebugDatabase.DefinedInFile.StartsWith("builtin::", StringComparison.OrdinalIgnoreCase))
+        var isBuiltIn = frame.Chunk.DebugDatabase.DefinedAt.FilePath?.StartsWith(
+            "builtin::",
+            StringComparison.OrdinalIgnoreCase
+        ) == true;
+        
+        if (isBuiltIn)
         {
             return false;
         }
@@ -233,7 +254,16 @@ public sealed class DebuggerSession : IDebuggerSession
             return true;
         }
 
-        if (BreakpointManager.ShouldBreakAt(frame.Chunk, ip, fiber, frame, this, out _))
+        var shouldBreak = BreakpointManager.ShouldBreakAt(
+            frame.Chunk,
+            ip,
+            fiber,
+            frame,
+            this,
+            out _
+        );
+        
+        if (shouldBreak)
         {
             reason = StopReason.Breakpoint;
             return true;
@@ -250,7 +280,8 @@ public sealed class DebuggerSession : IDebuggerSession
         }
 
         var currentDepth = fiber.CallStack.Count;
-        var currentLine = frame.Chunk.DebugDatabase.GetLineForIP(ip);
+        var currentLocation = frame.Chunk.DebugDatabase.GetLocationForIP(ip);
+        var currentLine = currentLocation.Line;
         var currentChunk = frame.Chunk;
 
         switch (_stepMode)
@@ -264,13 +295,14 @@ public sealed class DebuggerSession : IDebuggerSession
             case StepMode.StepInto:
             {
                 if (currentLine > 0 
-                    && (currentLine != _stepStartLine 
+                    && (currentLine != _stepStartLocation.Line
                         || currentChunk != _stepStartChunk 
                         || currentDepth != _stepStartDepth))
                 {
                     reason = StopReason.Step;
                     return true;
                 }
+                
                 break;
             }
 
@@ -285,12 +317,13 @@ public sealed class DebuggerSession : IDebuggerSession
                 if (currentDepth == _stepStartDepth)
                 {
                     if (currentChunk != _stepStartChunk 
-                        || (currentLine > 0 && currentLine != _stepStartLine))
+                        || (currentLine > 0 && currentLine != _stepStartLocation.Line))
                     {
                         reason = StopReason.Step;
                         return true;
                     }
                 }
+                
                 break;
             }
 
@@ -301,6 +334,7 @@ public sealed class DebuggerSession : IDebuggerSession
                     reason = StopReason.Step;
                     return true;
                 }
+                
                 break;
             }
         }
@@ -368,6 +402,7 @@ public sealed class DebuggerSession : IDebuggerSession
     public IReadOnlyDictionary<string, DynamicValue> GetFrameLocals(ScriptStackFrame frame)
     {
         var result = new Dictionary<string, DynamicValue>();
+        
         if (frame.Locals == null)
             return result;
 
@@ -410,7 +445,10 @@ public sealed class DebuggerSession : IDebuggerSession
     public DynamicValue EvaluateInFrame(ScriptStackFrame frame, string expression)
         => EvaluateInFrame(frame, expression, out _);
 
-    public DynamicValue EvaluateInFrame(ScriptStackFrame frame, string expression, out Exception? evaluationException)
+    public DynamicValue EvaluateInFrame(
+        ScriptStackFrame frame,
+        string expression,
+        out Exception? evaluationException)
     {
         evaluationException = null;
         var paramNames = new List<string>();
@@ -422,14 +460,20 @@ public sealed class DebuggerSession : IDebuggerSession
             paramValues.Add(frame.Arguments[0]);
         }
 
-        var argStart = frame.Chunk.IsSelfAware ? 1 : 0;
-        for (var i = argStart; i < frame.Arguments.Length; i++)
+        var argStartIndex = frame.Chunk.IsSelfAware ? 1 : 0;
+        
+        for (var i = argStartIndex; i < frame.Arguments.Length; i++)
         {
-            if (frame.Chunk.DebugDatabase.TryGetParameterName(i, out var pName))
+            var hasParameterName = frame.Chunk.DebugDatabase.TryGetParameterName(
+                i,
+                out var parameterName
+            );
+            
+            if (hasParameterName)
             {
-                if (!paramNames.Contains(pName))
+                if (!paramNames.Contains(parameterName))
                 {
-                    paramNames.Add(pName);
+                    paramNames.Add(parameterName);
                     paramValues.Add(frame.Arguments[i]);
                 }
             }
@@ -473,16 +517,22 @@ public sealed class DebuggerSession : IDebuggerSession
                 immunized: true,
                 crashHandler: (_, exception) => tempFiberException = exception
             );
+            
             tempFiber.SuppressDebuggerExceptionBreak = true;
             
-            VirtualMachine.Scheduler.RemoveFiber(tempFiber);
+            VirtualMachine.Scheduler.RemoveFiber(
+                tempFiber
+            );
+            
             tempFiber.Schedule(
                 chunk,
                 resumeImmediately: false, 
                 [..paramValues]
             );
             
-            tempFiber.Resume(enqueueForExecution: false);
+            tempFiber.Resume(
+                enqueueForExecution: false
+            );
 
             while (tempFiber.State == FiberState.Running)
             {
@@ -510,7 +560,9 @@ public sealed class DebuggerSession : IDebuggerSession
         {
             if (tempFiber != null)
             {
-                VirtualMachine.Scheduler.RemoveFiber(tempFiber);
+                VirtualMachine.Scheduler.RemoveFiber(
+                    tempFiber
+                );
             }
         }
     }
@@ -520,8 +572,10 @@ public sealed class DebuggerSession : IDebuggerSession
 
     public void SetFrameLocal(ScriptStackFrame frame, string variableName, DynamicValue value)
     {
-        if (TrySetFrameLocal(frame, variableName, value)
-            || TrySetFrameArgument(frame, variableName, value))
+        var wasLocalSet = TrySetFrameLocal(frame, variableName, value)
+                       || TrySetFrameArgument(frame, variableName, value);
+        
+        if (wasLocalSet)
         {
             return;
         }
@@ -557,7 +611,10 @@ public sealed class DebuggerSession : IDebuggerSession
         return false;
     }
 
-    public bool TrySetFrameArgument(ScriptStackFrame frame, string variableName, DynamicValue value)
+    public bool TrySetFrameArgument(
+        ScriptStackFrame frame,
+        string variableName,
+        DynamicValue value)
     {
         if (frame.Chunk.IsSelfAware
             && frame.Arguments.Length > 0
@@ -567,8 +624,9 @@ public sealed class DebuggerSession : IDebuggerSession
             return true;
         }
 
-        var startIndex = frame.Chunk.IsSelfAware ? 1 : 0;
-        for (var i = startIndex; i < frame.Arguments.Length; i++)
+        var argStartIndex = frame.Chunk.IsSelfAware ? 1 : 0;
+        
+        for (var i = argStartIndex; i < frame.Arguments.Length; i++)
         {
             var name = frame.Chunk.DebugDatabase.TryGetParameterName(i, out var parameterName)
                 ? parameterName

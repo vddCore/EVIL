@@ -34,22 +34,23 @@ public sealed class AnalyzerDriver
 
     public static AnalyzerDriver CreateDefault()
     {
-        var driver = new AnalyzerDriver();
-        driver.AddAnalyzer(new MissingByElseArmAnalyzer());
-        driver.AddAnalyzer(new RedundantSelfParameterAnalyzer());
-        driver.AddAnalyzer(new UnusedVariableAnalyzer());
-        driver.AddAnalyzer(new UnreachableCodeAnalyzer());
-        driver.AddAnalyzer(new CatchlessTryAnalyzer());
-        driver.AddAnalyzer(new TableDuplicateKeyAnalyzer());
-        driver.AddAnalyzer(new DangerousUnsafeDerefAfterElvisAnalyzer());
-        driver.AddAnalyzer(new RedundantSafeNavigationAnalyzer());
-        driver.AddAnalyzer(new InvalidConditionalAssignmentAnalyzer());
-        driver.AddAnalyzer(new RedundantNilCoalesceAnalyzer());
-        driver.AddAnalyzer(new UncheckedNilInvocationAnalyzer());
-        driver.AddAnalyzer(new NilComparisonTypeMismatchAnalyzer());
-        driver.AddAnalyzer(new NilBranchExhaustivenessAnalyzer());
-        driver.AddAnalyzer(new UncheckedGlobalDereferenceAnalyzer());
-        return driver;
+        return new AnalyzerDriver()
+            .AddAnalyzer(new MissingByElseArmAnalyzer())
+            .AddAnalyzer(new RedundantSelfParameterAnalyzer())
+            .AddAnalyzer(new UnusedVariableAnalyzer())
+            .AddAnalyzer(new UnusedParameterAnalyzer())
+            .AddAnalyzer(new RedundantRwParameterAnalyzer())
+            .AddAnalyzer(new UnreachableCodeAnalyzer())
+            .AddAnalyzer(new CatchlessTryAnalyzer())
+            .AddAnalyzer(new TableDuplicateKeyAnalyzer())
+            .AddAnalyzer(new DangerousUnsafeDerefAfterElvisAnalyzer())
+            .AddAnalyzer(new RedundantSafeNavigationAnalyzer())
+            .AddAnalyzer(new InvalidConditionalAssignmentAnalyzer())
+            .AddAnalyzer(new RedundantNilCoalesceAnalyzer())
+            .AddAnalyzer(new UncheckedNilInvocationAnalyzer())
+            .AddAnalyzer(new NilComparisonTypeMismatchAnalyzer())
+            .AddAnalyzer(new NilBranchExhaustivenessAnalyzer())
+            .AddAnalyzer(new UncheckedGlobalDereferenceAnalyzer());
     }
 
     public void Analyze(ProgramNode program, string filePath, IDiagnosticSink sink)
@@ -64,7 +65,13 @@ public sealed class AnalyzerDriver
 
         context.SymbolResolver.IndexProgram(program);
 
-        var programContext = new ProgramAnalysisContext(filePath, program, sink, context.SymbolResolver);
+        var programContext = new ProgramAnalysisContext(
+            filePath,
+            program,
+            sink,
+            context.SymbolResolver
+        );
+        
         foreach (var action in context.ProgramActions)
         {
             action(programContext);
@@ -72,18 +79,27 @@ public sealed class AnalyzerDriver
 
         if (context.SyntaxNodeActions.Count > 0)
         {
-            var walker = new AstWalker();
-            walker.NodeVisiting = node =>
+            var walker = new AstWalker
             {
-                var nodeType = node.GetType();
-                foreach (var (registeredType, actionList) in context.SyntaxNodeActions)
+                NodeVisiting = node =>
                 {
-                    if (registeredType.IsAssignableFrom(nodeType))
+                    var nodeType = node.GetType();
+                    
+                    foreach (var (registeredType, actionList) in context.SyntaxNodeActions)
                     {
-                        var syntaxCtx = new SyntaxNodeAnalysisContext(filePath, node, sink, context.SymbolResolver);
-                        foreach (var action in actionList)
+                        if (registeredType.IsAssignableFrom(nodeType))
                         {
-                            action(syntaxCtx);
+                            var syntaxCtx = new SyntaxNodeAnalysisContext(
+                                filePath,
+                                node,
+                                sink,
+                                context.SymbolResolver
+                            );
+                            
+                            foreach (var action in actionList)
+                            {
+                                action(syntaxCtx);
+                            }
                         }
                     }
                 }

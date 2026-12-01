@@ -71,7 +71,7 @@ public partial class Compiler
                         AssignmentOperationType.ShiftRight => OpCode.SHR,
                         _ => Log.TerminateWithInternalFailure(
                             CompilerDiagnostics.InternalCompilerError.Create(
-                                GetLocation(Line, Column),
+                                GetLocation(CurrentLocation),
                                 $"Invalid assignment operation type '{assignmentExpression.OperationType}'."
                             ),
                             dummyReturn: OpCode.NOOP
@@ -221,7 +221,7 @@ public partial class Compiler
                                 AssignmentOperationType.ShiftRight => OpCode.SHR,
                                 _ => Log.TerminateWithInternalFailure(
                                     CompilerDiagnostics.InternalCompilerError.Create(
-                                        GetLocation(Line, Column),
+                                        GetLocation(CurrentLocation),
                                         $"Invalid assignment operation type '{assignmentExpression.OperationType}'."
                                     ),
                                     dummyReturn: OpCode.NOOP
@@ -265,7 +265,7 @@ public partial class Compiler
                                 AssignmentOperationType.ShiftRight => OpCode.SHR,
                                 _ => Log.TerminateWithInternalFailure(
                                     CompilerDiagnostics.InternalCompilerError.Create(
-                                        GetLocation(Line, Column),
+                                        GetLocation(CurrentLocation),
                                         $"Invalid assignment operation type '{assignmentExpression.OperationType}'."
                                     ),
                                     dummyReturn: OpCode.NOOP
@@ -383,7 +383,12 @@ public partial class Compiler
 
                 Chunk.CodeGenerator.Emit(OpCode.GETLOCAL, tempTarget);
                 Chunk.CodeGenerator.Emit(OpCode.GETLOCAL, tempKey);
-                Chunk.CodeGenerator.Emit(ie.CreateTableIfNonExistent ? OpCode.INOCT : OpCode.INDEX);
+                
+                Chunk.CodeGenerator.Emit(
+                    ie.CreateTableIfNonExistent 
+                        ? OpCode.INOCT 
+                        : OpCode.INDEX
+                );
 
                 Chunk.CodeGenerator.Emit(OpCode.DUP);
                 Chunk.CodeGenerator.Emit(OpCode.VJMP, valueNotNilLabelInner);
@@ -446,7 +451,7 @@ public partial class Compiler
                             AssignmentOperationType.ShiftRight => OpCode.SHR,
                             _ => Log.TerminateWithInternalFailure(
                                 CompilerDiagnostics.InternalCompilerError.Create(
-                                    GetLocation(Line, Column),
+                                    GetLocation(CurrentLocation),
                                     $"Invalid assignment operation type '{assignmentExpression.OperationType}'."
                                 ),
                                 dummyReturn: OpCode.NOOP
@@ -493,7 +498,7 @@ public partial class Compiler
                             AssignmentOperationType.ShiftRight => OpCode.SHR,
                             _ => Log.TerminateWithInternalFailure(
                                 CompilerDiagnostics.InternalCompilerError.Create(
-                                    GetLocation(Line, Column),
+                                    GetLocation(CurrentLocation),
                                     $"Invalid assignment operation type '{assignmentExpression.OperationType}'."
                                 ),
                                 dummyReturn: OpCode.NOOP
@@ -547,7 +552,7 @@ public partial class Compiler
         {
             Log.TerminateWithFatal(
                 CompilerDiagnostics.IllegalAssignmentTarget.Create(
-                    GetLocation(Line, Column)
+                    GetLocation(CurrentLocation)
                 )
             );
         }

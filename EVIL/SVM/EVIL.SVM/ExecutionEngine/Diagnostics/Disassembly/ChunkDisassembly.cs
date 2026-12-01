@@ -79,9 +79,13 @@ public sealed class ChunkDisassembly
         }
 
         var start = Math.Max(0, idx - radiusBefore);
-        var end = Math.Min(_instructions.Count - 1, idx + radiusAfter);
+        
+        var end = Math.Min(
+            _instructions.Count - 1,
+            idx + radiusAfter
+        );
+        
         var count = end - start + 1;
-
         var result = new List<Instruction>(count);
         
         for (var i = start; i <= end; i++)
@@ -110,13 +114,18 @@ public sealed class ChunkDisassembly
                     break;
                 }
             }
+            
             if (idx < 0)
             {
                 return [];
             }
         }
 
-        var takeCount = Math.Min(count, _instructions.Count - idx);
+        var takeCount = Math.Min(
+            count,
+            _instructions.Count - idx
+        );
+        
         var result = new List<Instruction>(takeCount);
         
         for (var i = idx; i < idx + takeCount; i++)
@@ -133,7 +142,9 @@ public sealed class ChunkDisassembly
         
         for (var i = 0; i < _instructions.Count; i++)
         {
-            if (_instructions[i].Line == line)
+            var location = _instructions[i].Location;
+            
+            if (location.HasLocation && location.Line == line)
             {
                 result.Add(_instructions[i]);
             }

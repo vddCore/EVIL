@@ -1,14 +1,13 @@
 namespace EVIL.SVM.Debugger;
 
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
 
 public sealed class Breakpoint : IBreakpoint
 {
     public int Id { get; init; }
-    public string FilePath { get; init; } = string.Empty;
-    public int Line { get; init; }
-    public int Column { get; init; }
+    public SourceLocation Location { get; init; } = SourceLocation.None;
     public string? Condition { get; init; }
     public string? HitCondition { get; init; }
     public int HitCount { get; internal set; }
@@ -53,6 +52,7 @@ public sealed class Breakpoint : IBreakpoint
     }
 
     public override string ToString()
-        => $"Breakpoint #{Id} at {FilePath}:{Line}{(Column > 0 ? $":{Column}" : "")} " +
+        => $"Breakpoint #{Id} at {Location.FilePath}:{Location.Line}" +
+           $"{(Location.Column > 0 ? $":{Location.Column}" : "")} " +
            $"({(IsVerified ? $"verified @ IP: 0x{BoundIP:X4}" : "pending")})";
 }

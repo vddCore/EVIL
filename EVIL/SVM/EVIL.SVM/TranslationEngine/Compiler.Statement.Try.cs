@@ -36,8 +36,7 @@ public partial class Compiler
                             tryStatement.HandlerExceptionLocal.Name,
                             exceptionLocalId,
                             false,
-                            tryStatement.HandlerExceptionLocal.Line,
-                            tryStatement.HandlerExceptionLocal.Column
+                            GetLocation(tryStatement.HandlerExceptionLocal)
                         );
                         
                         Chunk.DebugDatabase.SetLocalName(

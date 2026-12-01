@@ -102,7 +102,7 @@ public partial class Compiler
         {
             Log.TerminateWithFatal(
                 CompilerDiagnostics.IllegalIncrementationTarget.Create(
-                    GetLocation(Line, Column)
+                    GetLocation(CurrentLocation)
                 )
             );
         }

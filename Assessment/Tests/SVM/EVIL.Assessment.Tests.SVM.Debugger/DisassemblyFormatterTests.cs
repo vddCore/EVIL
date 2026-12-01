@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.Base;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.Debugger;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
@@ -20,9 +21,7 @@ public class DisassemblyFormatterTests : EvilTest
     private sealed class MockBreakpoint : IBreakpoint
     {
         public int Id { get; init; } = 1;
-        public string FilePath { get; init; } = "test.vil";
-        public int Line { get; init; } = 1;
-        public int Column { get; init; } = 0;
+        public SourceLocation Location { get; init; } = new("test.vil", 1, 0);
         public bool Enabled { get; set; } = true;
         public bool IsVerified => true;
         public string? Condition => null;
@@ -322,7 +321,7 @@ public class DisassemblyFormatterTests : EvilTest
 
         string capturedOutput = string.Empty;
 
-        session.AddBreakpoint("live_values.vil", 4); // at val result = ...
+        session.AddBreakpoint(new SourceLocation("live_values.vil", 4, 0)); // at val result = ...
         session.OnStopped += (_, frame, _) =>
         {
             capturedFrame = frame;

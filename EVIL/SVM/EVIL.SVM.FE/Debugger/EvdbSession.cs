@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.Debugger;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Concurrency;
@@ -50,7 +51,7 @@ public sealed class EvdbSession
         _debugger.OnExceptionThrown += HandleExceptionThrown;
         _debugger.OnBreakpointBound += bp =>
         {
-            Console.WriteLine($"[evdb] Breakpoint #{bp.Id} bound at {bp.FilePath}:{bp.Line} (IP: 0x{bp.BoundIP:X4})");
+            Console.WriteLine($"[evdb] Breakpoint #{bp.Id} bound at {bp.Location.FilePath}:{bp.Location.Line} (IP: 0x{bp.BoundIP:X4})");
         };
     }
 
@@ -59,12 +60,9 @@ public sealed class EvdbSession
         ActiveFrame = frame;
         _selectedFrameIndex = 0;
 
-        var line = frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP);
-        var file = frame.Chunk.DebugDatabase.DefinedInFile;
-        if (string.IsNullOrEmpty(file))
-        {
-            file = _initialScriptPath;
-        }
+        var location = frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP);
+        var line = GetLine(location);
+        var file = GetFilePath(frame, location);
 
         Console.WriteLine();
         Console.ForegroundColor = ConsoleColor.Yellow;
@@ -92,6 +90,12 @@ public sealed class EvdbSession
         EnterPromptLoop();
     }
 
+    private static int GetLine(SourceLocation location)
+        => location.HasLocation ? location.Line : -1;
+
+    private string GetFilePath(ScriptStackFrame frame, SourceLocation location)
+        => location.FilePath ?? frame.Chunk.DebugDatabase.DefinedAt.FilePath ?? _initialScriptPath;
+
     private void HandleExceptionThrown(Fiber fiber, Exception exception)
     {
         var frames = exception is UserUnhandledExceptionException userException
@@ -112,13 +116,9 @@ public sealed class EvdbSession
         ActiveFrame = frame;
         _selectedFrameIndex = 0;
 
-        var line = frame.Chunk.DebugDatabase.GetLineForIP((int)frame.PreviousOpCodeIP);
-        var file = frame.Chunk.DebugDatabase.DefinedInFile;
-        
-        if (string.IsNullOrEmpty(file))
-        {
-            file = _initialScriptPath;
-        }
+        var location = frame.Location;
+        var line = GetLine(location);
+        var file = GetFilePath(frame, location);
 
         Console.WriteLine();
         
@@ -309,11 +309,12 @@ public sealed class EvdbSession
         {
             if (ActiveFrame != null)
             {
-                var curLine = ActiveFrame.Chunk.DebugDatabase.GetLineForIP((int)ActiveFrame.IP);
-                var curFile = ActiveFrame.Chunk.DebugDatabase.DefinedInFile;
+                var location = ActiveFrame.Chunk.DebugDatabase.GetLocationForIP((int)ActiveFrame.IP);
+                var curLine = GetLine(location);
+                var curFile = GetFilePath(ActiveFrame, location);
                 if (curLine > 0)
                 {
-                    var bp = _debugger.AddBreakpoint(curFile, curLine);
+                    var bp = _debugger.AddBreakpoint(new SourceLocation(curFile, curLine, 0));
                     Console.WriteLine($"[evdb] Breakpoint #{bp} set at {Path.GetFileName(curFile)}:{curLine}");
                     return;
                 }
@@ -375,7 +376,7 @@ public sealed class EvdbSession
         }
         else
         {
-            file = ActiveFrame?.Chunk.DebugDatabase.DefinedInFile ?? _initialScriptPath;
+            file = ActiveFrame?.Chunk.DebugDatabase.DefinedAt.FilePath ?? _initialScriptPath;
             if (!int.TryParse(target, out line))
             {
                 Console.WriteLine($"Invalid line number '{target}'.");
@@ -383,7 +384,7 @@ public sealed class EvdbSession
             }
         }
 
-        var id = _debugger.AddBreakpoint(file, line, 0, condition);
+        var id = _debugger.AddBreakpoint(new SourceLocation(file, line, 0), condition);
         Console.WriteLine($"[evdb] Breakpoint #{id} set at {Path.GetFileName(file)}:{line}{(condition != null ? $" if ({condition})" : "")}");
     }
 
@@ -416,7 +417,7 @@ public sealed class EvdbSession
         Console.WriteLine("---  --------------------  --------  ----  ---------");
         foreach (var bp in bps)
         {
-            var loc = $"{Path.GetFileName(bp.FilePath)}:{bp.Line}";
+            var loc = $"{Path.GetFileName(bp.Location.FilePath)}:{bp.Location.Line}";
             var status = bp.IsVerified 
                 ? "verified" 
                 : "pending";
@@ -496,8 +497,9 @@ public sealed class EvdbSession
             var marker = i == _selectedFrameIndex ? "=>" : "  ";
             if (callStack[i] is ScriptStackFrame ssf)
             {
-                var line = ssf.Chunk.DebugDatabase.GetLineForIP((int)ssf.PreviousOpCodeIP);
-                var file = Path.GetFileName(ssf.Chunk.DebugDatabase.DefinedInFile);
+                var location = ssf.Location;
+                var line = GetLine(location);
+                var file = Path.GetFileName(GetFilePath(ssf, location));
                 Console.WriteLine(
                     $"{marker} #{i}  {ssf.Chunk.Name ?? "<anonymous>"} at {file}:{line} " +
                     $"(IP: 0x{ssf.PreviousOpCodeIP:X4})"
@@ -526,8 +528,9 @@ public sealed class EvdbSession
                 
                 if (frame != null)
                 {
-                    var line = frame.Chunk.DebugDatabase.GetLineForIP((int)frame.PreviousOpCodeIP);
-                    var file = frame.Chunk.DebugDatabase.DefinedInFile;
+                    var location = frame.Location;
+                    var line = GetLine(location);
+                    var file = GetFilePath(frame, location);
                     
                     Console.WriteLine($"Selected frame #{idx}: {frame.Chunk.Name} at {Path.GetFileName(file)}:{line}");
                     PrintSourceContext(file, line);
@@ -667,15 +670,16 @@ public sealed class EvdbSession
             return;
         }
 
-        var curLine = frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP);
-        var curFile = frame.Chunk.DebugDatabase.DefinedInFile;
+        var location = frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP);
+        var curLine = GetLine(location);
+        var curFile = GetFilePath(frame, location);
 
         if (int.TryParse(args.Trim(), out var customLine))
         {
             curLine = customLine;
         }
 
-        PrintSourceContext(curFile, curLine, radius: 7);
+        PrintSourceContext(curFile ?? "<no file>", curLine, radius: 7);
     }
 
     internal void HandleDisassemble(string args, TextWriter? output = null)
@@ -885,8 +889,8 @@ public sealed class EvdbSession
 
         output.WriteLine(
             $"Disassembly of " +
-            $"{targetChunk.Name}{(targetChunk is { HasDebugInfo: true, DebugDatabase.DefinedOnLine: > 0 } 
-                ? $" (def. on line {targetChunk.DebugDatabase.DefinedOnLine})" 
+            $"{targetChunk.Name}{(targetChunk.DebugDatabase.DefinedAt.Line > 0 && targetChunk.HasDebugInfo
+                ? $" (def. on line {targetChunk.DebugDatabase.DefinedAt.Line})"
                 : "")
             }:"
         );
@@ -1126,8 +1130,8 @@ public sealed class EvdbSession
         {
             var isCurrent = (i == centerLine);
             var hasBp = bps.Any(
-                b => b.Line == i 
-                  && Path.GetFileName(b.FilePath)
+                b => b.Location.Line == i
+                  && Path.GetFileName(b.Location.FilePath ?? "<no file>")
                          .Equals(Path.GetFileName(filePath), StringComparison.OrdinalIgnoreCase)
             );
 

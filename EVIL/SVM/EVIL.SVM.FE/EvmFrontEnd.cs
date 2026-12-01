@@ -26,7 +26,6 @@ using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Concurrency;
 using EVIL.VM.VIK.TypeSystem;
 using Mono.Options;
-using EvilArray = EVIL.VM.VIK.Collections.Array;
 
 public partial class EvmFrontEnd
 {
@@ -539,22 +538,26 @@ public partial class EvmFrontEnd
         if (scriptTop != null)
         {
             var dd = scriptTop.Chunk.DebugDatabase;
+            var definedAt = dd.DefinedAt;
+            var location = scriptTop.Location;
+            var filePath = location.FilePath ?? definedAt.FilePath ?? string.Empty;
+            var line = location.HasLocation ? location.Line : -1;
             sb.Append($"Runtime error in fiber {fiberIndex}, function {scriptTop.Chunk.Name}");
                 
-            if (!string.IsNullOrEmpty(scriptTop.Chunk.DebugDatabase.DefinedInFile))
+            if (!string.IsNullOrEmpty(definedAt.FilePath))
             {
-                sb.Append($" (def. in {scriptTop.Chunk.DebugDatabase.DefinedInFile}");
+                sb.Append($" (def. in {definedAt.FilePath}");
                     
-                if (scriptTop.Chunk.DebugDatabase.DefinedOnLine > 0)
+                if (definedAt.Line > 0)
                 {
-                    sb.Append($", on line {scriptTop.Chunk.DebugDatabase.DefinedOnLine}");
+                    sb.Append($", on line {definedAt.Line}");
                 }
 
                 sb.Append(')');
             }
             sb.AppendLine(": ");
                 
-            sb.Append($"{dd.DefinedInFile}:{dd.GetLineForIP((int)scriptTop.PreviousOpCodeIP)}: ");
+            sb.Append($"{filePath}:{line}: ");
             sb.Append(exception.Message);
         }
         else

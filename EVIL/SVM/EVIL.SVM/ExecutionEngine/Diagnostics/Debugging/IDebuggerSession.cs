@@ -2,6 +2,7 @@ namespace EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
 
 using System;
 using System.Collections.Generic;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.VM.VIK.TypeSystem;
 
@@ -20,9 +21,7 @@ public interface IDebuggerSession
     void BindBreakpoints(Chunk chunk);
 
     int AddBreakpoint(
-        string file,
-        int line,
-        int column = 0,
+        SourceLocation location,
         string? condition = null,
         string? hitCondition = null
     );
@@ -61,14 +60,26 @@ public interface IDebuggerSession
         StopReason reason
     );
 
-    void PauseOnException(Fiber fiber, Exception exception);
+    void PauseOnException(
+        Fiber fiber,
+        Exception exception
+        );
 
     IReadOnlyList<Fiber> GetFibers();
     CallStack GetCallStack(Fiber fiber);
+    
     IReadOnlyDictionary<string, DynamicValue> GetFrameLocals(ScriptStackFrame frame);
     IReadOnlyDictionary<string, DynamicValue> GetFrameArguments(ScriptStackFrame frame);
     IReadOnlyList<Upvalue> GetFrameUpvalues(ScriptStackFrame frame);
 
-    DynamicValue EvaluateInFrame(ScriptStackFrame frame, string expression);
-    void SetFrameLocal(ScriptStackFrame frame, string variableName, DynamicValue value);
+    DynamicValue EvaluateInFrame(
+        ScriptStackFrame frame,
+        string expression
+    );
+    
+    void SetFrameLocal(
+        ScriptStackFrame frame,
+        string variableName,
+        DynamicValue value
+    );
 }

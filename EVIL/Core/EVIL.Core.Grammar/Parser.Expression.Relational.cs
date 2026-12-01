@@ -1,6 +1,7 @@
 ﻿namespace EVIL.Core.Grammar;
 
 using System.Linq;
+using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
@@ -32,26 +33,39 @@ public partial class Parser
             {
                 case TokenType.LessThan:
                 {
-                    var (line, col) = Match(Token.LessThan);
-
-                    node = new BinaryExpression(node, ShiftExpression(), BinaryOperationType.Less)
-                        { Line = line, Column = col };
+                    var location = Match(Token.LessThan);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        ShiftExpression(),
+                        BinaryOperationType.Less
+                    ) { Location = location };
+                    
                     break;
                 }
 
                 case TokenType.LeftArrow:
                 {
-                    var hasTrailingMinus = CurrentToken.GetTag<bool>("HasTrailingMinus");
-                    var (line, col) = Match(Token.LeftArrow);
+                    var hasTrailingMinus = CurrentToken.GetTag<bool>(
+                        "HasTrailingMinus"
+                    );
+                    
+                    var location = Match(Token.LeftArrow);
+                    
                     Expression right;
                     if (hasTrailingMinus)
                     {
                         Match(Token.Minus);
+                        
                         right = ShiftExpressionFrom(
                             PatternExpression(
                                 DecrementExpression(
-                                    line, 
-                                    col + 1
+                                    location with
+                                    {
+                                        Column = location.Column + 1,
+                                        Offset = location.Offset + 1,
+                                        Length = location.Length - 1
+                                    }
                                 )
                             )
                         );
@@ -61,7 +75,14 @@ public partial class Parser
                         var negativeOperand = new UnaryExpression(
                             PrefixExpression(),
                             UnaryOperationType.Minus
-                        ) { Line = line, Column = col + 1 };
+                        ) { 
+                            Location = location with 
+                            {
+                                Column = location.Column + 1,
+                                Offset = location.Offset + 1,
+                                Length = location.Length - 1
+                            }
+                        };
                         
                         right = ShiftExpressionFrom(
                             PatternExpression(
@@ -74,68 +95,87 @@ public partial class Parser
                         node,
                         right,
                         BinaryOperationType.Less
-                    ) { Line = line, Column = col };
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.GreaterThan:
                 {
-                    var (line, col) = Match(Token.GreaterThan);
-
-                    node = new BinaryExpression(node, ShiftExpression(), BinaryOperationType.Greater)
-                        { Line = line, Column = col };
+                    var location = Match(Token.GreaterThan);
+                    node = new BinaryExpression(
+                        node, 
+                        ShiftExpression(),
+                        BinaryOperationType.Greater
+                    ) { Location = location };
                     break;
                 }
                 
                 case TokenType.LessThanOrEqual:
                 {
-                    var (line, col) = Match(Token.LessThanOrEqual);
-
-                    node = new BinaryExpression(node, ShiftExpression(), BinaryOperationType.LessOrEqual)
-                        { Line = line, Column = col };
+                    var location = Match(Token.LessThanOrEqual);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        ShiftExpression(),
+                        BinaryOperationType.LessOrEqual
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.GreaterThanOrEqual:
                 {
-                    var (line, col) = Match(Token.GreaterThanOrEqual);
-
-                    node = new BinaryExpression(node, ShiftExpression(), BinaryOperationType.GreaterOrEqual)
-                        { Line = line, Column = col };
+                    var location = Match(Token.GreaterThanOrEqual);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        ShiftExpression(),
+                        BinaryOperationType.GreaterOrEqual
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.In:
                 {
-                    var (line, col) = Match(Token.In);
-
-                    node = new BinaryExpression(node, ShiftExpression(), BinaryOperationType.ExistsIn)
-                        { Line = line, Column = col };
+                    var location = Match(Token.In);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        ShiftExpression(),
+                        BinaryOperationType.ExistsIn
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.NotIn:
                 {
-                    var (line, col) = Match(Token.NotIn);
+                    var location = Match(Token.NotIn);
                     
-                    node = new BinaryExpression(node, ShiftExpression(), BinaryOperationType.DoesNotExistIn)
-                        { Line = line, Column = col } ;
+                    node = new BinaryExpression(
+                        node,
+                        ShiftExpression(),
+                        BinaryOperationType.DoesNotExistIn
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.Is or TokenType.IsNot:
                 {
-                    var (line, col) = (-1, -1);
+                    var location = SourceLocation.None;
 
                     var invert = false;
 
                     if (token.Type == TokenType.Is)
                     {
-                        (line, col) = Match(Token.Is);
+                        location = Match(Token.Is);
                     }
                     else
                     {
-                        (line, col) = Match(Token.IsNot);
+                        location = Match(Token.IsNot);
                         invert = true;
                     }
 
@@ -145,7 +185,7 @@ public partial class Parser
                     {
                         throw new ParserException(
                             "Expected a type code constant.",
-                            (right.Line, right.Column)
+                            right.Location
                         );
                     }
 
@@ -161,7 +201,7 @@ public partial class Parser
                             {
                                 throw new ParserException(
                                     "Expected a string or an interpolated string.",
-                                    (constant.Line, constant.Column)
+                                    constant.Location
                                 );
                             }
                         
@@ -169,8 +209,13 @@ public partial class Parser
                         }
                     }
 
-                    node = new IsExpression(node, typeCodeConstant, nativeTypeConstant, invert)
-                        { Line = line, Column = col };
+                    node = new IsExpression(
+                        node,
+                        typeCodeConstant,
+                        nativeTypeConstant,
+                        invert
+                    ) { Location = location };
+                    
                     break;
                 }
             }

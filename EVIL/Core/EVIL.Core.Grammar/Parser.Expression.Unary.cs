@@ -14,58 +14,72 @@ public partial class Parser
         {
             case TokenType.AsString:
             {
-                var (line, col) = Match(Token.AsString);
-
-                return new UnaryExpression(UnaryExpression(), UnaryOperationType.ToString)
-                    { Line = line, Column = col };
+                var location = Match(Token.AsString);
+                
+                return new UnaryExpression(
+                    UnaryExpression(),
+                    UnaryOperationType.ToString
+                ) { Location = location };
             }
             
             case TokenType.Plus:
             {
-                var (line, col) = Match(Token.Plus);
-
-                return new UnaryExpression(UnaryExpression(), UnaryOperationType.Plus)
-                    { Line = line, Column = col };
+                var location = Match(Token.Plus);
+                
+                return new UnaryExpression(
+                    UnaryExpression(),
+                    UnaryOperationType.Plus
+                ) { Location = location };
             }
             
             case TokenType.Minus:
             {
-                var (line, col) = Match(Token.Minus);
-
-                return new UnaryExpression(UnaryExpression(), UnaryOperationType.Minus)
-                    { Line = line, Column = col };
+                var location = Match(Token.Minus);
+                
+                return new UnaryExpression(
+                    UnaryExpression(),
+                    UnaryOperationType.Minus
+                ) { Location = location };
             }
             
             case TokenType.LogicalNot:
             {
-                var (line, col) = Match(Token.LogicalNot);
-
-                return new UnaryExpression(UnaryExpression(), UnaryOperationType.LogicalNot)
-                    { Line = line, Column = col };
+                var location = Match(Token.LogicalNot);
+                
+                return new UnaryExpression(
+                    UnaryExpression(),
+                    UnaryOperationType.LogicalNot
+                ) { Location = location };
             }
             
             case TokenType.BitwiseNot:
             {
-                var (line, col) = Match(Token.BitwiseNot);
-
-                return new UnaryExpression(UnaryExpression(), UnaryOperationType.BitwiseNot)
-                    { Line = line, Column = col };
+                var location = Match(Token.BitwiseNot);
+                
+                return new UnaryExpression(
+                    UnaryExpression(),
+                    UnaryOperationType.BitwiseNot
+                ) { Location = location };
             }
             
             case TokenType.AsNumber:
             {
-                var (line, col) = Match(Token.AsNumber);
-
-                return new UnaryExpression(UnaryExpression(), UnaryOperationType.ToNumber)
-                    { Line = line, Column = col };
+                var location = Match(Token.AsNumber);
+                
+                return new UnaryExpression(
+                    UnaryExpression(),
+                    UnaryOperationType.ToNumber
+                ) { Location = location };
             }
             
             case TokenType.Length:
             {
-                var (line, col) = Match(Token.Length);
+                var location = Match(Token.Length);
                 
-                return new UnaryExpression(UnaryExpression(), UnaryOperationType.Length) 
-                    { Line = line, Column = col };
+                return new UnaryExpression(
+                    UnaryExpression(),
+                    UnaryOperationType.Length
+                ) { Location = location };
             }
             
             default: return PostfixExpression();

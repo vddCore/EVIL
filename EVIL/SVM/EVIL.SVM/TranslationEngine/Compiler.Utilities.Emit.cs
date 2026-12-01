@@ -31,6 +31,7 @@ public partial class Compiler
         else
         {
             Visit(condition);
+            
             if (trueIsFallthrough)
             {
                 Chunk.CodeGenerator.Emit(OpCode.FJMP, falseLabel);
@@ -73,6 +74,7 @@ public partial class Compiler
         {
             _suppressDebugRecords = wasSuppressingDebugRecords;
         }
+        
         Chunk.BackpatchLabels();
     }
         
@@ -143,7 +145,7 @@ public partial class Compiler
                     {
                         Log.TerminateWithInternalFailure(
                             CompilerDiagnostics.InternalCompilerError.Create(
-                                GetLocation(Line, Column),
+                                GetLocation(CurrentLocation),
                                 $"Invalid type '{sym.Type}' for symbol '{identifier}'."
                             ),
                             dummyReturn: OpCode.NOOP
@@ -167,8 +169,7 @@ public partial class Compiler
                         sym.Name,
                         result.Id,
                         sym.ReadWrite,
-                        sym.DefinedOnLine,
-                        sym.DefinedOnColumn,
+                        sym.Location,
                         result.Closure
                     );
                 }
@@ -176,12 +177,12 @@ public partial class Compiler
                 {
                     Log.TerminateWithFatal(
                         CompilerDiagnostics.DuplicateSymbolInScope.Create(
-                            GetLocation(Line, Column),
-                            [new RelatedLocation(new SourceLocation(CurrentFileName, dse.Line, dse.Column), "Previously defined here")],
+                            GetLocation(CurrentLocation),
+                            [new RelatedLocation(dse.Location, "Previously defined here")],
                             sym.Name,
                             dse.ExistingSymbol.TypeName,
-                            dse.Line,
-                            dse.Column
+                            dse.Location.Line,
+                            dse.Location.Column
                         ),
                         dse
                     );
@@ -267,7 +268,7 @@ public partial class Compiler
                     {
                         Log.TerminateWithInternalFailure(
                             CompilerDiagnostics.InternalCompilerError.Create(
-                                GetLocation(Line, Column),
+                                GetLocation(CurrentLocation),
                                 $"Invalid type '{sym.Type}' for symbol '{identifier}'."
                             ),
                             dummyReturn: OpCode.NOOP
@@ -291,8 +292,7 @@ public partial class Compiler
                         sym.Name,
                         result.Id,
                         sym.ReadWrite,
-                        sym.DefinedOnLine,
-                        sym.DefinedOnColumn,
+                        sym.Location,
                         result.Closure
                     );
                 }
@@ -300,12 +300,12 @@ public partial class Compiler
                 {
                     Log.TerminateWithFatal(
                         CompilerDiagnostics.DuplicateSymbolInScope.Create(
-                            GetLocation(Line, Column),
-                            [new RelatedLocation(new SourceLocation(CurrentFileName, dse.Line, dse.Column), "Previously defined here")],
+                            GetLocation(CurrentLocation),
+                            [new RelatedLocation(dse.Location, "Previously defined here")],
                             sym.Name,
                             dse.ExistingSymbol.TypeName,
-                            dse.Line,
-                            dse.Column
+                            dse.Location.Line,
+                            dse.Location.Column
                         ),
                         dse
                     );

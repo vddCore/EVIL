@@ -32,35 +32,39 @@ public partial class Parser
         {
             case TokenType.Increment:
             {
-                var (line, col) = Match(Token.Increment);
-
+                var location = Match(Token.Increment);
+                
                 if (node is IndexerExpression { IsRange: true }
                          or IndexerExpression { IsFromEndIndex: true })
                 {
                     throw new ParserException(
                         "Range and from-end indexers are not assignable.",
-                        (line, col)
+                        location
                     );
                 }
                 
-                return new IncrementationExpression(node, false)
-                    { Line = line, Column = col };
+                return new IncrementationExpression(
+                    node,
+                    false
+                ) { Location = location };
             }
             case TokenType.Decrement:
             {
-                var (line, col) = Match(Token.Decrement);
-
+                var location = Match(Token.Decrement);
+                
                 if (node is IndexerExpression { IsRange: true }
                          or IndexerExpression { IsFromEndIndex: true })
                 {
                     throw new ParserException(
                         "Range and from-end indexers are not assignable.",
-                        (line, col)
+                        location
                     );
                 }
                 
-                return new DecrementationExpression(node, false) 
-                    { Line = line, Column = col};
+                return new DecrementationExpression(
+                    node,
+                    false
+                ) { Location = location };
             }
         }
 
@@ -75,7 +79,10 @@ public partial class Parser
 
                 case TokenType.LParenthesis or TokenType.ElvisInvocation:
                 {
-                    node = InvocationExpression(node);
+                    node = InvocationExpression(
+                        node
+                    );
+                    
                     break;
                 }
 
@@ -84,7 +91,11 @@ public partial class Parser
                 case TokenType.Elvis:
                 case TokenType.ElvisArray:
                 {
-                    node = IndexerExpression(node, false);
+                    node = IndexerExpression(
+                        node,
+                        false
+                    );
+                    
                     break;
                 }
 
@@ -95,18 +106,21 @@ public partial class Parser
                         goto __exit;
                     }
 
-                    node = SelfInvocationExpression(node);
+                    node = SelfInvocationExpression(
+                        node
+                    );
+                    
                     break;
                 }
 
                 case TokenType.LogicalNot:
                 {
-                    var (line, col) = Match(Token.LogicalNot);
-                    node = new NonNilAssertionExpression(node)
-                    {
-                        Line = line,
-                        Column = col
-                    };
+                    var location = Match(Token.LogicalNot);
+                    
+                    node = new NonNilAssertionExpression(
+                        node
+                    ) { Location = location };
+                    
                     break;
                 }
             }
@@ -163,18 +177,23 @@ public partial class Parser
                 case TokenType.LParenthesis:
                     parenDepth++;
                     break;
+                
                 case TokenType.RParenthesis:
                     parenDepth--;
                     break;
+                
                 case TokenType.LBracket:
                     bracketDepth++;
                     break;
+                
                 case TokenType.RBracket:
                     bracketDepth--;
                     break;
+                
                 case TokenType.LBrace:
                     braceDepth++;
                     break;
+                
                 case TokenType.RBrace:
                     braceDepth--;
                     break;
@@ -182,7 +201,9 @@ public partial class Parser
 
             k++;
 
-            if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0)
+            if (parenDepth == 0 
+                && bracketDepth == 0 
+                && braceDepth == 0)
             {
                 break;
             }
@@ -202,35 +223,72 @@ public partial class Parser
             switch (tok.Type)
             {
                 case TokenType.LParenthesis:
+                {
                     parenDepth++;
                     break;
+                }
+                
                 case TokenType.RParenthesis:
+                {
                     if (parenDepth == 0)
                         goto __done;
+                    
                     parenDepth--;
                     break;
+                }
+
                 case TokenType.LBracket:
+                {
                     bracketDepth++;
                     break;
+                }
+
                 case TokenType.RBracket:
+                {
                     if (bracketDepth == 0)
                         goto __done;
+
                     bracketDepth--;
                     break;
+                }
+
                 case TokenType.LBrace:
+                {
                     braceDepth++;
                     break;
+                }
+
                 case TokenType.RBrace:
+                {
                     if (braceDepth == 0)
                         goto __done;
+
                     braceDepth--;
                     break;
-                case TokenType.Comma when parenDepth == 0 && bracketDepth == 0 && braceDepth == 0:
+                }
+
+                case TokenType.Comma 
+                when parenDepth == 0
+                  && bracketDepth == 0
+                  && braceDepth == 0:
+                {
                     goto __done;
-                case TokenType.QuestionMark when parenDepth == 0 && bracketDepth == 0 && braceDepth == 0:
+                }
+                    
+                case TokenType.QuestionMark 
+                when parenDepth == 0 
+                  && bracketDepth == 0 
+                  && braceDepth == 0:
+                {
                     innerQuestionMarks++;
                     break;
-                case TokenType.Colon when parenDepth == 0 && bracketDepth == 0 && braceDepth == 0:
+                }
+                
+                case TokenType.Colon
+                when parenDepth == 0 
+                  && bracketDepth == 0 
+                  && braceDepth == 0:
+                {
                     if (innerQuestionMarks > 0)
                     {
                         innerQuestionMarks--;
@@ -243,13 +301,17 @@ public partial class Parser
                             return true;
                         }
                     }
+                    
                     break;
+                }
             }
 
             k++;
         }
 
         __done:
-        return colonsFound >= _ternaryDepth;
+        {
+            return colonsFound >= _ternaryDepth;
+        }
     }
 }

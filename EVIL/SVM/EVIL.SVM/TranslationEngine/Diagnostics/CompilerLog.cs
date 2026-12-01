@@ -88,10 +88,8 @@ public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
 
     public void EmitVerbose(
         string message,
-        string? fileName = null,
-        int messageCode = 0,
-        int line = 0,
-        int column = 0)
+        SourceLocation location = default,
+        int messageCode = 0)
     {
         if (MinimumSeverityLevel > CompilerMessageSeverity.Verbose)
             return;
@@ -99,10 +97,8 @@ public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
         var messageObject = new CompilerMessage(
             CompilerMessageSeverity.Verbose,
             message,
-            fileName,
-            messageCode,
-            line,
-            column
+            location,
+            messageCode
         );
 
         _messages.Add(messageObject);
@@ -112,10 +108,8 @@ public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
         
     public void EmitWarning(
         string message, 
-        string? fileName = null,
-        int messageCode = 0,
-        int line = 0,
-        int column = 0)
+        SourceLocation location = default,
+        int messageCode = 0)
     {
         var id = messageCode > 0 ? $"EV{messageCode:D4}" : string.Empty;
         if (IsSuppressed(id, messageCode))
@@ -123,7 +117,7 @@ public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
 
         if (IsWarningAsError(id, messageCode))
         {
-            TerminateWithFatal(message, fileName, messageCode, line, column);
+            TerminateWithFatal(message, location, messageCode);
             return;
         }
 
@@ -133,10 +127,8 @@ public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
         var messageObject = new CompilerMessage(
             CompilerMessageSeverity.Warning,
             message,
-            fileName,
-            messageCode,
-            line,
-            column
+            location,
+            messageCode
         );
             
         _messages.Add(messageObject);
@@ -147,19 +139,15 @@ public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
     [DoesNotReturn]
     public void TerminateWithFatal(
         string message,
-        string? fileName = null,
+        SourceLocation location = default,
         int messageCode = 0,
-        int line = 0,
-        int column = 0,
         Exception? innerException = null)
     {
         var messageObject = new CompilerMessage(
             CompilerMessageSeverity.Fatal,
             message,
-            fileName,
-            messageCode,
-            line,
-            column
+            location,
+            messageCode
         );
             
         _messages.Add(messageObject);
@@ -171,20 +159,16 @@ public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
     [DoesNotReturn]
     public T TerminateWithInternalFailure<T>(
         string message,
-        string? fileName = null,
+        SourceLocation location = default,
         int messageCode = 0,
-        int line = 0,
-        int column = 0,
         Exception? innerException = null,
         T dummyReturn = default!)
     {
         var messageObject = new CompilerMessage(
             CompilerMessageSeverity.InternalFailure,
             message,
-            fileName,
-            messageCode,
-            line,
-            column
+            location,
+            messageCode
         );
             
         _messages.Add(messageObject);
@@ -234,10 +218,10 @@ public sealed class CompilerLog : IDynamicValueProvider, IDiagnosticSink
             {
                 { "severity", (int)msg.Severity },
                 { "message", msg.Message },
-                { "file_name", msg.FileName ?? DynamicValue.Nil },
+                { "file_name", msg.Location.FilePath ?? DynamicValue.Nil },
                 { "message_code", msg.MessageCode },
-                { "line", msg.Line },
-                { "column", msg.Column }
+                { "line", msg.Location.Line },
+                { "column", msg.Location.Column }
             };
         }
 

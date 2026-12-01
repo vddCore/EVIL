@@ -12,13 +12,13 @@ public partial class Parser
         {
             throw new ParserException(
                 "Attributes are only valid for top-level functions.",
-                (_lexer.State.Line, _lexer.State.Column)
+                _lexer.State.Location with { FilePath = FilePath }
             );
         }
 
         var attributes = new List<AttributeNode>();
-        var (line, col) = Match(Token.AttributeList);
-
+        var location = Match(Token.AttributeList);
+        
         while (true)
         {
             attributes.Add(Attribute());
@@ -31,7 +31,8 @@ public partial class Parser
             
         Match(Token.RBracket);
 
-        return new AttributeList(attributes)
-            { Line = line, Column = col };
+        return new AttributeList(
+            attributes
+        ) { Location = location };
     }
 }

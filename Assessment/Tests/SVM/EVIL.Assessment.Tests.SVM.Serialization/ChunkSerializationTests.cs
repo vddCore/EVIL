@@ -4,6 +4,8 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Security.Cryptography;
+using System.Text;
+using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
@@ -449,13 +451,80 @@ public class ChunkSerializationTests
         Assert.That(chunk.NamedSubChunkLookup["obj::baz"], Is.EqualTo(2));
         Assert.That(chunk.SubChunks[0].Name, Is.EqualTo("obj.bar"));
         Assert.That(chunk.SubChunks[2].Name, Is.EqualTo("obj::baz"));
-        Assert.That(chunk.SubChunks[0].DebugDatabase.DefinedOnLine, Is.EqualTo(2));
-        Assert.That(chunk.SubChunks[2].DebugDatabase.DefinedOnLine, Is.EqualTo(4));
+        Assert.That(chunk.SubChunks[0].DebugDatabase.DefinedAt.Line, Is.EqualTo(2));
+        Assert.That(chunk.SubChunks[2].DebugDatabase.DefinedAt.Line, Is.EqualTo(4));
         Assert.That(chunk.SubChunks[3].Name, Is.EqualTo("obj.bar"));
-        Assert.That(chunk.SubChunks[3].DebugDatabase.DefinedOnLine, Is.EqualTo(5));
-        Assert.That(chunk.SubChunks[3].DebugDatabase.DefinedInFile, Is.EqualTo("generated_chunk_names.vil"));
-        Assert.That(chunk.SubChunks[0].DebugDatabase.DefinedInFile, Is.EqualTo("generated_chunk_names.vil"));
-        Assert.That(chunk.SubChunks[2].DebugDatabase.DefinedInFile, Is.EqualTo("generated_chunk_names.vil"));
+        Assert.That(chunk.SubChunks[3].DebugDatabase.DefinedAt.Line, Is.EqualTo(5));
+        Assert.That(chunk.SubChunks[3].DebugDatabase.DefinedAt.FilePath, Is.EqualTo("generated_chunk_names.vil"));
+        Assert.That(chunk.SubChunks[0].DebugDatabase.DefinedAt.FilePath, Is.EqualTo("generated_chunk_names.vil"));
+        Assert.That(chunk.SubChunks[2].DebugDatabase.DefinedAt.FilePath, Is.EqualTo("generated_chunk_names.vil"));
+    }
+
+    [Test]
+    public void ChunkSerializeDeserialize_PreservesLocationFieldsUsingLegacyDebugWireFormat()
+    {
+        using var originalChunk = new Chunk("debug_locations");
+        originalChunk.CodeGenerator.Emit(OpCode.NOOP);
+
+        var definedAt = new SourceLocation("chunk.vil", 7, 2, 7, 6, 70, 5);
+        var statementLocation = new SourceLocation("statement.vil", 12, 3, 14, 9, 120, 25);
+        originalChunk.DebugDatabase.DefinedAt = definedAt;
+        originalChunk.DebugDatabase.AddStatementRecord(0, statementLocation);
+
+        var frame = Serialize(originalChunk);
+        using var deserializedChunk = Deserialize(frame);
+
+        var debugEntry = FindSectionEntry(frame, 4);
+        var debugOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(
+            frame.AsSpan(debugEntry + 4, 4)
+        ));
+        var debugLength = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(
+            frame.AsSpan(debugEntry + 8, 4)
+        ));
+
+        using var expectedSection = new MemoryStream();
+        using (var writer = new BinaryWriter(expectedSection))
+        {
+            var filePath = Encoding.UTF8.GetBytes("chunk.vil");
+            writer.Write(definedAt.Line);
+            writer.Write((uint)filePath.Length);
+            writer.Write(filePath);
+            writer.Write(1u);
+            writer.Write(statementLocation.Line);
+            writer.Write(1u);
+            writer.Write(0);
+            writer.Write(1u);
+            writer.Write(0);
+            writer.Write(statementLocation.Line);
+            writer.Write(statementLocation.Column);
+            writer.Write(statementLocation.EndLine);
+            writer.Write(statementLocation.EndColumn);
+            writer.Write(true);
+            writer.Write(0u);
+            writer.Write(0u);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(originalChunk.DebugDatabase.DefinedAt, Is.EqualTo(definedAt));
+            Assert.That(
+                originalChunk.DebugDatabase.StatementRecords[0].Location,
+                Is.EqualTo(statementLocation)
+            );
+            Assert.That(
+                frame.AsSpan(debugOffset, debugLength).ToArray(),
+                Is.EqualTo(expectedSection.ToArray())
+            );
+            Assert.That(
+                deserializedChunk.DebugDatabase.DefinedAt,
+                Is.EqualTo(new SourceLocation("chunk.vil", 7, 0))
+            );
+            Assert.That(
+                deserializedChunk.DebugDatabase.StatementRecords[0].Location,
+                Is.EqualTo(new SourceLocation("chunk.vil", 12, 3, 14, 9))
+            );
+            Assert.That(deserializedChunk, Is.EqualTo(originalChunk));
+        }
     }
 
     [TestCase(0)]
@@ -491,7 +560,7 @@ public class ChunkSerializationTests
             Assert.That(sameSourceName.ClosureOwnerId, Is.Not.EqualTo(chunk.ClosureOwnerId));
             Assert.That(unnamedChunk.Name, Is.EqualTo("!_root_chunk"));
             Assert.That(windowsPathChunk.Name, Is.EqualTo("!_root_chunk!windows_demo.vil"));
-            Assert.That(chunk.DebugDatabase.DefinedInFile, Is.EqualTo(fileName));
+            Assert.That(chunk.DebugDatabase.DefinedAt.FilePath, Is.EqualTo(fileName));
         }
     }
 

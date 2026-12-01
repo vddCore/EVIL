@@ -9,9 +9,9 @@ public partial class Parser
 {
     private FnExpression FnExpression()
     {
-        var (line, col) = Match(Token.Fn);
-            
+        var location = Match(Token.Fn);
         ParameterList? parameterList = null;
+        
         if (CurrentToken == Token.LParenthesis)
         {
             parameterList = ParameterList();
@@ -30,13 +30,13 @@ public partial class Parser
         {
             throw new ParserException(
                 $"Expected '{{' or '->', found '{CurrentToken.Value}',",
-                (_lexer.State.Line, _lexer.State.Column)
+                _lexer.State.Location with { FilePath = FilePath }
             );
         }
 
         return new FnExpression(
             parameterList,
             statement
-        ) { Line = line, Column = col };
+        ) { Location = location };
     }
 }

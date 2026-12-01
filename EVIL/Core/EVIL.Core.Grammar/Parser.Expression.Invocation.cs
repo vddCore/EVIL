@@ -9,21 +9,27 @@ public partial class Parser
 {
     private InvocationExpression InvocationExpression(Expression callee)
     {
-        var (line, col) = (_lexer.State.Line, _lexer.State.Column);
+        var location = _lexer.State.Location with { FilePath = FilePath };
         var isConditional = CurrentToken.Type == TokenType.ElvisInvocation;
 
         if (callee is NilConstant)
         {
             throw new ParserException(
                 "'nil' is not a valid invocation target.",
-                (callee.Line, callee.Column)
+                callee.Location
             );
         }
 
         var argumentList = ArgumentList();            
-        var expr = new InvocationExpression(callee, argumentList, isConditional) 
-            { Line = line, Column = col };
+        var expr = new InvocationExpression(
+            callee,
+            argumentList,
+            isConditional
+        )  { Location = location };
 
-        return expr;
+        return WithSourceRange(
+            expr, 
+            argumentList.Location with { FilePath = FilePath }
+        );
     }
 }

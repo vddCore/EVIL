@@ -8,14 +8,14 @@ public partial class Parser
 {
     private EachStatement EachStatement()
     {
-        var (line, col) = Match(Token.Each);
+        var location = Match(Token.Each);
         Match(Token.LParenthesis);
 
         if (CurrentToken == Token.Val)
         {
             throw new ParserException(
                 "Each-loop variables must be 'rw'.",
-                (_lexer.State.Line, _lexer.State.Column)
+                _lexer.State.Location with { FilePath = FilePath }
             );
         }
             
@@ -43,6 +43,6 @@ public partial class Parser
             valueIdentifier,
             iterable,
             statement
-        ) { Line = line, Column = col };
+        ) { Location = location };
     }
 }

@@ -2,6 +2,7 @@ namespace EVIL.Assessment.Tests.SVM.Debugger;
 
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.SVM.Debugger.Utilities;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.Debugger;
 using NUnit.Framework;
 using Shouldly;
@@ -31,7 +32,7 @@ public class FiberInspectionTests
         var chunk = compiler.Compile(source, "test_fibers.vil");
         int fiberCount = 0;
 
-        session.AddBreakpoint("test_fibers.vil", 9);
+        session.AddBreakpoint(new SourceLocation("test_fibers.vil", 9, 0));
         session.OnStopped += (_, _, _) =>
         {
             fiberCount = session.GetFibers().Count;

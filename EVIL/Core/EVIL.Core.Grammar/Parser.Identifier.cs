@@ -7,10 +7,16 @@ public partial class Parser
 {
     private IdentifierNode Identifier(string? customErrorMessage = null)
     {
-        var name = CurrentToken.Value;
-        var (line, col) = Match(Token.Identifier, customErrorMessage);
-
-        return new IdentifierNode(name)
-            { Line = line, Column = col };
+        var token = CurrentToken;
+        var name = token.Value;
+        var location = Match(Token.Identifier, customErrorMessage);
+        
+        return WithSourceRange(
+            new IdentifierNode(
+                name
+            ) { Location = location },
+            token,
+            token
+        );
     }
 }

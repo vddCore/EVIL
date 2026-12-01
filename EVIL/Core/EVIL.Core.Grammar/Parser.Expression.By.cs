@@ -10,8 +10,8 @@ public partial class Parser
 {
     private ByExpression ByExpression()
     {
-        var (line, col) = Match(Token.By);
-
+        var byToken = CurrentToken;
+        var location = Match(Token.By);
         var qualifier = AssignmentExpression();
         Match(Token.LBrace);
 
@@ -24,11 +24,12 @@ public partial class Parser
             {
                 throw new ParserException(
                     "Unexpected EOF in a by-expression.",
-                    (CurrentToken.Line, CurrentToken.Column)
+                    CurrentToken.Location with { FilePath = FilePath }
                 );
             }
 
-            var (armLine, armCol) = (CurrentToken.Line, CurrentToken.Column);
+            var armToken = CurrentToken;
+            var armLocation = armToken.Location with { FilePath = FilePath };
 
             if (CurrentToken.Type == TokenType.RBrace)
             {
@@ -36,7 +37,7 @@ public partial class Parser
                 {
                     throw new ParserException(
                         "Empty by-expressions are not allowed.",
-                        (line, col)
+                        byToken.Location with { FilePath = FilePath }
                     );
                 }
             }
@@ -47,7 +48,7 @@ public partial class Parser
                 {
                     throw new ParserException(
                         "'else' is illegal with no selector arms specified.",
-                        (armLine, armCol)
+                        armToken.Location with { FilePath = FilePath }
                     );
                 }
 
@@ -68,7 +69,7 @@ public partial class Parser
                 {
                     throw new ParserException(
                         "'else' arm must be specified at the end of selector list.",
-                        (armLine, armCol)
+                        armToken.Location with { FilePath = FilePath }
                     );
                 }
 
@@ -99,7 +100,7 @@ public partial class Parser
                     {
                         throw new ParserException(
                             $"Expected '->' or '=>', found '{CurrentToken.Value}'.",
-                            (CurrentToken.Line, CurrentToken.Column)
+                            CurrentToken.Location with { FilePath = FilePath }
                         );
                     }
                 }
@@ -114,7 +115,13 @@ public partial class Parser
                     valueArm = AssignmentExpression();
                 }
 
-                arms.Add(new ByArmNode(selector, valueArm, deepEquality) { Line = armLine, Column = armCol });
+                arms.Add(
+                    new ByArmNode(
+                        selector, 
+                        valueArm,
+                        deepEquality
+                    ) { Location = armLocation }
+                );
             }
 
             if (CurrentToken.Type == TokenType.RBrace)
@@ -125,8 +132,17 @@ public partial class Parser
             Match(Token.Comma);
         }
 
+        var closingBraceToken = CurrentToken;
         Match(Token.RBrace);
 
-        return new ByExpression(qualifier, arms, elseArm) { Line = line, Column = col };
+        return WithSourceRange(
+            new ByExpression(
+                qualifier,
+                arms,
+                elseArm
+            ) { Location = location },
+            byToken,
+            closingBraceToken
+        );
     }
 }

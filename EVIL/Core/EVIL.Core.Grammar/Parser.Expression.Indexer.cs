@@ -1,5 +1,6 @@
 ﻿namespace EVIL.Core.Grammar;
 
+using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
@@ -9,8 +10,9 @@ public partial class Parser
 {
     private IndexerExpression IndexerExpression(Expression indexable, bool createTableIfNonExistent)
     {
-        int line, col;
-        
+        var startToken = CurrentToken;
+        var endToken = startToken;
+        SourceLocation location;
         Expression? keyExpression = null;
         Expression? startExpression = null;
         Expression? endExpression = null;
@@ -26,45 +28,50 @@ public partial class Parser
             switch (CurrentToken.Type)
             {
                 case TokenType.Dot:
-                    (line, col) = Match(Token.Dot);
+                    location = Match(Token.Dot);
                     break;
 
                 case TokenType.Elvis:
-                    (line, col) = Match(Token.Elvis);
+                    location = Match(Token.Elvis);
                     isConditional = true;
                     break;
 
                 default:
                     throw new ParserException(
                         $"Unexpected token '{CurrentToken}'.",
-                        (CurrentToken.Line, CurrentToken.Column)
+                        CurrentToken.Location with { FilePath = FilePath }
                     );
             }
 
+            endToken = CurrentToken;
             var identifier = Identifier();
-            keyExpression = new StringConstant(identifier.Name, false)
-            {
-                Line = identifier.Line,
-                Column = identifier.Column
-            };
+            
+            keyExpression = WithSourceRange(
+                new StringConstant(
+                    identifier.Name,
+                    false
+                ) { Location = identifier.Location },
+                endToken,
+                endToken
+            );
         }
         else if (CurrentToken.Type is TokenType.LBracket or TokenType.ElvisArray)
         {
             switch (CurrentToken.Type)
             {
                 case TokenType.LBracket:
-                    (line, col) = Match(Token.LBracket);
+                    location = Match(Token.LBracket);
                     break;
 
                 case TokenType.ElvisArray:
-                    (line, col) = Match(Token.ElvisArray);
+                    location = Match(Token.ElvisArray);
                     isConditional = true;
                     break;
 
                 default:
                     throw new ParserException(
                         $"Unexpected token '{CurrentToken}'.",
-                        (CurrentToken.Line, CurrentToken.Column)
+                        CurrentToken.Location with { FilePath = FilePath }
                     );
             }
 
@@ -111,10 +118,11 @@ public partial class Parser
             {
                 throw new ParserException(
                     "Range and from-end indexers cannot define indexed functions.",
-                    (line, col)
+                    location
                 );
             }
 
+            endToken = CurrentToken;
             Match(Token.RBracket);
 
             if ((isRange || isFromEndIndex)
@@ -123,7 +131,7 @@ public partial class Parser
             {
                 throw new ParserException(
                     "Range and from-end indexers are not assignable.",
-                    (CurrentToken.Line, CurrentToken.Column)
+                    CurrentToken.Location with { FilePath = FilePath }
                 );
             }
         }
@@ -131,11 +139,12 @@ public partial class Parser
         {
             throw new ParserException(
                 $"Unexpected token '{CurrentToken}'.",
-                (CurrentToken.Line, CurrentToken.Column)
+                CurrentToken.Location with { FilePath = FilePath }
             );
         }
 
-        return new IndexerExpression(
+        return WithSourceRange(
+            new IndexerExpression(
                 indexable, 
                 keyExpression,
                 startExpression,
@@ -146,8 +155,11 @@ public partial class Parser
                 endIsFromEnd,
                 isConditional,
                 CurrentToken.Type == TokenType.Assign,
-                createTableIfNonExistent)
-            { Line = line, Column = col };
+                createTableIfNonExistent
+            ) { Location = location },
+            startToken,
+            endToken
+        );
     }
 
     private (Expression Expression, bool IsFromEnd) ParseIndexerBound()
@@ -163,7 +175,7 @@ public partial class Parser
         {
             throw new ParserException(
                 "'nil' is not a valid indexer expression.",
-                (expression.Line, expression.Column)
+                expression.Location
             );
         }
 

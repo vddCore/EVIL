@@ -30,4 +30,14 @@ public class SyntaxHighlighterTests
 
         rendered.ShouldBe("\u001b[91mif\u001b[0m");
     }
+
+    [Test]
+    public void Render_UsesTokenLocationsAcrossIndentedLines()
+    {
+        const string source = "6\n  7";
+
+        var rendered = new SyntaxHighlighter().Render(source, 0, source.Length);
+
+        rendered.ShouldBe("\u001b[36m6\u001b[0m\n  \u001b[36m7\u001b[0m");
+    }
 }

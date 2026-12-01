@@ -20,8 +20,7 @@ public partial class Compiler
                     eachStatement.KeyIdentifier.Name,
                     keyLocal,
                     false,
-                    eachStatement.KeyIdentifier.Line,
-                    eachStatement.KeyIdentifier.Column
+                    GetLocation(eachStatement.KeyIdentifier)
                 );
                 
                 Chunk.DebugDatabase.SetLocalName(
@@ -35,11 +34,11 @@ public partial class Compiler
                 Log.TerminateWithFatal(
                     CompilerDiagnostics.DuplicateSymbolInScope.Create(
                         GetLocation(eachStatement.KeyIdentifier),
-                        [new RelatedLocation(new SourceLocation(CurrentFileName, dse.Line, dse.Column), "Previously defined here")],
+                        [new RelatedLocation(dse.Location, "Previously defined here")],
                         eachStatement.KeyIdentifier.Name,
                         dse.ExistingSymbol.TypeName,
-                        dse.Line,
-                        dse.Column
+                        dse.Location.Line,
+                        dse.Location.Column
                     ),
                     dse
                 );
@@ -58,8 +57,7 @@ public partial class Compiler
                         eachStatement.ValueIdentifier.Name,
                         valueLocal,
                         false,
-                        eachStatement.ValueIdentifier.Line,
-                        eachStatement.ValueIdentifier.Column
+                        GetLocation(eachStatement.ValueIdentifier)
                     );
                     
                     Chunk.DebugDatabase.SetLocalName(
@@ -73,11 +71,11 @@ public partial class Compiler
                     Log.TerminateWithFatal(
                         CompilerDiagnostics.DuplicateSymbolInScope.Create(
                             GetLocation(eachStatement.ValueIdentifier),
-                            [new RelatedLocation(new SourceLocation(CurrentFileName, dse.Line, dse.Column), "Previously defined here")],
+                            [new RelatedLocation(dse.Location, "Previously defined here")],
                             eachStatement.ValueIdentifier.Name,
                             dse.ExistingSymbol.TypeName,
-                            dse.Line,
-                            dse.Column
+                            dse.Location.Line,
+                            dse.Location.Column
                         ),
                         dse
                     );
@@ -108,15 +106,15 @@ public partial class Compiler
                 Chunk.CodeGenerator.Emit(OpCode.JUMP, Loop.StartLabel);
                 
                 Chunk.UpdateLabel(Loop.EndLabel, Chunk.CodeGenerator.IP);
-                var previousLine = Line;
+                var previousLocation = CurrentLocation;
                 try
                 {
-                    Line = eachStatement.Line;
+                    CurrentLocation = GetLocation(eachStatement);
                     Chunk.CodeGenerator.Emit(OpCode.EEND);
                 }
                 finally
                 {
-                    Line = previousLine;
+                    CurrentLocation = previousLocation;
                 }
             }, false);
         });

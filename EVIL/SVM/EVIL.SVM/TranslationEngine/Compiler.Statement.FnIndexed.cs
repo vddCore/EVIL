@@ -17,7 +17,7 @@ public partial class Compiler
             {
                 InNewClosedScopeDo(() =>
                 {
-                    Chunk.DebugDatabase.DefinedOnLine = fnIndexedStatement.Line;
+                    Chunk.DebugDatabase.DefinedAt = GetLocation(fnIndexedStatement);
 
                     if (fnIndexedStatement.ParameterList != null)
                     {
@@ -43,17 +43,13 @@ public partial class Compiler
                 CompilerDiagnostics.FnIndexedStatementRedefinedExistingChunk.Create(
                     GetLocation(fnIndexedStatement),
                     [new RelatedLocation(
-                        new SourceLocation(
-                            replacedChunk.DebugDatabase.DefinedInFile,
-                            replacedChunk.DebugDatabase.DefinedOnLine, 
-                            1
-                        ), 
+                        replacedChunk.DebugDatabase.DefinedAt,
                         "Previously defined here"
                     )],
                     replacedChunk.Name,
-                    fnIndexedStatement.Line,
-                    replacedChunk.DebugDatabase.DefinedInFile,
-                    replacedChunk.DebugDatabase.DefinedOnLine
+                    fnIndexedStatement.Location.Line,
+                    replacedChunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty,
+                    replacedChunk.DebugDatabase.DefinedAt.Line
                 )
             );
         }

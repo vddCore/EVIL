@@ -1,10 +1,13 @@
 namespace EVIL.Assessment.Tests.SVM.Debugger;
 
 using System;
+using System.IO;
 using System.Linq;
 using EVIL.Assessment.Tests.Base;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
+using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly.Rendering;
 using NUnit.Framework;
 
 [TestFixture]
@@ -325,9 +328,48 @@ public class DisassemblyModelTests : EvilTest
         var line2Insts = disasm.GetForLine(2);
         Assert.That(line2Insts, Is.Not.Empty);
         Assert.That(
-            line2Insts.All(i => i.Line == 2),
+            line2Insts.All(i => i.Location.Line == 2),
             Is.True
         );
+    }
+
+    [Test]
+    public void InstructionDecoder_PreservesFullSourceLocationAndFormatterLineProjection()
+    {
+        using var chunk = new Chunk("source_location");
+        chunk.CodeGenerator.Emit(OpCode.NOOP);
+
+        var location = new SourceLocation("source_location.vil", 4, 6, 4, 11, 29, 5);
+        chunk.DebugDatabase.AddStatementRecord(0, location);
+        var disassembly = InstructionDecoder.Decode(chunk);
+        var instruction = disassembly.Instructions.Single();
+        using var output = new StringWriter();
+
+        DisassemblyFormatter.FormatInstructions(
+            [instruction],
+            disassembly,
+            output,
+            new DisassemblyFormatOptions
+            {
+                ShowAddresses = false,
+                ShowSourceInterleaving = false,
+                ShowLineNumbers = true,
+                ShowSymbols = false,
+                ShowRuntimeValues = false,
+                ShowBranchLabels = false
+            }
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(instruction.Location, Is.EqualTo(location));
+            Assert.That(instruction.Location.Line, Is.EqualTo(location.Line));
+            Assert.That(disassembly.Chunk.DebugDatabase.GetLocationForIP(0), Is.EqualTo(location));
+            Assert.That(
+                output.ToString(),
+                Is.EqualTo($"   ; line 4:{Environment.NewLine}    NOOP{Environment.NewLine}")
+            );
+        }
     }
 
     [Test]

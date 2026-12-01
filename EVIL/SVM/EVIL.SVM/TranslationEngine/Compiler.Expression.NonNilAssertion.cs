@@ -23,7 +23,7 @@ public partial class Compiler
         
         var fileInfo = !string.IsNullOrEmpty(CurrentFileName) ? $" in {CurrentFileName}" : "";
         var message = $"NilAssertionException: Non-nil assertion '!' failed on expression '{exprText}' " +
-                      $"at line {nonNilAssertionExpression.Line}, col {nonNilAssertionExpression.Column}{fileInfo}.";
+                      $"at line {nonNilAssertionExpression.Location.Line}, col {nonNilAssertionExpression.Location.Column}{fileInfo}.";
 
         var strId = (int)Chunk.StringPool.FetchOrAdd(message);
         Chunk.CodeGenerator.Emit(OpCode.LDSTR, strId);

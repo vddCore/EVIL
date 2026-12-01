@@ -35,7 +35,7 @@ public partial class Parser
             {
                 throw new ParserException(
                     "Range and from-end indexers are not assignable.",
-                    (node.Line, node.Column)
+                    node.Location
                 );
             }
 
@@ -43,7 +43,7 @@ public partial class Parser
             {
                 throw new ParserException(
                     "Left-hand side of an assignment must be an assignable entity.",
-                    (_lexer.State.Line, _lexer.State.Column)
+                    _lexer.State.Location with { FilePath = FilePath }
                 );
             }
 
@@ -51,98 +51,157 @@ public partial class Parser
             {
                 case TokenType.Assign:
                 {
-                    var (line, col) = Match(Token.Assign);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.Direct)
-                        { Line = line, Column = col };
+                    var location = Match(Token.Assign);
+                    
+                    node = new AssignmentExpression(
+                        node, 
+                        AssignmentExpression(),
+                        AssignmentOperationType.Direct
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignAdd:
                 {
-                    var (line, col) = Match(Token.AssignAdd);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.Add)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignAdd);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.Add
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignSubtract:
                 {
-                    var (line, col) = Match(Token.AssignSubtract);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.Subtract)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignSubtract);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.Subtract
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignMultiply:
                 {
-                    var (line, col) = Match(Token.AssignMultiply);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.Multiply)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignMultiply);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.Multiply
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignDivide:
                 {
-                    var (line, col) = Match(Token.AssignDivide);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.Divide)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignDivide);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.Divide
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignModulo:
                 {
-                    var (line, col) = Match(Token.AssignModulo);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.Modulo)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignModulo);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.Modulo
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignBitwiseAnd:
                 {
-                    var (line, col) = Match(Token.AssignBitwiseAnd);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.BitwiseAnd)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignBitwiseAnd);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.BitwiseAnd
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignBitwiseOr:
                 {
-                    var (line, col) = Match(Token.AssignBitwiseOr);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.BitwiseOr)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignBitwiseOr);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.BitwiseOr
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignBitwiseXor:
                 {
-                    var (line, col) = Match(Token.AssignBitwiseXor);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.BitwiseXor)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignBitwiseXor);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.BitwiseXor
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignShiftRight:
                 {
-                    var (line, col) = Match(Token.AssignShiftRight);
+                    var location = Match(Token.AssignShiftRight);
+
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.ShiftRight
+                    ) { Location = location };
                         
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.ShiftRight)
-                        { Line = line, Column = col };
                     break;
                 }
+                
                 case TokenType.AssignShiftLeft:
                 {
-                    var (line, col) = Match(Token.AssignShiftLeft);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.ShiftLeft)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignShiftLeft);
+                    
+                    node = new AssignmentExpression(
+                        node,
+                        AssignmentExpression(),
+                        AssignmentOperationType.ShiftLeft
+                    ) { Location = location };
+                    
                     break;
                 }
+                
                 case TokenType.AssignCoalesce:
                 {
-                    var (line, col) = Match(Token.AssignCoalesce);
-                        
-                    node = new AssignmentExpression(node, AssignmentExpression(), AssignmentOperationType.Coalesce)
-                        { Line = line, Column = col };
+                    var location = Match(Token.AssignCoalesce);
+                    
+                    node = new AssignmentExpression(
+                        node, 
+                        AssignmentExpression(),
+                        AssignmentOperationType.Coalesce
+                    ) { Location = location };
+                    
                     break;
                 }
             }

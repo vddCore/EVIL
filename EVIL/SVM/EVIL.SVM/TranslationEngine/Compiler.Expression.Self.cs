@@ -12,7 +12,7 @@ public partial class Compiler
         {
             Log.TerminateWithFatal(
                 CompilerDiagnostics.SelfUsedInSelfUnawareFunction.Create(
-                    GetLocation(Line, Column)
+                    GetLocation(CurrentLocation)
                 )
             );
         }

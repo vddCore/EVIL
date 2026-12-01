@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.SVM.Debugger.Utilities;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.Debugger;
 using NUnit.Framework;
 using Shouldly;
@@ -27,15 +28,15 @@ public class SteppingTests
 
         var chunk = compiler.Compile(source, "test_step_over.vil");
 
-        var stoppedLines = new List<int>();
+        var stoppedLocations = new List<SourceLocation>();
 
-        session.AddBreakpoint("test_step_over.vil", 2);
+        session.AddBreakpoint(new SourceLocation("test_step_over.vil", 2, 0));
         session.OnStopped += (_, frame, _) =>
         {
-            var line = frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP);
-            stoppedLines.Add(line);
+            var location = frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP);
+            stoppedLocations.Add(location);
 
-            if (stoppedLines.Count < 3)
+            if (stoppedLocations.Count < 3)
             {
                 session.StepOver();
             }
@@ -50,9 +51,9 @@ public class SteppingTests
         await vm.MainFiber.BlockUntilFinishedAsync();
         vm.Stop();
 
-        stoppedLines.Count.ShouldBeGreaterThanOrEqualTo(2);
-        stoppedLines[0].ShouldBe(2);
-        stoppedLines[1].ShouldBe(3);
+        stoppedLocations.Count.ShouldBeGreaterThanOrEqualTo(2);
+        stoppedLocations[0].Line.ShouldBe(2);
+        stoppedLocations[1].Line.ShouldBe(3);
     }
 
     [Test]
@@ -69,13 +70,13 @@ public class SteppingTests
             }
             """;
         var chunk = compiler.Compile(source, "test_if_else_step_over.vil");
-        var stoppedLines = new List<int>();
+        var stoppedLocations = new List<SourceLocation>();
 
-        session.AddBreakpoint("test_if_else_step_over.vil", 2);
+        session.AddBreakpoint(new SourceLocation("test_if_else_step_over.vil", 2, 0));
         session.OnStopped += (_, frame, _) =>
         {
-            stoppedLines.Add(frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP));
-            if (stoppedLines.Count < 8)
+            stoppedLocations.Add(frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP));
+            if (stoppedLocations.Count < 8)
             {
                 session.StepOver();
             }
@@ -90,7 +91,7 @@ public class SteppingTests
         await vm.MainFiber.BlockUntilFinishedAsync();
         vm.Stop();
 
-        stoppedLines.ShouldBe([2, 3]);
+        stoppedLocations.Select(location => location.Line).ShouldBe([2, 3]);
     }
 
     [Test]
@@ -104,12 +105,12 @@ public class SteppingTests
             }
             """;
         var chunk = compiler.Compile(source, "test_while_step_over.vil");
-        var stoppedLines = new List<int>();
+        var stoppedLocations = new List<SourceLocation>();
 
-        session.AddBreakpoint("test_while_step_over.vil", 1);
+        session.AddBreakpoint(new SourceLocation("test_while_step_over.vil", 1, 0));
         session.OnStopped += (_, frame, _) =>
         {
-            stoppedLines.Add(frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP));
+            stoppedLocations.Add(frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP));
             session.StepOver();
         };
 
@@ -118,7 +119,7 @@ public class SteppingTests
         await vm.MainFiber.BlockUntilFinishedAsync();
         vm.Stop();
 
-        stoppedLines.ShouldBe([1]);
+        stoppedLocations.Select(location => location.Line).ShouldBe([1]);
     }
 
     [Test]
@@ -133,12 +134,12 @@ public class SteppingTests
             }
             """;
         var chunk = compiler.Compile(source, "test_each_step_over.vil");
-        var stoppedLines = new List<int>();
+        var stoppedLocations = new List<SourceLocation>();
 
-        session.AddBreakpoint("test_each_step_over.vil", 2);
+        session.AddBreakpoint(new SourceLocation("test_each_step_over.vil", 2, 0));
         session.OnStopped += (_, frame, _) =>
         {
-            stoppedLines.Add(frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP));
+            stoppedLocations.Add(frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP));
             session.StepOver();
         };
 
@@ -147,7 +148,7 @@ public class SteppingTests
         await vm.MainFiber.BlockUntilFinishedAsync();
         vm.Stop();
 
-        stoppedLines.ShouldBe([2]);
+        stoppedLocations.Select(location => location.Line).ShouldBe([2]);
     }
 
     [Test]
@@ -210,7 +211,7 @@ public class SteppingTests
 
         var stoppedFunctions = new List<string>();
 
-        session.AddBreakpoint("test_step_into.vil", 7);
+        session.AddBreakpoint(new SourceLocation("test_step_into.vil", 7, 0));
         session.OnStopped += (_, frame, _) =>
         {
             stoppedFunctions.Add(frame.Chunk.Name ?? "<unknown>");
@@ -258,7 +259,7 @@ public class SteppingTests
 
         var stoppedDepths = new List<int>();
 
-        session.AddBreakpoint("test_step_out.vil", 3);
+        session.AddBreakpoint(new SourceLocation("test_step_out.vil", 3, 0));
         session.OnStopped += (fiber, _, _) =>
         {
             stoppedDepths.Add(fiber.CallStack.Count);

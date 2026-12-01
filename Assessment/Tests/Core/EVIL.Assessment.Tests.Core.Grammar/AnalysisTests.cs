@@ -1,5 +1,6 @@
 namespace EVIL.Assessment.Tests.Core.Grammar;
 
+using System.Collections.Generic;
 using System.Linq;
 using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar;
@@ -29,13 +30,15 @@ public class AnalysisTests
     }
 
     [Test]
-    public void AnalyzerDriver_CreateDefault_IncludesAllFourteenAnalyzers()
+    public void AnalyzerDriver_CreateDefault_IncludesAllSixteenAnalyzers()
     {
         var driver = AnalyzerDriver.CreateDefault();
-        driver.Analyzers.Count.ShouldBe(14);
+        driver.Analyzers.Count.ShouldBe(16);
         driver.Analyzers.ShouldContain(a => a is MissingByElseArmAnalyzer);
         driver.Analyzers.ShouldContain(a => a is RedundantSelfParameterAnalyzer);
         driver.Analyzers.ShouldContain(a => a is UnusedVariableAnalyzer);
+        driver.Analyzers.ShouldContain(a => a is UnusedParameterAnalyzer);
+        driver.Analyzers.ShouldContain(a => a is RedundantRwParameterAnalyzer);
         driver.Analyzers.ShouldContain(a => a is UnreachableCodeAnalyzer);
         driver.Analyzers.ShouldContain(a => a is CatchlessTryAnalyzer);
         driver.Analyzers.ShouldContain(a => a is TableDuplicateKeyAnalyzer);
@@ -59,6 +62,17 @@ public class AnalysisTests
         var diag = bag.Diagnostics.First();
         diag.Id.ShouldBe("EV8002");
         diag.Severity.ShouldBe(DiagnosticSeverity.Warning);
+        var byStart = source.IndexOf("by");
+        var closingBrace = source.IndexOf('}');
+        diag.Location.ShouldBe(new(
+            "test.vil",
+            1,
+            byStart + 1,
+            1,
+            closingBrace + 2,
+            byStart,
+            closingBrace - byStart + 1
+        ));
     }
 
     [Test]
@@ -80,6 +94,18 @@ public class AnalysisTests
         var diag = bag.Diagnostics.First();
         diag.Id.ShouldBe("EV8001");
         diag.Severity.ShouldBe(DiagnosticSeverity.Warning);
+        var parameterListStart = source.IndexOf('(');
+        var parameterListEnd = source.IndexOf(')');
+        var functionLineStart = source.IndexOf('\n') + 1;
+        diag.Location.ShouldBe(new(
+            "test.vil",
+            2,
+            parameterListStart - functionLineStart + 1,
+            2,
+            parameterListEnd - functionLineStart + 2,
+            parameterListStart,
+            parameterListEnd - parameterListStart + 1
+        ));
     }
 
     [Test]
@@ -89,6 +115,214 @@ public class AnalysisTests
         var (_, bag) = ParseAndAnalyze(source, new RedundantSelfParameterAnalyzer());
 
         bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void UnusedParameterAnalyzer_ReportsUnusedRequiredAndOptionalParameters()
+    {
+        var source = "loc fn parameters(required, optional = 1, used = 2) { ret used; }";
+        var (_, bag) = ParseAndAnalyze(source, new UnusedParameterAnalyzer());
+
+        bag.Count.ShouldBe(2);
+        bag.Diagnostics.ShouldAllBe(d => d.Id == "EV8007");
+        bag.Diagnostics.ShouldContain(d => d.Message.Contains("required function parameter 'required'"));
+        bag.Diagnostics.ShouldContain(d => d.Message.Contains("optional function parameter 'optional'"));
+
+        var required = bag.Diagnostics.Single(d => d.Message.Contains("'required'"));
+        required.Location.ShouldBe(new("test.vil", 1, 19, 1, 27, 18, 8));
+        var optional = bag.Diagnostics.Single(d => d.Message.Contains("'optional'"));
+        optional.Location.ShouldBe(new("test.vil", 1, 29, 1, 37, 28, 8));
+    }
+
+    [Test]
+    public void UnusedParameterAnalyzer_IgnoresUnderscorePrefixedParameters()
+    {
+        var source = "loc fn parameters(_required, _optional = 1) {}";
+        var (_, bag) = ParseAndAnalyze(source, new UnusedParameterAnalyzer());
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void UnusedParameterAnalyzer_TracksCapturedParametersAndLocalShadowing()
+    {
+        var source = "loc fn outer(captured, shadowed) { " +
+                     "loc fn nested() { ret captured; } " +
+                     "val shadowed = 1; ret shadowed; }";
+        var (_, bag) = ParseAndAnalyze(source, new UnusedParameterAnalyzer());
+
+        bag.Count.ShouldBe(1);
+        bag.Diagnostics.First().Message.ShouldContain("required function parameter 'shadowed'");
+    }
+
+    [Test]
+    public void RedundantRwParameterAnalyzer_ReportsReadOnlyParameter()
+    {
+        var source = "loc fn example(rw value) { ret value; }";
+        var (_, bag) = ParseAndAnalyze(source, new RedundantRwParameterAnalyzer());
+
+        bag.Count.ShouldBe(1);
+        var diagnostic = bag.Diagnostics.First();
+        diagnostic.Id.ShouldBe("EV8008");
+        diagnostic.Severity.ShouldBe(DiagnosticSeverity.Warning);
+        diagnostic.Message.ShouldContain("remove it");
+        diagnostic.Message.ShouldContain("'value'");
+        diagnostic.Location.ShouldBe(new("test.vil", 1, 19, 1, 24, 18, 5));
+    }
+
+    [Test]
+    public void RedundantRwParameterAnalyzer_IgnoresDirectWritesAndNonRwParameters()
+    {
+        var source = "loc fn assign(rw value) { value = 1; } " +
+                     "loc fn compound(rw value) { value += 1; } " +
+                     "loc fn increment(rw value) { value++; } " +
+                     "loc fn decrement(rw value) { value--; } " +
+                     "loc fn ordinary(value) { value = 1; }";
+        var (_, bag) = ParseAndAnalyze(source, new RedundantRwParameterAnalyzer());
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void RedundantRwParameterAnalyzer_ReportsMutationOfReferencedValue()
+    {
+        var source = "loc fn mutate(rw value) { value[0] = 1; }";
+        var (_, bag) = ParseAndAnalyze(source, new RedundantRwParameterAnalyzer());
+
+        bag.Count.ShouldBe(1);
+        bag.Diagnostics.First().Id.ShouldBe("EV8008");
+    }
+
+    [Test]
+    public void RedundantRwParameterAnalyzer_TracksWritesToCapturedParameters()
+    {
+        var source = "loc fn outer(rw value) { loc fn nested() { value = 1; } }";
+        var (_, bag) = ParseAndAnalyze(source, new RedundantRwParameterAnalyzer());
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void ScopedAnalyzers_ProduceSameDiagnosticsTogetherAsIndividually()
+    {
+        var source = "loc fn analyze(required, optional = 1, rw readOnly, rw assigned) { " +
+                     "val unused = 0; ret readOnly; assigned = 2; }";
+        var (_, unusedVariables) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
+        var (_, unusedParameters) = ParseAndAnalyze(source, new UnusedParameterAnalyzer());
+        var (_, redundantRwParameters) = ParseAndAnalyze(source, new RedundantRwParameterAnalyzer());
+        var (_, combined) = ParseAndAnalyze(
+            source,
+            new UnusedVariableAnalyzer(),
+            new UnusedParameterAnalyzer(),
+            new RedundantRwParameterAnalyzer()
+        );
+
+        var individualDiagnostics = unusedVariables.Diagnostics
+            .Concat(unusedParameters.Diagnostics)
+            .Concat(redundantRwParameters.Diagnostics)
+            .Select(diagnostic => diagnostic.ToString())
+            .OrderBy(message => message)
+            .ToArray();
+        var combinedDiagnostics = combined.Diagnostics
+            .Select(diagnostic => diagnostic.ToString())
+            .OrderBy(message => message)
+            .ToArray();
+
+        combinedDiagnostics.ShouldBe(individualDiagnostics);
+    }
+
+    [Test]
+    public void ScopedSymbolAnalysis_ResolvesCapturedAndShadowedDeclarations()
+    {
+        var analyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
+        ParseAndAnalyze(
+            "loc fn outer(captured, shadowed) { " +
+            "loc fn nested() { ret captured; } " +
+            "val shadowed = 1; ret shadowed; }",
+            analyzer
+        );
+
+        var symbols = analyzer.Analysis!.Symbols;
+        var captured = symbols.Single(symbol => symbol.Name == "captured");
+        var shadowedParameter = symbols.Single(symbol => symbol.Name == "shadowed" && symbol.IsParameter);
+        var shadowedLocal = symbols.Single(symbol => symbol.Name == "shadowed" && !symbol.IsParameter);
+
+        captured.IsReferenced.ShouldBeTrue();
+        captured.IsCaptured.ShouldBeTrue();
+        shadowedParameter.IsReferenced.ShouldBeFalse();
+        shadowedLocal.IsReferenced.ShouldBeTrue();
+    }
+
+    [Test]
+    public void ScopedSymbolAnalysis_ExposesUseKindsLocationsAndCaptureMetadata()
+    {
+        var analyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
+        ParseAndAnalyze(
+            "val root = 1; loc fn outer(value) { " +
+            "val local = value; loc fn nested() { value += root; } value = local; }",
+            analyzer
+        );
+
+        var symbols = analyzer.Analysis!.Symbols;
+        var root = symbols.Single(symbol => symbol.Name == "root");
+        var value = symbols.Single(symbol => symbol.Name == "value");
+        var local = symbols.Single(symbol => symbol.Name == "local");
+
+        root.IsCaptured.ShouldBeTrue();
+        value.IsCaptured.ShouldBeTrue();
+        local.IsCaptured.ShouldBeFalse();
+        value.ReferenceCount.ShouldBe(3);
+        value.ReadCount.ShouldBe(2);
+        value.DirectWriteCount.ShouldBe(2);
+        value.Uses.Select(use => use.Kind).ShouldBe([
+            ScopedSymbolUseKind.Read,
+            ScopedSymbolUseKind.ReadWrite,
+            ScopedSymbolUseKind.Write
+        ]);
+        value.Uses.ShouldAllBe(
+            use => use.Location.FilePath == "test.vil" &&
+                   use.Location.Line == 1 &&
+                   use.Location.Column > 0 &&
+                   use.Location.EndColumn == use.Location.Column + "value".Length &&
+                   use.Location.Length == "value".Length
+        );
+
+        var uses = value.Uses as IList<ScopedSymbolUseFact>;
+        uses.ShouldNotBeNull();
+        uses!.IsReadOnly.ShouldBeTrue();
+    }
+
+    [Test]
+    public void ScopedSymbolAnalysis_TracksOnlyDirectWrites()
+    {
+        var analyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
+        ParseAndAnalyze(
+            "loc fn mutations(rw assigned, rw indexed, rw incremented) { " +
+            "assigned += 1; indexed[0] = 1; incremented++; }",
+            analyzer
+        );
+
+        var symbols = analyzer.Analysis!.Symbols;
+        var assigned = symbols.Single(symbol => symbol.Name == "assigned");
+        assigned.IsDirectlyWritten.ShouldBeTrue();
+        assigned.Uses.Single().Kind.ShouldBe(ScopedSymbolUseKind.ReadWrite);
+        var indexed = symbols.Single(symbol => symbol.Name == "indexed");
+        indexed.IsDirectlyWritten.ShouldBeFalse();
+        indexed.Uses.Single().Kind.ShouldBe(ScopedSymbolUseKind.Read);
+        var incremented = symbols.Single(symbol => symbol.Name == "incremented");
+        incremented.IsDirectlyWritten.ShouldBeTrue();
+        incremented.Uses.Single().Kind.ShouldBe(ScopedSymbolUseKind.ReadWrite);
+    }
+
+    [Test]
+    public void ScopedSymbolAnalysis_IsCachedAcrossProgramActions()
+    {
+        var firstAnalyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
+        var secondAnalyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
+        ParseAndAnalyze("val value = 1;", firstAnalyzer, secondAnalyzer);
+
+        firstAnalyzer.Analysis.ShouldNotBeNull();
+        ReferenceEquals(firstAnalyzer.Analysis, secondAnalyzer.Analysis).ShouldBeTrue();
     }
 
     [Test]
@@ -102,6 +336,7 @@ public class AnalysisTests
         diag.Id.ShouldBe("EV8003");
         diag.Severity.ShouldBe(DiagnosticSeverity.Warning);
         diag.Message.ShouldContain("'unused'");
+        diag.Location.ShouldBe(new("test.vil", 1, 5, 1, 11, 4, 6));
     }
 
     [Test]
@@ -227,6 +462,7 @@ public class AnalysisTests
         var diag = bag.Diagnostics.First();
         diag.Id.ShouldBe("EV8005");
         diag.Severity.ShouldBe(DiagnosticSeverity.Warning);
+        diag.Location.ShouldBe(new("test.vil", 1, 1, 3, 2, 0, 21));
         diag.Message.ShouldContain("try statement has no catch handler");
     }
 
@@ -294,7 +530,7 @@ public class AnalysisTests
             SupportedDiagnostics = [descriptor];
         }
 
-        public System.Collections.Generic.IReadOnlyCollection<DiagnosticDescriptor> SupportedDiagnostics { get; }
+        public IReadOnlyCollection<DiagnosticDescriptor> SupportedDiagnostics { get; }
 
         public void Initialize(AnalysisContext context)
         {
@@ -316,6 +552,7 @@ public class AnalysisTests
         diag.Id.ShouldBe("EV8007");
         diag.Severity.ShouldBe(DiagnosticSeverity.Warning);
         diag.Message.ShouldContain("'c'");
+        diag.Location.ShouldBe(new("test.vil", 1, 27, 1, 29, 26, 2));
     }
 
     [Test]
@@ -779,5 +1016,16 @@ public class AnalysisTests
         driver.Analyze(program, "test.vil", analysisBag);
 
         analysisBag.Count.ShouldBe(0);
+    }
+
+    private sealed class ScopedSymbolAnalysisCaptureAnalyzer : IDiagnosticAnalyzer
+    {
+        public IReadOnlyCollection<DiagnosticDescriptor> SupportedDiagnostics { get; } = [];
+        public ScopedSymbolAnalysis? Analysis { get; private set; }
+
+        public void Initialize(AnalysisContext context)
+        {
+            context.RegisterProgramAction(programContext => Analysis = programContext.ScopedSymbols);
+        }
     }
 }

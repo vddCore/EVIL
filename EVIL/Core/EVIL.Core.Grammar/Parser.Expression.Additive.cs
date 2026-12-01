@@ -26,15 +26,23 @@ public partial class Parser
         {
             if (token.Type == TokenType.Plus)
             {
-                var (line, col) = Match(Token.Plus);
-                node = new BinaryExpression(node, MultiplicativeExpression(), BinaryOperationType.Add)
-                    { Line = line, Column = col };
+                var location = Match(Token.Plus);
+                
+                node = new BinaryExpression(
+                    node, 
+                    MultiplicativeExpression(),
+                    BinaryOperationType.Add
+                ) { Location = location };
             }
             else if (token.Type == TokenType.Minus)
             {
-                var (line, col) = Match(Token.Minus);
-                node = new BinaryExpression(node, MultiplicativeExpression(), BinaryOperationType.Subtract)
-                    { Line = line, Column = col };
+                var location = Match(Token.Minus);
+                
+                node = new BinaryExpression(
+                    node, 
+                    MultiplicativeExpression(),
+                    BinaryOperationType.Subtract
+                ) { Location = location };
             }
 
             token = CurrentToken;

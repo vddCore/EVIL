@@ -7,19 +7,19 @@ public partial class Parser
 {
     private YieldExpression YieldExpression()
     {
-        var (line, col) = Match(Token.Yield);
-
+        var location = Match(Token.Yield);
         var invocation = PostfixExpression();
 
         if (invocation is not (AST.Expressions.InvocationExpression or AST.Expressions.SelfInvocationExpression))
         {
             throw new ParserException(
                 $"Expected function invocation after 'yield', found '{invocation.GetType().Name}'.",
-                (invocation.Line, invocation.Column)
+                invocation.Location
             );
         }
 
-        return new YieldExpression(invocation)
-            { Line = line, Column = col };
+        return new YieldExpression(
+            invocation
+        ) { Location = location };
     }
 }

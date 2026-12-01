@@ -77,11 +77,10 @@ public class CompilerDiagnosticTests
         compiler.Log.HasErrors.ShouldBeTrue();
         var diag = compiler.Log.Diagnostics.FirstOrDefault(d => d.Id == "EV2001");
         diag.ShouldNotBeNull();
-        diag.Location.Line.ShouldBe(2);
-        diag.Location.FilePath.ShouldBe("dup.vil");
+        diag.Location.ShouldBe(new SourceLocation("dup.vil", 2, 5, 2, 6, 16, 1));
         diag.RelatedLocations.ShouldNotBeNull();
         diag.RelatedLocations.Count.ShouldBe(1);
-        diag.RelatedLocations[0].Location.Line.ShouldBe(1);
+        diag.RelatedLocations[0].Location.ShouldBe(new SourceLocation("dup.vil", 1, 5, 1, 6, 4, 1));
     }
 
     [Test]

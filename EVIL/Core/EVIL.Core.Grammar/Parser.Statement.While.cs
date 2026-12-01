@@ -7,14 +7,16 @@ public partial class Parser
 {
     private WhileStatement WhileStatement()
     {
-        var (line, col) = Match(Token.While);
+        var location = Match(Token.While);
         Match(Token.LParenthesis);
         var condition = AssignmentExpression();
         Match(Token.RParenthesis);
 
         var statement = LoopDescent(Statement);
             
-        return new WhileStatement(condition, statement) 
-            { Line = line, Column = col };
+        return new WhileStatement(
+            condition,
+            statement
+        ) { Location = location };
     }
 }

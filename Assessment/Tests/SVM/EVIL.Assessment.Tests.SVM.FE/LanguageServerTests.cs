@@ -4,10 +4,10 @@ using EVIL.Core.Diagnostics;
 using EVIL.SVM.FE.LanguageServer;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Shouldly;
+using DiagnosticSeverity = EVIL.Core.Diagnostics.DiagnosticSeverity;
 using LspDiagnostic = OmniSharp.Extensions.LanguageServer.Protocol.Models.Diagnostic;
 using LspDiagnosticSeverity = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticSeverity;
 using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.DiagnosticCode;
-using SourceDiagnosticSeverity = EVIL.Core.Diagnostics.DiagnosticSeverity;
 
 [TestFixture]
 public class LanguageServerTests
@@ -33,6 +33,29 @@ public class LanguageServerTests
     }
 
     [Test]
+    public void Analyze_MapsUnusedVariableToEntireIdentifier()
+    {
+        const string source = "val unusedName = 1;";
+        var diagnostics = EvilDiagnosticMapper.Analyze(source, "file:///test.vil");
+        var diagnostic = diagnostics.Single(d => d.Code.HasValue && d.Code.Value.Equals((LspDiagnosticCode)"EV8003"));
+
+        diagnostic.Range.Start.ShouldBe(new Position(0, 4));
+        diagnostic.Range.End.ShouldBe(new Position(0, 14));
+    }
+
+    [Test]
+    public void Analyze_MissingTokenAtEndOfDocumentMapsToZeroWidthPosition()
+    {
+        const string source = "val item =";
+        var diagnostics = EvilDiagnosticMapper.Analyze(source, "file:///test.vil");
+        var diagnostic = diagnostics.First(d => d.Severity == LspDiagnosticSeverity.Error);
+        var eof = new Position(0, source.Length);
+
+        diagnostic.Range.Start.ShouldBe(eof);
+        diagnostic.Range.End.ShouldBe(eof);
+    }
+
+    [Test]
     public void Map_ConvertsOneBasedCoordinatesAndClampsSpansToDocument()
     {
         var descriptor = new DiagnosticDescriptor(
@@ -40,8 +63,10 @@ public class LanguageServerTests
             "Test diagnostic",
             "Test message",
             DiagnosticCategory.Syntax,
-            SourceDiagnosticSeverity.Warning);
-        var sourceDiagnostic = descriptor.Create(new SourceLocation("test.vil", 2, 3, 2, 20));
+            DiagnosticSeverity.Warning);
+        var sourceDiagnostic = descriptor.Create(
+            new SourceLocation("test.vil", 2, 3, 2, 20, Offset: 0, Length: 1)
+        );
 
         var mapped = EvilDiagnosticMapper.Map(sourceDiagnostic, "ab\n12345\n");
 
@@ -49,6 +74,60 @@ public class LanguageServerTests
         mapped.Range.End.ShouldBe(new Position(1, 5));
         mapped.Severity.ShouldBe(LspDiagnosticSeverity.Warning);
         mapped.Message.ShouldBe("Test message");
+    }
+
+    [Test]
+    public void Map_UsesLengthOnlyRangeAcrossCrLfInput()
+    {
+        var descriptor = new DiagnosticDescriptor(
+            "EV9001",
+            "Test diagnostic",
+            "Test message",
+            DiagnosticCategory.Syntax,
+            DiagnosticSeverity.Warning);
+        var sourceDiagnostic = descriptor.Create(new SourceLocation("test.vil", 1, 2, Length: 4));
+
+        var mapped = EvilDiagnosticMapper.Map(sourceDiagnostic, "ab\r\ncdef");
+
+        mapped.Range.Start.ShouldBe(new Position(0, 1));
+        mapped.Range.End.ShouldBe(new Position(1, 1));
+    }
+
+    [Test]
+    public void Map_PointOnlyLocationRemainsZeroWidth()
+    {
+        var descriptor = new DiagnosticDescriptor(
+            "EV9002",
+            "Test diagnostic",
+            "Test message",
+            DiagnosticCategory.Syntax,
+            DiagnosticSeverity.Warning);
+        var sourceDiagnostic = descriptor.Create(new SourceLocation("test.vil", 2, 3));
+
+        var mapped = EvilDiagnosticMapper.Map(sourceDiagnostic, "ab\n12345");
+
+        mapped.Range.Start.ShouldBe(new Position(1, 2));
+        mapped.Range.End.ShouldBe(mapped.Range.Start);
+    }
+
+    [Test]
+    public void Map_ClampsLengthOnlyRangeToEmptyAndShortDocuments()
+    {
+        var descriptor = new DiagnosticDescriptor(
+            "EV9004",
+            "Test diagnostic",
+            "Test message",
+            DiagnosticCategory.Syntax,
+            DiagnosticSeverity.Warning);
+        var sourceDiagnostic = descriptor.Create(new SourceLocation("test.vil", 1, 2, Offset: 1, Length: 100));
+
+        var mapped = EvilDiagnosticMapper.Map(sourceDiagnostic, "abc");
+        mapped.Range.Start.ShouldBe(new Position(0, 1));
+        mapped.Range.End.ShouldBe(new Position(0, 3));
+
+        var emptyDocument = EvilDiagnosticMapper.Map(sourceDiagnostic, string.Empty);
+        emptyDocument.Range.Start.ShouldBe(new Position(0, 0));
+        emptyDocument.Range.End.ShouldBe(new Position(0, 0));
     }
 
     [Test]

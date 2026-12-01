@@ -1,5 +1,6 @@
 namespace EVIL.SVM.TranslationEngine.Scoping;
 
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 
 internal record Symbol(
@@ -7,13 +8,12 @@ internal record Symbol(
     int Id, 
     Symbol.SymbolType Type,
     bool ReadWrite,
-    int DefinedOnLine,
-    int DefinedOnColumn,
+    SourceLocation Location,
     ClosureInfo? ClosureInfo)
 {
     public string TypeName => Type
         .ToString()
-        .ToLower();
+        .ToLowerInvariant();
         
     public enum SymbolType
     {

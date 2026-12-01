@@ -1,6 +1,7 @@
 namespace EVIL.SVM.TranslationEngine.Scoping;
 
 using System.Collections.Generic;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 
 internal class Scope
@@ -29,8 +30,7 @@ internal class Scope
         string name,
         int id,
         bool writeable,
-        int definedOnLine,
-        int definedOnColumn)
+        SourceLocation location)
     {
         var sym = Find(name);
 
@@ -47,8 +47,7 @@ internal class Scope
             id,
             Symbol.SymbolType.Local,
             writeable,
-            definedOnLine,
-            definedOnColumn,
+            location,
             null
         );
             
@@ -60,8 +59,7 @@ internal class Scope
         string name,
         int id,
         bool writeable,
-        int definedOnLine,
-        int definedOnColumn)
+        SourceLocation location)
     {
         var sym = Find(name);
 
@@ -78,8 +76,7 @@ internal class Scope
             id,
             Symbol.SymbolType.Parameter,
             writeable,
-            definedOnLine,
-            definedOnColumn,
+            location,
             null
         );
             
@@ -91,8 +88,7 @@ internal class Scope
         string name,
         int id,
         bool writeable,
-        int definedOnLine,
-        int definedOnColumn,
+        SourceLocation location,
         ClosureInfo closureInfo
     )
     {
@@ -111,8 +107,7 @@ internal class Scope
             id,
             Symbol.SymbolType.Closure,
             writeable,
-            definedOnLine,
-            definedOnColumn,
+            location,
             closureInfo
         );
 

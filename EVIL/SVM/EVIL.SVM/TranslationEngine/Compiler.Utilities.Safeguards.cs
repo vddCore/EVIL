@@ -12,11 +12,11 @@ public partial class Compiler
                 
             Log.TerminateWithFatal(
                 CompilerDiagnostics.AttemptToWriteReadOnly.Create(
-                    GetLocation(Line, Column),
-                    [new RelatedLocation(new SourceLocation(CurrentFileName, sym.DefinedOnLine, sym.DefinedOnColumn), "Defined here as read-only")],
-                    sym.Type.ToString().ToLower(),
+                    GetLocation(CurrentLocation),
+                    [new RelatedLocation(sym.Location, "Defined here as read-only")],
+                    sym.Type.ToString().ToLowerInvariant(),
                     sym.Name,
-                    sym.DefinedOnLine
+                    sym.Location.Line
                 )
             );
         }

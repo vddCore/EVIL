@@ -7,15 +7,11 @@ using EVIL.Core.Diagnostics;
 public sealed record CompilerMessage(
     CompilerMessageSeverity Severity,
     string Message,
-    string? FileName = null,
+    SourceLocation Location = default,
     int MessageCode = 0,
-    int Line = 0,
-    int Column = 0,
     IReadOnlyList<RelatedLocation>? RelatedLocations = null
 )
 {
-    public SourceLocation Location => new(FileName, Line, Column);
-
     public Diagnostic ToDiagnostic()
     {
         var diagSeverity = Severity switch
@@ -58,10 +54,8 @@ public sealed record CompilerMessage(
         return new CompilerMessage(
             severity,
             diagnostic.Message,
-            diagnostic.Location.FilePath,
+            diagnostic.Location,
             code,
-            diagnostic.Location.Line,
-            diagnostic.Location.Column,
             diagnostic.RelatedLocations
         );
     }
@@ -76,19 +70,19 @@ public sealed record CompilerMessage(
         }
 
         sb.Append($" :: {Severity}");
-        if (Line > 0)
+        if (Location.Line > 0)
         {
-            sb.Append($" :: line {Line}");
+            sb.Append($" :: line {Location.Line}");
 
-            if (Column > 0)
+            if (Location.Column > 0)
             {
-                sb.Append($", column {Column}");
+                sb.Append($", column {Location.Column}");
             }
         }
             
-        if (!string.IsNullOrEmpty(FileName))
+        if (!string.IsNullOrEmpty(Location.FilePath))
         {
-            sb.Append($" :: {FileName}");
+            sb.Append($" :: {Location.FilePath}");
         }
             
         sb.Append($" :: {Message}");

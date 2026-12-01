@@ -36,9 +36,20 @@ public class InterpolatedStringParserTests : ParserTestBase
 
         stringConstant.Segments[1].Expression!.Parent.ShouldBe(stringConstant);
         expression.Parent.ShouldBe(stringConstant);
-        stringConstant.Segments[1].Expression!.Column.ShouldBe(source.IndexOf("name") + 1);
-        expression.Left.Column.ShouldBe(source.IndexOf("count") + 1);
-        expression.Column.ShouldBe(source.IndexOf("+") + 1);
+        var stringStart = source.IndexOf("$\"") + 1;
+        var stringEnd = source.IndexOf("\";", stringStart);
+        stringConstant.Location.ShouldBe(new(
+            null,
+            1,
+            stringStart + 1,
+            1,
+            stringEnd + 2,
+            stringStart,
+            stringEnd - stringStart + 1
+        ));
+        stringConstant.Segments[1].Expression!.Location.Column.ShouldBe(source.IndexOf("name") + 1);
+        expression.Left.Location.Column.ShouldBe(source.IndexOf("count") + 1);
+        expression.Location.Column.ShouldBe(source.IndexOf("+") + 1);
     }
 
     [Test]

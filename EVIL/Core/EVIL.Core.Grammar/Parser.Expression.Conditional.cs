@@ -12,9 +12,9 @@ public partial class Parser
 
         if (CurrentToken.Type == TokenType.QuestionMark)
         {
-            var (line, col) = Match(Token.QuestionMark);
-            
+            var location = Match(Token.QuestionMark);
             _ternaryDepth++;
+            
             Expression trueExpression;
             try
             {
@@ -28,8 +28,11 @@ public partial class Parser
             Match(Token.Colon);
             var falseExpression = ConditionalExpression();
 
-            return new ConditionalExpression(node, trueExpression, falseExpression)
-                { Line = line, Column = col };
+            return new ConditionalExpression(
+                node,
+                trueExpression,
+                falseExpression
+            ) { Location = location };
         }
 
         return node;

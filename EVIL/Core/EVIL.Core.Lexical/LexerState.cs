@@ -1,5 +1,7 @@
 ﻿namespace EVIL.Core.Lexical;
 
+using EVIL.Core.Diagnostics;
+
 public record LexerState
 {
     public Token PreviousToken { get; internal set; } = Token.Empty;
@@ -8,8 +10,7 @@ public record LexerState
     public char Character { get; internal set; }
 
     public int Pointer { get; internal set; }
-    public int Column { get; internal set; }
-    public int Line { get; internal set; }
+    public SourceLocation Location { get; internal set; } = new(null, 1, 1, 1, 1);
 
     internal void Reset()
     {
@@ -17,7 +18,6 @@ public record LexerState
         CurrentToken = Token.Empty;
         Character = (char)0;
         Pointer = 0;
-        Column = 1;
-        Line = 1;
+        Location = new SourceLocation(null, 1, 1, 1, 1);
     }
 }

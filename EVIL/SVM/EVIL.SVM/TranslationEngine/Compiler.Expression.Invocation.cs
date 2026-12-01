@@ -48,8 +48,7 @@ public partial class Compiler
             Chunk.CodeGenerator.Emit(OpCode.GETLOCAL, tempCallee);
 
             /* for debugger break on invocation. */
-            Line = invocationExpression.Line;
-            Column = invocationExpression.Column;
+            CurrentLocation = GetLocation(invocationExpression);
             
             Chunk.CodeGenerator.Emit(
                 OpCode.INVOKE,
@@ -74,8 +73,7 @@ public partial class Compiler
                 && !invocationExpression.ArgumentList.IsVariadic)
             {
                 /* for debugger break on invocation. */
-                Line = invocationExpression.Line;
-                Column = invocationExpression.Column;
+                CurrentLocation = GetLocation(invocationExpression);
                 
                 Chunk.CodeGenerator.Emit(OpCode.TAILINVOKE);
             }
@@ -84,8 +82,7 @@ public partial class Compiler
                 Visit(invocationExpression.Callee);
                 
                 /* for debugger break on invocation. */
-                Line = invocationExpression.Line;
-                Column = invocationExpression.Column;
+                CurrentLocation = GetLocation(invocationExpression);
                 
                 Chunk.CodeGenerator.Emit(
                     OpCode.INVOKE,

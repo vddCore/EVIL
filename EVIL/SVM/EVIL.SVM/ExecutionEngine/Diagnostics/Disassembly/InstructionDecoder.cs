@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.VM.VIK.TypeSystem;
 
@@ -44,9 +45,9 @@ public static class InstructionDecoder
                     RawBytes = raw,
                     Mnemonic = $"INVALID (0x{code[startIp]:X2})",
                     Operands = [],
-                    Line = chunk.HasDebugInfo 
-                        ? chunk.DebugDatabase.GetLineForIP(startIp) 
-                        : -1
+                    Location = chunk.HasDebugInfo
+                        ? chunk.DebugDatabase.GetLocationForIP(startIp)
+                        : SourceLocation.None
                 });
             }
         }
@@ -60,7 +61,11 @@ public static class InstructionDecoder
             }
         }
 
-        return new ChunkDisassembly(chunk, instructions, jumpTargets);
+        return new ChunkDisassembly(
+            chunk,
+            instructions,
+            jumpTargets
+        );
     }
 
     public static bool TryDecodeNext(
@@ -780,12 +785,12 @@ public static class InstructionDecoder
         var rawBytes = code.AsMemory(startIp, length);
 
         StatementDebugRecord? stmt = null;
-        var line = -1;
+        var location = SourceLocation.None;
         
         if (chunk.HasDebugInfo)
         {
             chunk.DebugDatabase.TryGetStatementAtIP(startIp, out stmt);
-            line = chunk.DebugDatabase.GetLineForIP(startIp);
+            location = chunk.DebugDatabase.GetLocationForIP(startIp);
         }
 
         instruction = new Instruction
@@ -800,7 +805,7 @@ public static class InstructionDecoder
             TargetOffset = targetOffset,
             SymbolicAnnotation = annotation,
             Statement = stmt,
-            Line = line
+            Location = location
         };
 
         return true;
@@ -865,7 +870,9 @@ public static class InstructionDecoder
                 case '\r': literal.Append(@"\r"); break;
                 case '\t': literal.Append(@"\t"); break;
                 case '\v': literal.Append(@"\v"); break;
+                
                 default:
+                {
                     if (c >= 0x20 && c <= 0x7E)
                     {
                         literal.Append(c);
@@ -875,7 +882,9 @@ public static class InstructionDecoder
                         literal.Append(@"\u");
                         literal.Append(((int)c).ToString("x4"));
                     }
+
                     break;
+                }
             }
         }
 

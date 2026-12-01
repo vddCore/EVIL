@@ -1,7 +1,10 @@
 namespace EVIL.Assessment.Tests.SVM.Optimization;
 
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.Base;
@@ -19,6 +22,52 @@ public class ExecutionStateTests : EvilTest
 {
     private sealed record TestStackFrame(int Id) 
         : StackFrame;
+
+    private sealed class DisposeProbeEnumerator(Action onDispose)
+        : IEnumerator<KeyValuePair<DynamicValue, DynamicValue>>
+    {
+        private bool _hasMoved;
+
+        public KeyValuePair<DynamicValue, DynamicValue> Current { get; private set; }
+        object IEnumerator.Current => Current;
+
+        public bool MoveNext()
+        {
+            if (_hasMoved)
+            {
+                return false;
+            }
+
+            _hasMoved = true;
+            Current = new KeyValuePair<DynamicValue, DynamicValue>("key", "value");
+            return true;
+        }
+
+        public void Reset()
+            => throw new NotSupportedException();
+
+        public void Dispose()
+            => onDispose();
+    }
+
+    private sealed class ThrowingHashCodeExtension : IDynamicValueExtension
+    {
+        public DynamicValueType ValueType => DynamicValueType.NativeObject;
+        public string ExtensionId => nameof(ThrowingHashCodeExtension);
+        public object Value => this;
+
+        public bool IsEqualTo(IDynamicValueExtension other)
+            => ReferenceEquals(this, other);
+
+        public int GetValueHashCode()
+            => throw new InvalidOperationException("Hashing this test value is not supported.");
+
+        public string ToDisplayString()
+            => ExtensionId;
+
+        public string ToValueString()
+            => ExtensionId;
+    }
 
     [Test]
     public void Arithmetic_AddFailure_ReportsLocalAndParameterNames()
@@ -654,6 +703,225 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
+    public void ValueStack_ConsumingOperationsClearVacatedEntriesAndPreserveLiveValues()
+    {
+        var liveValue = new DynamicValue(new Table());
+        var poppedValue = new DynamicValue(new Table());
+        var valueStack = new ValueStack(8);
+        var backingValues = GetValueStackBackingValues(valueStack);
+
+        valueStack.Push(liveValue);
+        valueStack.Push(poppedValue, "popped");
+        Assert.That(valueStack.Pop(out var origin), Is.EqualTo(poppedValue));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(origin, Is.EqualTo("popped"));
+            Assert.That(backingValues[0], Is.EqualTo(liveValue));
+            Assert.That(backingValues[1], Is.EqualTo(DynamicValue.Nil));
+        }
+
+        valueStack.Push(poppedValue);
+        Assert.That(valueStack.TryPop(out var tryPopped), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tryPopped, Is.EqualTo(poppedValue));
+            Assert.That(backingValues[1], Is.EqualTo(DynamicValue.Nil));
+        }
+
+        valueStack.Push(poppedValue);
+        valueStack.Push(poppedValue);
+        var arguments = valueStack.PopArguments(2);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(arguments, Is.EqualTo(new[] { poppedValue, poppedValue }));
+            Assert.That(backingValues[0], Is.EqualTo(liveValue));
+            Assert.That(backingValues[1], Is.EqualTo(DynamicValue.Nil));
+            Assert.That(backingValues[2], Is.EqualTo(DynamicValue.Nil));
+        }
+
+        valueStack.Push(poppedValue);
+        valueStack.Push(poppedValue);
+        var destination = new DynamicValue[2];
+        valueStack.PopTo(destination);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(destination, Is.EqualTo(new[] { poppedValue, poppedValue }));
+            Assert.That(backingValues[0], Is.EqualTo(liveValue));
+            Assert.That(backingValues[1], Is.EqualTo(DynamicValue.Nil));
+            Assert.That(backingValues[2], Is.EqualTo(DynamicValue.Nil));
+        }
+
+        valueStack.Push(poppedValue);
+        valueStack.RestoreTo(1);
+        Assert.That(backingValues[1], Is.EqualTo(DynamicValue.Nil));
+
+        valueStack.Push(poppedValue);
+        valueStack.Clear();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(backingValues[0], Is.EqualTo(DynamicValue.Nil));
+            Assert.That(backingValues[1], Is.EqualTo(DynamicValue.Nil));
+        }
+    }
+
+    [Test]
+    public void TableInitialization_ArrayPartClearsPoppedStackEntries()
+    {
+        var result = EvilTestResult("""
+            fn test() {
+                ret { "first", "second" };
+            }
+            """);
+
+        Assert.That(result.Type, Is.EqualTo(DynamicValueType.Table));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Table![0].String, Is.EqualTo("first"));
+            Assert.That(result.Table[1].String, Is.EqualTo("second"));
+        }
+        Assert.That(
+            GetValueStackBackingValues(VM.MainFiber.EvaluationStack)
+                .Skip(VM.MainFiber.EvaluationStack.Count)
+                .All(value => value.Type == DynamicValueType.Nil),
+            Is.True
+        );
+    }
+
+    [Test]
+    public void TableInitialization_KeyedEntriesClearPoppedStackEntries()
+    {
+        var result = EvilTestResult("""
+            fn test() {
+                ret { key: "value" };
+            }
+            """);
+
+        Assert.That(result.Type, Is.EqualTo(DynamicValueType.Table));
+        Assert.That(result.Table!["key"].String, Is.EqualTo("value"));
+        Assert.That(
+            GetValueStackBackingValues(VM.MainFiber.EvaluationStack)
+                .Skip(VM.MainFiber.EvaluationStack.Count)
+                .All(value => value.Type == DynamicValueType.Nil),
+            Is.True
+        );
+    }
+
+    [Test]
+    public void TableInitialization_KeyedEntriesClearPoppedStackEntriesWhenConstructionFails()
+    {
+        var key = DynamicValue.FromExtension(new ThrowingHashCodeExtension());
+
+        Assert.Throws<Exception>(() => EvilTestResult("""
+            fn test(key) {
+                ret { [key] => "value" };
+            }
+            """, key));
+
+        Assert.That(
+            GetValueStackBackingValues(VM.MainFiber.EvaluationStack)
+                .Skip(VM.MainFiber.EvaluationStack.Count)
+                .All(value => value.Type == DynamicValueType.Nil),
+            Is.True
+        );
+    }
+
+    [Test]
+    public void Fiber_StopClosesCapturedLocalsAndPreservesDiagnosticFrameLocation()
+    {
+        var fiber = CreateRunningFiber("""
+            val captured = { value: "preserved" };
+            val inner = fn() -> captured;
+            globalClosure = fn() -> inner;
+            try {
+                while (true) { }
+            } catch (e) { }
+            """);
+        var frame = (ScriptStackFrame)fiber.CallStack.Peek();
+        Assert.That(frame.IsProtectedState, Is.True);
+        var chunk = frame.Chunk;
+        var instructionPointer = frame.IP;
+        var snapshot = fiber.CallStack.ToArray();
+
+        fiber.Stop();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(snapshot, Has.Length.EqualTo(1));
+            Assert.That(snapshot[0], Is.SameAs(frame));
+            Assert.That(frame.Chunk, Is.SameAs(chunk));
+            Assert.That(frame.IP, Is.EqualTo(instructionPointer));
+            Assert.That(frame.Arguments, Is.Empty);
+            Assert.That(frame.Locals, Is.Null);
+            Assert.That(frame.IsProtectedState, Is.False);
+        }
+
+        var getter = EvilTestResult("fn test() -> globalClosure();");
+        Assert.That(getter.Type, Is.EqualTo(DynamicValueType.Chunk));
+
+        var result = EvilTestResult("fn test() -> globalClosure()();");
+        Assert.That(result.Type, Is.EqualTo(DynamicValueType.Table));
+        Assert.That(result.Table!["value"].String, Is.EqualTo("preserved"));
+    }
+
+    [Test]
+    public void Fiber_StopDisposesEnumeratorsBeforeClearingTheirSlots()
+    {
+        var fiber = CreateRunningFiber("""
+            each (rw val i, v : { "value" }) {
+                while (true) { }
+            }
+            """);
+        var frame = (ScriptStackFrame)fiber.CallStack.Peek();
+        var enumeratorsField = typeof(ScriptStackFrame).GetField(
+            "_enumeratorStack",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        )!;
+        var enumeratorCountField = typeof(ScriptStackFrame).GetField(
+            "_enumeratorCount",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        )!;
+        var enumerators = (ValueEnumerator[])enumeratorsField.GetValue(frame)!;
+        var enumeratorCount = (int)enumeratorCountField.GetValue(frame)!;
+        Assert.That(enumeratorCount, Is.GreaterThan(0));
+
+        var activeIndex = enumeratorCount - 1;
+        var sawActiveValueDuringDispose = false;
+        var probe = new DisposeProbeEnumerator(() =>
+        {
+            sawActiveValueDuringDispose = enumerators[activeIndex].CurrentValue.String == "value";
+        });
+        var replacement = new ValueEnumerator(probe);
+        Assert.That(replacement.MoveNext(), Is.True);
+        enumerators[activeIndex] = replacement;
+
+        fiber.Stop();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sawActiveValueDuringDispose, Is.True);
+            Assert.That(enumeratorCountField.GetValue(frame), Is.EqualTo(0));
+            Assert.That(enumerators[activeIndex].CurrentValue.Type, Is.EqualTo(DynamicValueType.Nil));
+        }
+    }
+
+    private Fiber CreateRunningFiber(string source)
+    {
+        var fiber = VM.Scheduler.CreateFiber(false);
+        fiber.ProcessingBatchQuantum = 256;
+        fiber.Schedule(Compiler.Compile(source, "memory_management_stop.vil"), false);
+        fiber.Resume(false);
+        fiber.Step();
+
+        Assert.That(fiber.CallStack.Count, Is.GreaterThan(0));
+        return fiber;
+    }
+
+    private static DynamicValue[] GetValueStackBackingValues(ValueStack valueStack)
+        => (DynamicValue[])typeof(ValueStack)
+            .GetField("_items", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(valueStack)!;
+
+    [Test]
     public void Fiber_TrimMemory_RejectsActiveOrScheduledFibersWithoutMutation()
     {
         var vm = new VirtualMachine();
@@ -825,6 +1093,78 @@ public class ExecutionStateTests : EvilTest
         fiber.ReturnLocals(localsAfterTrim);
         Assert.That(fiber.RentLocals(2), Is.SameAs(localsAfterTrim));
         fiber.ReturnLocals(localsAfterTrim);
+    }
+
+    [Test]
+    public void Fiber_PoolsBoundRetentionAndPreserveReuseAndTrimBehavior()
+    {
+        const int framePoolLimit = 1024;
+        const int arrayPoolLimit = 4;
+        const int overflow = 3;
+        var fiber = new VirtualMachine().Scheduler.CreateFiber(false);
+        var chunk = new Chunk("pool_caps", []);
+
+        var frames = new ScriptStackFrame[framePoolLimit + overflow];
+        for (var i = 0; i < frames.Length; i++)
+        {
+            frames[i] = fiber.RentScriptFrame(chunk);
+        }
+
+        foreach (var frame in frames)
+        {
+            fiber.ReturnScriptFrame(frame);
+        }
+
+        var framePool = (Stack<ScriptStackFrame>)typeof(Fiber)
+            .GetField("_scriptFramePool", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(fiber)!;
+        Assert.That(framePool.Count, Is.EqualTo(framePoolLimit));
+        Assert.That(fiber.RentScriptFrame(chunk), Is.SameAs(frames[framePoolLimit - 1]));
+        fiber.ReturnScriptFrame(frames[framePoolLimit - 1]);
+
+        var argumentArrays = new DynamicValue[arrayPoolLimit + overflow][];
+        for (var i = 0; i < argumentArrays.Length; i++)
+        {
+            argumentArrays[i] = fiber.RentArguments(2);
+        }
+
+        foreach (var arguments in argumentArrays)
+        {
+            fiber.ReturnArguments(arguments);
+        }
+
+        var argumentPools = (Stack<DynamicValue[]>?[])typeof(Fiber)
+            .GetField("_argumentsPool", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(fiber)!;
+        Assert.That(argumentPools[2]!.Count, Is.EqualTo(arrayPoolLimit));
+        Assert.That(fiber.RentArguments(2), Is.SameAs(argumentArrays[arrayPoolLimit - 1]));
+        fiber.ReturnArguments(argumentArrays[arrayPoolLimit - 1]);
+
+        var localArrays = new DynamicValue[arrayPoolLimit + overflow][];
+        for (var i = 0; i < localArrays.Length; i++)
+        {
+            localArrays[i] = fiber.RentLocals(3)!;
+        }
+
+        foreach (var locals in localArrays)
+        {
+            fiber.ReturnLocals(locals);
+        }
+
+        var localPools = (Stack<DynamicValue[]>?[])typeof(Fiber)
+            .GetField("_localsPool", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(fiber)!;
+        Assert.That(localPools[3]!.Count, Is.EqualTo(arrayPoolLimit));
+        Assert.That(fiber.RentLocals(3), Is.SameAs(localArrays[arrayPoolLimit - 1]));
+        fiber.ReturnLocals(localArrays[arrayPoolLimit - 1]);
+
+        Assert.That(fiber.TrimMemory(), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(framePool, Is.Empty);
+            Assert.That(argumentPools[2], Is.Empty);
+            Assert.That(localPools[3], Is.Empty);
+        }
     }
 
     [Test]

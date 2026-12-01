@@ -11,11 +11,12 @@ public partial class Parser
         {
             throw new ParserException(
                 "Only assignment, invocation, increment, decrement and yield expressions can be used as statements.",
-                (expression.Line, expression.Column)
+                expression.Location
             );
         }
             
-        var node = new ExpressionStatement(expression);
-        return node;
+        return new ExpressionStatement(
+            expression
+        ) { Location = expression.Location };
     }
 }

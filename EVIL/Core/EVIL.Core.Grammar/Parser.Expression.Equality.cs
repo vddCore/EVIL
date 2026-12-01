@@ -26,37 +26,53 @@ public partial class Parser
             {
                 case TokenType.Equal:
                 {
-                    var (line, col) = Match(Token.Equal);
-
-                    node = new BinaryExpression(node, RelationalExpression(), BinaryOperationType.Equal)
-                        { Line = line, Column = col };
+                    var location = Match(Token.Equal);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        RelationalExpression(),
+                        BinaryOperationType.Equal
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.NotEqual:
                 {
-                    var (line, col) = Match(Token.NotEqual);
-
-                    node = new BinaryExpression(node, RelationalExpression(), BinaryOperationType.NotEqual)
-                        { Line = line, Column = col };
+                    var location = Match(Token.NotEqual);
+                    
+                    node = new BinaryExpression(
+                        node, 
+                        RelationalExpression(),
+                        BinaryOperationType.NotEqual
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.DeepEqual:
                 {
-                    var (line, col) = Match(Token.DeepEqual);
-
-                    node = new BinaryExpression(node, RelationalExpression(), BinaryOperationType.DeepEqual)
-                        { Line = line, Column = col };
+                    var location = Match(Token.DeepEqual);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        RelationalExpression(),
+                        BinaryOperationType.DeepEqual
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.DeepNotEqual:
                 {
-                    var (line, col) = Match(Token.DeepNotEqual);
-
-                    node = new BinaryExpression(node, RelationalExpression(), BinaryOperationType.DeepNotEqual)
-                        { Line = line, Column = col };
+                    var location = Match(Token.DeepNotEqual);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        RelationalExpression(),
+                        BinaryOperationType.DeepNotEqual
+                    ) { Location = location };
+                    
                     break;
                 }
             }

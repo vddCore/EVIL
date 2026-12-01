@@ -55,17 +55,21 @@ internal class ExecutionUnit
             {
                 var ip = (int)frame.IP;
                 var nextOp = frame.PeekOpCode();
+                
                 if (debugger.ShouldBreakAt(_fiber, frame, ip, nextOp, out var reason))
                 {
                     debugger.OnBreakEncountered(_fiber, frame, ip, nextOp, reason);
+                    
                     if (_fiber.State != FiberState.Running || _callStack.Count == 0)
                     {
                         return;
                     }
+                    
                     if (_callStack.Peek() is not ScriptStackFrame activeFrame)
                     {
                         return;
                     }
+                    
                     frame = activeFrame;
                 }
             }
@@ -153,9 +157,13 @@ internal class ExecutionUnit
                     {
                         var clone = subChunk.Clone();
                         var upvalues = new Upvalue[clone.ClosureCount];
+                        
                         for (var i = 0; i < clone.ClosureCount; i++)
                         {
-                            upvalues[i] = ResolveUpvalue(frame, clone.Closures[i]);
+                            upvalues[i] = ResolveUpvalue(
+                                frame,
+                                clone.Closures[i]
+                            );
                         }
 
                         clone.Upvalues = upvalues;
@@ -873,7 +881,9 @@ internal class ExecutionUnit
                     var globalName = PopValue();
                     PushValue(
                         _global[globalName],
-                        globalName.Type == DynamicValueType.String ? $"global {globalName.String}" : null
+                        globalName.Type == DynamicValueType.String 
+                            ? $"global {globalName.String}" 
+                            : null
                     );
                     break;
                 }
@@ -881,18 +891,23 @@ internal class ExecutionUnit
                 case OpCode.SETLOCAL_0:
                     SetLocal(frame, 0, PopValue());
                     break;
+                
                 case OpCode.SETLOCAL_1:
                     SetLocal(frame, 1, PopValue());
                     break;
+                
                 case OpCode.SETLOCAL_2:
                     SetLocal(frame, 2, PopValue());
                     break;
+                
                 case OpCode.SETLOCAL_3:
                     SetLocal(frame, 3, PopValue());
                     break;
+                
                 case OpCode.SETLOCAL_B:
                     SetLocal(frame, frame.FetchByte(), PopValue());
                     break;
+                
                 case OpCode.SETLOCAL:
                     SetLocal(frame, frame.FetchInt32(), PopValue());
                     break;
@@ -900,15 +915,19 @@ internal class ExecutionUnit
                 case OpCode.GETLOCAL_0:
                     PushValue(frame.Locals![0], GetLocalOrigin(frame, 0));
                     break;
+                
                 case OpCode.GETLOCAL_1:
                     PushValue(frame.Locals![1], GetLocalOrigin(frame, 1));
                     break;
+                
                 case OpCode.GETLOCAL_2:
                     PushValue(frame.Locals![2], GetLocalOrigin(frame, 2));
                     break;
+                
                 case OpCode.GETLOCAL_3:
                     PushValue(frame.Locals![3], GetLocalOrigin(frame, 3));
                     break;
+                
                 case OpCode.GETLOCAL_B:
                 {
                     var index = frame.FetchByte();
@@ -925,18 +944,23 @@ internal class ExecutionUnit
                 case OpCode.SETARG_0:
                     SetArg(frame, 0, PopValue());
                     break;
+                
                 case OpCode.SETARG_1:
                     SetArg(frame, 1, PopValue());
                     break;
+                
                 case OpCode.SETARG_2:
                     SetArg(frame, 2, PopValue());
                     break;
+                
                 case OpCode.SETARG_3:
                     SetArg(frame, 3, PopValue());
                     break;
+                
                 case OpCode.SETARG_B:
                     SetArg(frame, frame.FetchByte(), PopValue());
                     break;
+                
                 case OpCode.SETARG:
                     SetArg(frame, frame.FetchInt32(), PopValue());
                     break;
@@ -944,21 +968,26 @@ internal class ExecutionUnit
                 case OpCode.GETARG_0:
                     PushValue(frame.Arguments[0], GetParameterOrigin(frame, 0));
                     break;
+                
                 case OpCode.GETARG_1:
                     PushValue(frame.Arguments[1], GetParameterOrigin(frame, 1));
                     break;
+                
                 case OpCode.GETARG_2:
                     PushValue(frame.Arguments[2], GetParameterOrigin(frame, 2));
                     break;
+                
                 case OpCode.GETARG_3:
                     PushValue(frame.Arguments[3], GetParameterOrigin(frame, 3));
                     break;
+                
                 case OpCode.GETARG_B:
                 {
                     var index = frame.FetchByte();
                     PushValue(frame.Arguments[index], GetParameterOrigin(frame, index));
                     break;
                 }
+                
                 case OpCode.GETARG:
                 {
                     var index = frame.FetchInt32();
@@ -969,18 +998,23 @@ internal class ExecutionUnit
                 case OpCode.SETCLOSURE_0:
                     frame.Upvalues![0].Set(PopValue());
                     break;
+                
                 case OpCode.SETCLOSURE_1:
                     frame.Upvalues![1].Set(PopValue());
                     break;
+                
                 case OpCode.SETCLOSURE_2:
                     frame.Upvalues![2].Set(PopValue());
                     break;
+                
                 case OpCode.SETCLOSURE_3:
                     frame.Upvalues![3].Set(PopValue());
                     break;
+                
                 case OpCode.SETCLOSURE_B:
                     frame.Upvalues![frame.FetchByte()].Set(PopValue());
                     break;
+                
                 case OpCode.SETCLOSURE:
                     frame.Upvalues![frame.FetchInt32()].Set(PopValue());
                     break;
@@ -988,21 +1022,26 @@ internal class ExecutionUnit
                 case OpCode.GETCLOSURE_0:
                     PushValue(frame.Upvalues![0].Get(), GetUpvalueOrigin(frame, 0));
                     break;
+                
                 case OpCode.GETCLOSURE_1:
                     PushValue(frame.Upvalues![1].Get(), GetUpvalueOrigin(frame, 1));
                     break;
+                
                 case OpCode.GETCLOSURE_2:
                     PushValue(frame.Upvalues![2].Get(), GetUpvalueOrigin(frame, 2));
                     break;
+                
                 case OpCode.GETCLOSURE_3:
                     PushValue(frame.Upvalues![3].Get(), GetUpvalueOrigin(frame, 3));
                     break;
+                
                 case OpCode.GETCLOSURE_B:
                 {
                     var index = frame.FetchByte();
                     PushValue(frame.Upvalues![index].Get(), GetUpvalueOrigin(frame, index));
                     break;
                 }
+                
                 case OpCode.GETCLOSURE:
                 {
                     var index = frame.FetchInt32();
@@ -1148,7 +1187,10 @@ internal class ExecutionUnit
 
                 case OpCode.SWITCH:
                 {
-                    var switchTable = frame.Chunk.GetSwitchTable((int)frame.PreviousOpCodeIP);
+                    var switchTable = frame.Chunk.GetSwitchTable(
+                        (int)frame.PreviousOpCodeIP
+                    );
+                    
                     var qualifier = PopValue();
 
                     frame.JumpAbsolute(switchTable.Cases.TryGetValue(qualifier, out var targetIp)
@@ -1172,15 +1214,22 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(b.Contains(a, containerOrigin, itemOrigin));
+                    PushValue(
+                        b.Contains(
+                            a,
+                            containerOrigin,
+                            itemOrigin
+                        )
+                    );
+                    
                     break;
                 }
 
                 case OpCode.RET:
                 {
-                    frame.CloseUpvalues();
                     _callStack.Pop();
                     _fiber.ReturnScriptFrame(frame);
+                    
                     break;
                 }
 
@@ -1239,7 +1288,9 @@ internal class ExecutionUnit
 
                     try
                     {
-                        PushValue(new VM.VIK.Collections.Array((int)a.Number));
+                        PushValue(new VM.VIK.Collections.Array(
+                            (int)a.Number
+                        ));
                     }
                     catch (ArrayException exception) when (origin != null)
                     {
@@ -1310,14 +1361,24 @@ internal class ExecutionUnit
                     var count = frame.FetchInt32();
                     if (count >= 0)
                     {
-                        var elements = _evaluationStack.PopSpan(count);
-                        PushValue(new Table(elements));
+                        Table table;
+                        using (var elements = _evaluationStack.PopSpanForConsumption(count))
+                        {
+                            table = new Table(elements.Values);
+                        }
+
+                        PushValue(table);
                     }
                     else
                     {
                         var pairCount = -count;
-                        var items = _evaluationStack.PopSpan(pairCount * 2);
-                        PushValue(Table.CreateKeyed(items));
+                        Table table;
+                        using (var items = _evaluationStack.PopSpanForConsumption(pairCount * 2))
+                        {
+                            table = Table.CreateKeyed(items.Values);
+                        }
+
+                        PushValue(table);
                     }
 
                     break;
@@ -1328,6 +1389,7 @@ internal class ExecutionUnit
                     var count = frame.FetchInt32();
                     var parts = PopArguments(count, out var origins);
                     var strings = new string[count];
+                    
                     for (var i = 0; i < count; i++)
                     {
                         strings[i] = parts[i].Type == DynamicValueType.String

@@ -34,7 +34,16 @@ public static class DisassemblyFormatter
         for (var i = 0; i < disasm.Instructions.Count; i++)
         {
             var inst = disasm.Instructions[i];
-            FormatInstructionWithContext(inst, disasm, output, options, palette, indent, ref prevLine);
+            
+            FormatInstructionWithContext(
+                inst,
+                disasm,
+                output,
+                options,
+                palette,
+                indent,
+                ref prevLine
+            );
         }
 
         if (options.ShowChunkHeader)
@@ -70,7 +79,12 @@ public static class DisassemblyFormatter
                         SourceProvider = options.SourceProvider,
                         ColorMode = options.ColorMode
                     };
-                    FormatChunk(subDisasm, output, subOptions);
+                    
+                    FormatChunk(
+                        subDisasm,
+                        output,
+                        subOptions
+                    );
                 }
 
                 output.WriteLine($"{indent}  }}");
@@ -126,7 +140,12 @@ public static class DisassemblyFormatter
             radiusAfter
         );
 
-        FormatInstructions(window, disasm, output, options);
+        FormatInstructions(
+            window,
+            disasm,
+            output,
+            options
+        );
     }
 
     public static void FormatRange(
@@ -178,10 +197,19 @@ public static class DisassemblyFormatter
         string indent,
         ref int prevLine)
     {
-        if (inst.Line > 0 && inst.Line != prevLine)
+        var line = inst.Location.Line;
+        if (line > 0 && line != prevLine)
         {
-            prevLine = inst.Line;
-            FormatSourceContext(inst.Line, disasm.Chunk, output, options, palette, indent);
+            prevLine = line;
+            
+            FormatSourceContext(
+                line,
+                disasm.Chunk,
+                output,
+                options,
+                palette,
+                indent
+            );
         }
 
         if (inst.IsJumpTarget && options.ShowBranchLabels)
@@ -189,7 +217,9 @@ public static class DisassemblyFormatter
             output.WriteLine($"{indent}{palette.Label}{inst.Label}:{palette.Reset}");
         }
 
-        var isCurrentIp = options.HighlightIP.HasValue && options.HighlightIP.Value == inst.Offset;
+        var isCurrentIp = options.HighlightIP.HasValue 
+                       && options.HighlightIP.Value == inst.Offset;
+        
         var bp = FindBreakpoint(
             inst.Offset,
             disasm.Chunk,
@@ -215,7 +245,7 @@ public static class DisassemblyFormatter
         }
 
         output.Write(
-            options.ShowChunkHeader && options.HighlightIP == null
+            options is { ShowChunkHeader: true, HighlightIP: null }
                 ? $"{indent}    "
                 : $"{indent}{gutter}"
         );
@@ -238,7 +268,11 @@ public static class DisassemblyFormatter
             var span = inst.RawBytes.Span;
             var sb = new StringBuilder();
 
-            var printCount = Math.Min(span.Length, maxBytes);
+            var printCount = Math.Min(
+                span.Length,
+                maxBytes
+            );
+            
             for (var b = 0; b < printCount; b++)
             {
                 sb.Append($"{span[b]:X2} ");
@@ -250,7 +284,9 @@ public static class DisassemblyFormatter
             }
 
             var totalWidth = (maxBytes * 3) + 2;
-            var bytesFormatted = sb.ToString().PadRight(totalWidth);
+            
+            var bytesFormatted = sb.ToString()
+                                   .PadRight(totalWidth);
             
             output.Write($"{palette.Bytes}{bytesFormatted}{palette.Reset}");
         }
@@ -310,7 +346,8 @@ public static class DisassemblyFormatter
         AnsiPalette palette,
         string indent)
     {
-        if (options is { ShowSourceInterleaving: false, ShowLineNumbers: false } && !options.ShowChunkHeader)
+        if (options is { ShowSourceInterleaving: false, ShowLineNumbers: false } 
+            && !options.ShowChunkHeader)
         {
             return;
         }
@@ -318,8 +355,9 @@ public static class DisassemblyFormatter
         string? sourceLine = null;
         if (options is { ShowSourceInterleaving: true, SourceProvider: not null })
         {
-            var file = chunk.DebugDatabase.DefinedInFile;
+            var file = chunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty;
             var lines = options.SourceProvider(file);
+            
             if (lines != null && line >= 1 && line <= lines.Length)
             {
                 sourceLine = lines[line - 1].Trim();
@@ -361,7 +399,10 @@ public static class DisassemblyFormatter
             var liveVal = TryGetRuntimeValueForInstruction(inst, options.FrameContext);
             if (liveVal != null)
             {
-                var symName = !string.IsNullOrEmpty(inst.SymbolicAnnotation) ? inst.SymbolicAnnotation : null;
+                var symName = !string.IsNullOrEmpty(inst.SymbolicAnnotation) 
+                    ? inst.SymbolicAnnotation 
+                    : null;
+                
                 if (symName != null)
                 {
                     return $"{palette.Symbol}({symName} = " +
@@ -548,7 +589,9 @@ public static class DisassemblyFormatter
         for (var i = 0; i < breakpoints.Count; i++)
         {
             var bp = breakpoints[i];
-            if (bp.Enabled && bp.BoundIP == ip && (bp.BoundChunk == null || bp.BoundChunk == chunk))
+            if (bp.Enabled 
+                && bp.BoundIP == ip 
+                && (bp.BoundChunk == null || bp.BoundChunk == chunk))
             {
                 return bp;
             }
@@ -563,9 +606,9 @@ public static class DisassemblyFormatter
         output.Write(chunk.Name);
         output.Write(" ");
 
-        if (chunk is { HasDebugInfo: true, DebugDatabase.DefinedOnLine: > 0 })
+        if (chunk is { HasDebugInfo: true, DebugDatabase.DefinedAt.Line: > 0 })
         {
-            output.Write($"(def. on line {chunk.DebugDatabase.DefinedOnLine}) ");
+            output.Write($"(def. on line {chunk.DebugDatabase.DefinedAt.Line}) ");
         }
 
         output.WriteLine("{");

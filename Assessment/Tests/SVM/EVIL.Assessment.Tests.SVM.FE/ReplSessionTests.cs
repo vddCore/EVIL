@@ -89,7 +89,7 @@ public class ReplSessionTests
     [Test]
     public async Task RunAsync_ReportsSyntaxAndRuntimeErrorsThenAcceptsMoreInput()
     {
-        using var input = new StringReader("val = 1;\nthrow \"broken\";\n7;\n");
+        using var input = new StringReader("val = 1;\n§;\nthrow \"broken\";\n7;\n");
         using var output = new StringWriter();
 
         await new ReplSession(input, output).RunAsync();
@@ -97,6 +97,7 @@ public class ReplSessionTests
         output.ToString().ShouldContain("Syntax error:");
         output.ToString().ShouldContain("Runtime error:");
         output.ToString().ShouldContain("7");
+        output.ToString().ShouldNotContain("<repl>(");
     }
 
     [Test]

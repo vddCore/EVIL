@@ -8,19 +8,12 @@ public partial class Parser
 {
     private RetStatement ReturnStatement()
     {
-        var (line, col) = Match(Token.Ret);
-        Expression? expression;
+        var location = Match(Token.Ret);
 
-        if (CurrentToken.Type == TokenType.Semicolon)
-        {
-            expression = null;
-        }
-        else
-        {
-            expression = AssignmentExpression();
-        }
-
-        return new RetStatement(expression)
-            { Line = line, Column = col };
+        return new RetStatement(
+            CurrentToken.Type == TokenType.Semicolon 
+                ? null 
+                : AssignmentExpression()
+        ) { Location = location };
     }
 }

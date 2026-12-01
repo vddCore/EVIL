@@ -7,11 +7,10 @@ public partial class Parser
 {
     private ExpressionBodyStatement ExpressionBodyStatement()
     {
-        var (line, col) = Match(Token.RightArrow);
-            
-        var stmt = new ExpressionBodyStatement(AssignmentExpression())
-            { Line = line, Column = col };
-            
-        return stmt;
+        var location = Match(Token.RightArrow);
+        
+        return new ExpressionBodyStatement(
+            AssignmentExpression()
+        ) { Location = location };
     }
 }

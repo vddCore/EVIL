@@ -62,8 +62,7 @@ public partial class Compiler : AstVisitor
     private Loop Loop => _loopDescent.Peek();
     private int BlockProtector => _blockProtectors.Peek();
 
-    private int Line { get; set; }
-    private int Column { get; set; }
+    private SourceLocation CurrentLocation { get; set; } = SourceLocation.None;
 
     public string CurrentFileName { get; private set; } = string.Empty;
 
@@ -110,7 +109,7 @@ public partial class Compiler : AstVisitor
         {
             Log.TerminateWithFatal(
                 CompilerDiagnostics.LexicalError.Create(
-                    new SourceLocation(CurrentFileName, le.Line, le.Column),
+                    le.Location with { FilePath = CurrentFileName },
                     le.Message
                 ),
                 innerException: le
@@ -120,7 +119,7 @@ public partial class Compiler : AstVisitor
         {
             Log.TerminateWithFatal(
                 CompilerDiagnostics.SyntaxError.Create(
-                    new SourceLocation(CurrentFileName, pe.Line, pe.Column),
+                    pe.Location with { FilePath = CurrentFileName },
                     pe.Message
                 ),
                 innerException: pe
@@ -203,16 +202,16 @@ public partial class Compiler : AstVisitor
         => new(this);
 
     private SourceLocation GetLocation(AstNode node)
-        => new(CurrentFileName, node.Line, node.Column);
+        => node.Location with { FilePath = CurrentFileName };
 
-    private SourceLocation GetLocation(int line, int column)
-        => new(CurrentFileName, line, column);
+    private SourceLocation GetLocation(SourceLocation location)
+        => location with { FilePath = CurrentFileName };
 
     private void OnChunkOpCodeEmitted(int ip, OpCode opCode)
     {
         if (!_suppressDebugRecords)
         {
-            Chunk.DebugDatabase.AddDebugRecord(Line, ip);
+            Chunk.DebugDatabase.AddDebugRecord(GetLocation(CurrentLocation), ip);
         }
     }
 
@@ -224,7 +223,7 @@ public partial class Compiler : AstVisitor
             : $"!_root_chunk!{sourceName}";
 
         _rootChunk = new Chunk(chunkName);
-        _rootChunk.DebugDatabase.DefinedInFile = CurrentFileName;
+        _rootChunk.DebugDatabase.DefinedAt = new SourceLocation(CurrentFileName, -1, 0);
         _rootChunk.CodeGenerator.OpCodeEmitted = OnChunkOpCodeEmitted;
 
         _chunks.Push(_rootChunk);
@@ -271,7 +270,7 @@ public partial class Compiler : AstVisitor
     private int InAnonymousSubChunkDo(Action action)
     {
         var result = Chunk.AllocateAnonymousSubChunk();
-        result.SubChunk.DebugDatabase.DefinedInFile = CurrentFileName;
+        result.SubChunk.DebugDatabase.DefinedAt = new SourceLocation(CurrentFileName, -1, 0);
         result.SubChunk.CodeGenerator.OpCodeEmitted = OnChunkOpCodeEmitted;
 
         _chunks.Push(result.SubChunk);
@@ -301,7 +300,7 @@ public partial class Compiler : AstVisitor
             out wasReplaced,
             out replacedChunk
         );
-        result.SubChunk.DebugDatabase.DefinedInFile = CurrentFileName;
+        result.SubChunk.DebugDatabase.DefinedAt = new SourceLocation(CurrentFileName, -1, 0);
         result.SubChunk.CodeGenerator.OpCodeEmitted = OnChunkOpCodeEmitted;
 
         _chunks.Push(result.SubChunk);
@@ -337,10 +336,7 @@ public partial class Compiler : AstVisitor
             var currentIP = Chunk.CodeGenerator.IP;
             Chunk.DebugDatabase.AddStatementRecord(
                 currentIP,
-                stmt.Line,
-                stmt.Column,
-                stmt.Line,
-                stmt.Column,
+                GetLocation(stmt),
                 isStepBoundary: true
             );
         }

@@ -7,8 +7,7 @@ public partial class Parser
 {
     private TypeOfExpression TypeOfExpression()
     {
-        var (line, col) = Match(Token.TypeOf);
-
+        var location = Match(Token.TypeOf);
         var isNative = false;
         
         if (CurrentToken.Type == TokenType.LogicalNot)
@@ -21,7 +20,9 @@ public partial class Parser
         var target = AssignmentExpression();
         Match(Token.RParenthesis);
 
-        return new TypeOfExpression(target, isNative)
-            { Line = line, Column = col };
+        return new TypeOfExpression(
+            target,
+            isNative
+        ) { Location = location };
     }
 }

@@ -36,6 +36,8 @@ public class EvdbInputTests
             fileName,
             keys.Dequeue
         );
+        var stopCount = 0;
+        debugger.OnStopped += (_, _, _) => stopCount++;
         
         var chunk = compiler.Compile(
             "val value = 0;",
@@ -59,8 +61,10 @@ public class EvdbInputTests
             vm.Stop();
         }
 
+        stopCount.ShouldBe(1);
+
         output.ToString()
-            .Split("42 = <Number> 42")
+            .Split("42 = 42")
             .Length
             .ShouldBe(3);
     }

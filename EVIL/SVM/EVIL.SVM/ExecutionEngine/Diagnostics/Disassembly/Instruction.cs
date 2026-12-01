@@ -3,6 +3,7 @@ namespace EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
 
 public sealed class Instruction
@@ -13,13 +14,13 @@ public sealed class Instruction
     public required string Mnemonic { get; init; }
     public required IReadOnlyList<InstructionOperand> Operands { get; init; }
     public required ReadOnlyMemory<byte> RawBytes { get; init; }
-    public IReadOnlyList<InstructionBranchTarget> BranchTargets { get; init; } = Array.Empty<InstructionBranchTarget>();
+    public IReadOnlyList<InstructionBranchTarget> BranchTargets { get; init; } = [];
 
     public string? Label { get; internal set; }
     public int? TargetOffset { get; init; }
     public string? SymbolicAnnotation { get; internal set; }
     public StatementDebugRecord? Statement { get; init; }
-    public int Line { get; init; } = -1;
+    public SourceLocation Location { get; init; } = SourceLocation.None;
 
     public bool IsJumpTarget => !string.IsNullOrEmpty(Label);
 
@@ -29,8 +30,13 @@ public sealed class Instruction
                                    or OpCode.NJMP
                                    or OpCode.VJMP;
 
-    public bool IsReturn => OpCode is OpCode.RET or OpCode.YRET;
-    public bool IsCall => OpCode is OpCode.INVOKE or OpCode.TAILINVOKE or OpCode.INVOKEMETHOD;
+    public bool IsReturn => OpCode is OpCode.RET 
+                                   or OpCode.YRET;
+    
+    public bool IsCall => OpCode is OpCode.INVOKE 
+                                 or OpCode.TAILINVOKE 
+                                 or OpCode.INVOKEMETHOD;
+    
     public bool IsThrow => OpCode is OpCode.THROW;
     public bool IsYield => OpCode is OpCode.YIELD;
 

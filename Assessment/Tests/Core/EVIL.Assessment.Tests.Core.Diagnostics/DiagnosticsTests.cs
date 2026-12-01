@@ -1,6 +1,7 @@
 namespace EVIL.Assessment.Tests.Core.Diagnostics;
 
 using EVIL.Core.Diagnostics;
+using EVIL.Core.Diagnostics.Formatters;
 using EVIL.Core.Grammar;
 using EVIL.Core.Grammar.AST.Diagnostics;
 using EVIL.Core.Grammar.AST.Statements;
@@ -58,6 +59,44 @@ public class DiagnosticsTests
     }
 
     [Test]
+    public void RichDiagnosticFormatter_UsesEndCoordinatesWhenLengthIsUnavailable()
+    {
+        var descriptor = new DiagnosticDescriptor(
+            "EV9003",
+            "Test diagnostic",
+            "Test message",
+            DiagnosticCategory.Syntax,
+            DiagnosticSeverity.Warning);
+        var diagnostic = descriptor.Create(new SourceLocation("test.vil", 1, 5, 1, 11));
+        var formatter = new RichDiagnosticFormatter
+        {
+            UseColor = false,
+            SourceProvider = _ => "val unused = 1;"
+        };
+
+        formatter.Format(diagnostic).ShouldContain("^^^^^^");
+    }
+
+    [Test]
+    public void RichDiagnosticFormatter_UnderlinesVisiblePartOfMultilineSpan()
+    {
+        var descriptor = new DiagnosticDescriptor(
+            "EV9005",
+            "Test diagnostic",
+            "Test message",
+            DiagnosticCategory.Syntax,
+            DiagnosticSeverity.Warning);
+        var diagnostic = descriptor.Create(new SourceLocation("test.vil", 1, 3, 2, 2));
+        var formatter = new RichDiagnosticFormatter
+        {
+            UseColor = false,
+            SourceProvider = _ => "abcdef\nghij"
+        };
+
+        formatter.Format(diagnostic).ShouldContain("^^^^");
+    }
+
+    [Test]
     public void Diagnostic_WithRelatedLocations()
     {
         var descriptor = CompilerDiagnostics.DuplicateSymbolInScope;
@@ -107,8 +146,8 @@ public class DiagnosticsTests
         var loc = new SourceLocation("script.vil", 7, 14);
         var le = new LexerException("Invalid token", loc);
 
-        le.Line.ShouldBe(7);
-        le.Column.ShouldBe(14);
+        le.Location.Line.ShouldBe(7);
+        le.Location.Column.ShouldBe(14);
         le.Location.FilePath.ShouldBe("script.vil");
         le.Location.Line.ShouldBe(7);
         le.Location.Column.ShouldBe(14);
@@ -120,8 +159,8 @@ public class DiagnosticsTests
         var loc = new SourceLocation("script.vil", 20, 8);
         var pe = new ParserException("Syntax error", loc);
 
-        pe.Line.ShouldBe(20);
-        pe.Column.ShouldBe(8);
+        pe.Location.Line.ShouldBe(20);
+        pe.Location.Column.ShouldBe(8);
         pe.Location.FilePath.ShouldBe("script.vil");
         pe.Location.Line.ShouldBe(20);
         pe.Location.Column.ShouldBe(8);

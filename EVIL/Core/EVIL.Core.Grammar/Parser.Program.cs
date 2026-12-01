@@ -37,21 +37,25 @@ public partial class Parser
                 catch (ParserException pe)
                 {
                     ReportParserException(pe);
-                    statementList.Add(new DiagnosticNode(pe.Message)
-                    {
-                        Line = pe.Line,
-                        Column = pe.Column
-                    });
+                    
+                    statementList.Add(
+                        new DiagnosticNode(
+                            pe.Message
+                        ) { Location = pe.Location }
+                    );
+                    
                     Synchronize();
                 }
                 catch (LexerException le)
                 {
                     ReportLexerException(le);
-                    statementList.Add(new DiagnosticNode(le.Message)
-                    {
-                        Line = le.Line,
-                        Column = le.Column
-                    });
+                    
+                    statementList.Add(
+                        new DiagnosticNode(
+                            le.Message
+                        ) { Location = le.Location }
+                    );
+                    
                     Synchronize();
                 }
             }

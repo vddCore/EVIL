@@ -1,5 +1,6 @@
 namespace EVIL.Core.Grammar;
 
+using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Expressions;
 using EVIL.Core.Lexical;
@@ -14,7 +15,7 @@ public partial class Parser
         {
             case TokenType.Increment:
             {
-                var (line, col) = Match(Token.Increment);
+                var location = Match(Token.Increment);
                 var target = UnaryExpression();
                 
                 if (target is IndexerExpression { IsRange: true }
@@ -22,18 +23,20 @@ public partial class Parser
                 {
                     throw new ParserException(
                         "Range and from-end indexers are not assignable.",
-                        (line, col)
+                        location
                     );
                 }
 
-                return new IncrementationExpression(target, true)
-                    { Line = line, Column = col };
+                return new IncrementationExpression(
+                    target, 
+                    true
+                ) { Location = location };
             }
             
             case TokenType.Decrement:
             {
-                var (line, col) = Match(Token.Decrement);
-                return DecrementExpression(line, col);
+                var location = Match(Token.Decrement);
+                return DecrementExpression(location);
             }
 
             default:
@@ -43,7 +46,7 @@ public partial class Parser
         }
     }
 
-    private Expression DecrementExpression(int line, int column)
+    private Expression DecrementExpression(SourceLocation location)
     {
         var target = UnaryExpression();
 
@@ -52,11 +55,13 @@ public partial class Parser
         {
             throw new ParserException(
                 "Range and from-end indexers are not assignable.",
-                (line, column)
+                location
             );
         }
 
-        return new DecrementationExpression(target, true)
-            { Line = line, Column = column };
+        return new DecrementationExpression(
+            target,
+            true
+        ) { Location = location };
     }
 }

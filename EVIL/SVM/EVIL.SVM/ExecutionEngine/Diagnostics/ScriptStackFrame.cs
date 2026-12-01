@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
@@ -26,6 +27,7 @@ public sealed record ScriptStackFrame : StackFrame
 
     public Fiber Fiber { get; private set; }
     public Chunk Chunk { get; private set; }
+    public SourceLocation Location => Chunk.DebugDatabase.GetLocationForIP((int)PreviousOpCodeIP);
 
     public DynamicValue[] Arguments { get; private set; }
     public EvilArray ExtraArguments => _extraArguments ??= GetExtraArgumentsArray();
@@ -34,7 +36,13 @@ public sealed record ScriptStackFrame : StackFrame
     public Upvalue[]? Upvalues { get; private set; }
     public Stack<ProtectedRegionActivation> ProtectedRegionStack => _protectedRegionStack ??= new();
 
-    public CallFrame CallFrame => new(Chunk, Upvalues, (int)PreviousOpCodeIP, (int)IP);
+    public CallFrame CallFrame => new(
+        Chunk, 
+        Upvalues,
+        (int)PreviousOpCodeIP,
+        (int)IP
+    );
+    
     public long PreviousOpCodeIP { get; private set; }
     public long IP => _codeReader.IP;
 
@@ -47,7 +55,9 @@ public sealed record ScriptStackFrame : StackFrame
         {
             if (_enumeratorCount <= 0 || _enumeratorStack == null)
             {
-                throw new VirtualMachineException("Attempt to iterate without an active iterator.");
+                throw new VirtualMachineException(
+                    "Attempt to iterate without an active iterator."
+                );
             }
 
             return ref _enumeratorStack[_enumeratorCount - 1];
@@ -101,7 +111,11 @@ public sealed record ScriptStackFrame : StackFrame
     internal void Reset(Fiber fiber, Chunk chunk)
     {
         Fiber = fiber;
-        Chunk = chunk ?? throw new InvalidOperationException("Attempt to invoke a null chunk.");
+        
+        Chunk = chunk ?? throw new InvalidOperationException(
+            "Attempt to invoke a null chunk."
+        );
+        
         PreviousOpCodeIP = 0;
         _extraArguments = null;
         _protectedRegionStack?.Clear();
@@ -132,7 +146,10 @@ public sealed record ScriptStackFrame : StackFrame
 
         if (chunk.LocalCount > 0)
         {
-            Locals = fiber.RentLocals(chunk.LocalCount);
+            Locals = fiber.RentLocals(
+                chunk.LocalCount
+            );
+            
             _localsRented = true;
         }
         else
@@ -148,7 +165,11 @@ public sealed record ScriptStackFrame : StackFrame
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue a)
     {
         Fiber = fiber;
-        Chunk = chunk ?? throw new InvalidOperationException("Attempt to invoke a null chunk.");
+        
+        Chunk = chunk ?? throw new InvalidOperationException(
+            "Attempt to invoke a null chunk."
+        );
+        
         PreviousOpCodeIP = 0;
         _extraArguments = null;
         _protectedRegionStack?.Clear();
@@ -172,7 +193,10 @@ public sealed record ScriptStackFrame : StackFrame
 
         if (chunk.LocalCount > 0)
         {
-            Locals = fiber.RentLocals(chunk.LocalCount);
+            Locals = fiber.RentLocals(
+                chunk.LocalCount
+            );
+            
             _localsRented = true;
         }
         else
@@ -188,7 +212,11 @@ public sealed record ScriptStackFrame : StackFrame
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue a, DynamicValue b)
     {
         Fiber = fiber;
-        Chunk = chunk ?? throw new InvalidOperationException("Attempt to invoke a null chunk.");
+        
+        Chunk = chunk ?? throw new InvalidOperationException(
+            "Attempt to invoke a null chunk."
+        );
+        
         PreviousOpCodeIP = 0;
         _extraArguments = null;
         _protectedRegionStack?.Clear();
@@ -213,7 +241,10 @@ public sealed record ScriptStackFrame : StackFrame
 
         if (chunk.LocalCount > 0)
         {
-            Locals = fiber.RentLocals(chunk.LocalCount);
+            Locals = fiber.RentLocals(
+                chunk.LocalCount
+            );
+            
             _localsRented = true;
         }
         else
@@ -229,7 +260,11 @@ public sealed record ScriptStackFrame : StackFrame
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue a, DynamicValue b, DynamicValue c)
     {
         Fiber = fiber;
-        Chunk = chunk ?? throw new InvalidOperationException("Attempt to invoke a null chunk.");
+        
+        Chunk = chunk ?? throw new InvalidOperationException(
+            "Attempt to invoke a null chunk."
+        );
+        
         PreviousOpCodeIP = 0;
         _extraArguments = null;
         _protectedRegionStack?.Clear();
@@ -249,13 +284,17 @@ public sealed record ScriptStackFrame : StackFrame
                 }
             }
         }
+        
         Arguments[0] = a;
         Arguments[1] = b;
         Arguments[2] = c;
 
         if (chunk.LocalCount > 0)
         {
-            Locals = fiber.RentLocals(chunk.LocalCount);
+            Locals = fiber.RentLocals(
+                chunk.LocalCount
+            );
+            
             _localsRented = true;
         }
         else
@@ -271,7 +310,11 @@ public sealed record ScriptStackFrame : StackFrame
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue a, DynamicValue b, DynamicValue c, DynamicValue d)
     {
         Fiber = fiber;
-        Chunk = chunk ?? throw new InvalidOperationException("Attempt to invoke a null chunk.");
+        
+        Chunk = chunk ?? throw new InvalidOperationException(
+            "Attempt to invoke a null chunk."
+        );
+        
         PreviousOpCodeIP = 0;
         _extraArguments = null;
         _protectedRegionStack?.Clear();
@@ -298,7 +341,10 @@ public sealed record ScriptStackFrame : StackFrame
 
         if (chunk.LocalCount > 0)
         {
-            Locals = fiber.RentLocals(chunk.LocalCount);
+            Locals = fiber.RentLocals(
+                chunk.LocalCount
+            );
+            
             _localsRented = true;
         }
         else
@@ -314,7 +360,11 @@ public sealed record ScriptStackFrame : StackFrame
     internal void Reset(Fiber fiber, Chunk chunk, ValueStack stack, int argumentCount)
     {
         Fiber = fiber;
-        Chunk = chunk ?? throw new InvalidOperationException("Attempt to invoke a null chunk.");
+        
+        Chunk = chunk ?? throw new InvalidOperationException(
+            "Attempt to invoke a null chunk."
+        );
+        
         PreviousOpCodeIP = 0;
         _extraArguments = null;
         _protectedRegionStack?.Clear();
@@ -348,7 +398,10 @@ public sealed record ScriptStackFrame : StackFrame
 
         if (chunk.LocalCount > 0)
         {
-            Locals = fiber.RentLocals(chunk.LocalCount);
+            Locals = fiber.RentLocals(
+                chunk.LocalCount
+            );
+            
             _localsRented = true;
         }
         else
@@ -364,7 +417,11 @@ public sealed record ScriptStackFrame : StackFrame
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue[] args)
     {
         Fiber = fiber;
-        Chunk = chunk ?? throw new InvalidOperationException("Attempt to invoke a null chunk.");
+        
+        Chunk = chunk ?? throw new InvalidOperationException(
+            "Attempt to invoke a null chunk."
+        );
+        
         PreviousOpCodeIP = 0;
         _extraArguments = null;
         _protectedRegionStack?.Clear();
@@ -401,7 +458,10 @@ public sealed record ScriptStackFrame : StackFrame
 
         if (chunk.LocalCount > 0)
         {
-            Locals = fiber.RentLocals(chunk.LocalCount);
+            Locals = fiber.RentLocals(
+                chunk.LocalCount
+            );
+            
             _localsRented = true;
         }
         else
@@ -416,6 +476,10 @@ public sealed record ScriptStackFrame : StackFrame
 
     internal void ReleaseArrays(Fiber fiber)
     {
+        ClearEnumerators();
+        _extraArguments = null;
+        _protectedRegionStack?.Clear();
+
         if (_openLocalUpvalues != null)
         {
             Array.Clear(_openLocalUpvalues, 0, _openLocalUpvalues.Length);
@@ -426,19 +490,20 @@ public sealed record ScriptStackFrame : StackFrame
             Array.Clear(_openArgumentUpvalues, 0, _openArgumentUpvalues.Length);
         }
 
-        if (Arguments.Length > 0 && _argumentsRented)
+        if (_argumentsRented)
         {
             fiber.ReturnArguments(Arguments);
-            Arguments = [];
-            _argumentsRented = false;
         }
+        Arguments = [];
+        _argumentsRented = false;
 
-        if (Locals != null && _localsRented)
+        if (_localsRented)
         {
             fiber.ReturnLocals(Locals);
-            Locals = null;
-            _localsRented = false;
         }
+        
+        Locals = null;
+        _localsRented = false;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -476,15 +541,19 @@ public sealed record ScriptStackFrame : StackFrame
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool HasOpenLocalUpvalue(int localId)
     {
-        return _openLocalUpvalues != null && (uint)localId < (uint)_openLocalUpvalues.Length && _openLocalUpvalues[localId] != null;
+        return _openLocalUpvalues != null 
+            && (uint)localId < (uint)_openLocalUpvalues.Length 
+            && _openLocalUpvalues[localId] != null;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void UpdateOpenLocalUpvalue(int localId, DynamicValue value)
     {
-        if (_openLocalUpvalues != null && (uint)localId < (uint)_openLocalUpvalues.Length)
+        if (_openLocalUpvalues != null
+            && (uint)localId < (uint)_openLocalUpvalues.Length)
         {
             var upval = _openLocalUpvalues[localId];
+            
             if (upval != null)
             {
                 upval.Value = value;
@@ -495,9 +564,11 @@ public sealed record ScriptStackFrame : StackFrame
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void InvalidateLocalUpvalue(int localId)
     {
-        if (_openLocalUpvalues != null && (uint)localId < (uint)_openLocalUpvalues.Length)
+        if (_openLocalUpvalues != null 
+            && (uint)localId < (uint)_openLocalUpvalues.Length)
         {
             var upval = _openLocalUpvalues[localId];
+            
             if (upval != null)
             {
                 upval.Close();
@@ -509,9 +580,11 @@ public sealed record ScriptStackFrame : StackFrame
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void InvalidateArgumentUpvalue(int argId)
     {
-        if (_openArgumentUpvalues != null && (uint)argId < (uint)_openArgumentUpvalues.Length)
+        if (_openArgumentUpvalues != null 
+            && (uint)argId < (uint)_openArgumentUpvalues.Length)
         {
             var upval = _openArgumentUpvalues[argId];
+            
             if (upval != null)
             {
                 upval.Close();
@@ -526,6 +599,7 @@ public sealed record ScriptStackFrame : StackFrame
         if (_openLocalUpvalues != null)
         {
             var limit = Math.Min(_openLocalUpvalues.Length, Locals?.Length ?? 0);
+            
             for (var i = 0; i < limit; i++)
             {
                 var upval = _openLocalUpvalues[i];
@@ -546,7 +620,13 @@ public sealed record ScriptStackFrame : StackFrame
                 if (upval != null)
                 {
                     upval.Close();
-                    Fiber.SaveClosedUpvalue(Chunk.ClosureOwnerId, i, false, upval);
+                    
+                    Fiber.SaveClosedUpvalue(
+                        Chunk.ClosureOwnerId,
+                        i,
+                        false,
+                        upval
+                    );
                 }
             }
         }
@@ -557,19 +637,35 @@ public sealed record ScriptStackFrame : StackFrame
             {
                 for (var i = 0; i < Locals.Length; i++)
                 {
-                    if (_openLocalUpvalues == null || i >= _openLocalUpvalues.Length || _openLocalUpvalues[i] == null)
+                    if (_openLocalUpvalues == null 
+                        || i >= _openLocalUpvalues.Length 
+                        || _openLocalUpvalues[i] == null)
                     {
                         var upvalue = new Upvalue(Locals[i]);
-                        Fiber.SaveClosedUpvalue(Chunk.ClosureOwnerId, i, true, upvalue);
+                        
+                        Fiber.SaveClosedUpvalue(
+                            Chunk.ClosureOwnerId,
+                            i,
+                            true,
+                            upvalue
+                        );
                     }
                 }
             }
             for (var i = 0; i < Arguments.Length; i++)
             {
-                if (_openArgumentUpvalues == null || i >= _openArgumentUpvalues.Length || _openArgumentUpvalues[i] == null)
+                if (_openArgumentUpvalues == null 
+                    || i >= _openArgumentUpvalues.Length
+                    || _openArgumentUpvalues[i] == null)
                 {
                     var upvalue = new Upvalue(Arguments[i]);
-                    Fiber.SaveClosedUpvalue(Chunk.ClosureOwnerId, i, false, upvalue);
+                    
+                    Fiber.SaveClosedUpvalue(
+                        Chunk.ClosureOwnerId,
+                        i,
+                        false,
+                        upvalue
+                    );
                 }
             }
         }
@@ -579,6 +675,7 @@ public sealed record ScriptStackFrame : StackFrame
     internal void EnterProtectedBlock(int regionId)
     {
         var region = Chunk.ProtectedRegions[regionId];
+        
         ProtectedRegionStack.Push(
             new ProtectedRegionActivation(
                 regionId,
@@ -609,7 +706,11 @@ public sealed record ScriptStackFrame : StackFrame
         else
         {
             stack.Push(
-                new ProtectedRegionActivation(regionId, region, Fiber.EvaluationStack.Count)
+                new ProtectedRegionActivation(
+                    regionId,
+                    region,
+                    Fiber.EvaluationStack.Count
+                )
             );
         }
 
@@ -622,13 +723,17 @@ public sealed record ScriptStackFrame : StackFrame
         var stack = ProtectedRegionStack;
         if (stack.Count == 0)
         {
-            throw new VirtualMachineException("Attempt to leave a protected region without an active region.");
+            throw new VirtualMachineException(
+                "Attempt to leave a protected region without an active region."
+            );
         }
 
         var activation = stack.Peek();
         if (activation.RegionId != regionId || activation.Phase != expectedPhase)
         {
-            throw new VirtualMachineException("Protected-region activation is out of balance.");
+            throw new VirtualMachineException(
+                "Protected-region activation is out of balance."
+            );
         }
 
         stack.Pop();
@@ -640,13 +745,17 @@ public sealed record ScriptStackFrame : StackFrame
         var stack = ProtectedRegionStack;
         if (stack.Count == 0)
         {
-            throw new VirtualMachineException("Attempt to handle an exception without an active protected region.");
+            throw new VirtualMachineException(
+                "Attempt to handle an exception without an active protected region."
+            );
         }
 
         var activation = stack.Peek();
         if (activation.Phase != ProtectedRegionPhase.Body)
         {
-            throw new VirtualMachineException("Protected-region handler is already active.");
+            throw new VirtualMachineException(
+                "Protected-region handler is already active."
+            );
         }
 
         stack.Pop();
@@ -702,9 +811,16 @@ public sealed record ScriptStackFrame : StackFrame
     {
         if (_enumeratorCount > 0)
         {
-            _enumeratorCount--;
-            _enumeratorStack![_enumeratorCount].Dispose();
-            _enumeratorStack![_enumeratorCount] = default(ValueEnumerator);
+            var index = --_enumeratorCount;
+            var enumerator = _enumeratorStack![index];
+            try
+            {
+                enumerator.Dispose();
+            }
+            finally
+            {
+                _enumeratorStack[index] = default(ValueEnumerator);
+            }
         }
     }
 
@@ -717,7 +833,10 @@ public sealed record ScriptStackFrame : StackFrame
         }
         else if (_enumeratorCount >= _enumeratorStack.Length)
         {
-            Array.Resize(ref _enumeratorStack, _enumeratorStack.Length * 2);
+            Array.Resize(
+                ref _enumeratorStack,
+                _enumeratorStack.Length * 2
+            );
         }
     }
 
@@ -726,9 +845,17 @@ public sealed record ScriptStackFrame : StackFrame
     {
         while (_enumeratorCount > 0)
         {
-            _enumeratorCount--;
-            _enumeratorStack![_enumeratorCount] = default(ValueEnumerator);
-            _enumeratorStack![_enumeratorCount].Dispose();
+            var index = --_enumeratorCount;
+            var enumerator = _enumeratorStack![index];
+            
+            try
+            {
+                enumerator.Dispose();
+            }
+            finally
+            {
+                _enumeratorStack[index] = default(ValueEnumerator);
+            }
         }
     }
 
@@ -768,5 +895,15 @@ public sealed record ScriptStackFrame : StackFrame
         => _codeReader.JumpRelative(offset);
 
     public override string ToString()
-        => $"{Chunk?.Name ?? "<anonymous>"}:({Chunk?.DebugDatabase.GetLineForIP((int)PreviousOpCodeIP) ?? 0}) @ {PreviousOpCodeIP:X8}";
+    {
+        var line = Chunk?.DebugDatabase.GetLocationForIP(
+            (int)PreviousOpCodeIP
+        );
+        
+        var lineNumber = Chunk == null ? 0 
+            : line is { HasLocation: true } 
+            ? line.Value.Line : -1;
+        
+        return $"{Chunk?.Name ?? "<anonymous>"}:({lineNumber}) @ {PreviousOpCodeIP:X8}";
+    }
 }

@@ -8,23 +8,44 @@ public partial class Parser
 {
     private SelfInvocationExpression SelfInvocationExpression(Expression indexable)
     {
-        int line, col;
+        var startToken = CurrentToken;
         var isConditional = false;
 
         if (CurrentToken.Type == TokenType.SafeColon)
         {
-            (line, col) = Match(Token.SafeColon);
+            Match(Token.SafeColon);
             isConditional = true;
         }
         else
         {
-            (line, col) = Match(Token.Colon);
+            Match(Token.Colon);
         }
         
         var identifier = Identifier();
         var argumentList = ArgumentList();
 
-        return new SelfInvocationExpression(indexable, identifier, argumentList, isConditional)
-            { Line = line, Column = col };
+        var argumentLocation = argumentList.Location;
+        var startLocation = startToken.Location with
+        {
+            FilePath = FilePath 
+                    ?? startToken.Location.FilePath
+        };
+        
+        var location = startLocation with
+        {
+            EndLine = argumentLocation.EndLine,
+            EndColumn = argumentLocation.EndColumn,
+            Length = argumentLocation.Offset + argumentLocation.Length - startLocation.Offset
+        };
+
+        return WithSourceRange(
+            new SelfInvocationExpression(
+                indexable,
+                identifier,
+                argumentList,
+                isConditional
+            ) { Location = location },
+            location
+        );
     }
 }

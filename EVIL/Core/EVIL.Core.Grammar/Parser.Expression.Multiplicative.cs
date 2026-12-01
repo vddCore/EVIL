@@ -16,7 +16,9 @@ public partial class Parser
 
     private Expression MultiplicativeExpression()
     {
-        return MultiplicativeExpression(PatternExpression());
+        return MultiplicativeExpression(
+            PatternExpression()
+        );
     }
 
     private Expression MultiplicativeExpression(Expression node)
@@ -29,28 +31,40 @@ public partial class Parser
             {
                 case TokenType.Asterisk:
                 {
-                    var (line, col) = Match(Token.Asterisk);
-
-                    node = new BinaryExpression(node, PatternExpression(), BinaryOperationType.Multiply)
-                        { Line = line, Column = col };
+                    var location = Match(Token.Asterisk);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        PatternExpression(),
+                        BinaryOperationType.Multiply
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.Slash:
                 {
-                    var (line, col) = Match(Token.Slash);
-
-                    node = new BinaryExpression(node, PatternExpression(), BinaryOperationType.Divide)
-                        { Line = line, Column = col };
+                    var location = Match(Token.Slash);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        PatternExpression(),
+                        BinaryOperationType.Divide
+                    ) { Location = location };
+                    
                     break;
                 }
                 
                 case TokenType.Modulo:
                 {
-                    var (line, col) = Match(Token.Modulo);
+                    var location = Match(Token.Modulo);
+                    
+                    node = new BinaryExpression(
+                        node,
+                        PatternExpression(),
+                        BinaryOperationType.Modulo
+                    ) { Location = location };
 
-                    node = new BinaryExpression(node, PatternExpression(), BinaryOperationType.Modulo)
-                        { Line = line, Column = col };
                     break;
                 }
             }

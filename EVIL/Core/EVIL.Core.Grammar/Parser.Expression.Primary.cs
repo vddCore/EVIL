@@ -14,15 +14,20 @@ public partial class Parser
         {
             case TokenType.LParenthesis:
             {
-                var (line, col) = Match(Token.LParenthesis);
-
+                var openingToken = CurrentToken;
+                var location = Match(Token.LParenthesis);
                 var node = AssignmentExpression();
-                node.Line = line;
-                node.Column = col;
 
+                var closingToken = CurrentToken;
                 Match(Token.RParenthesis);
 
-                return node;
+                node.Location = location;
+                
+                return WithSourceRange(
+                    node,
+                    openingToken, 
+                    closingToken
+                );
             }
 
             case TokenType.LBrace:
@@ -43,10 +48,11 @@ public partial class Parser
 
             case TokenType.Ellipsis:
             {
-                var (line, col) = Match(Token.Ellipsis);
-
-                return new ExtraArgumentsExpression(false)
-                    { Line = line, Column = col };
+                var location = Match(Token.Ellipsis);
+                
+                return new ExtraArgumentsExpression(
+                    false
+                ) { Location = location };
             }
 
             case TokenType.Fn:

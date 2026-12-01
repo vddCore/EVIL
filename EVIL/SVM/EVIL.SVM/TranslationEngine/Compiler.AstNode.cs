@@ -7,8 +7,7 @@ public partial class Compiler
 {
     protected override void Visit(AstNode node)
     {
-        Line = node.Line;
-        Column = node.Column;
+        CurrentLocation = node.Location with { FilePath = CurrentFileName };
 
         if (node is Statement stmt and not BlockStatement)
         {

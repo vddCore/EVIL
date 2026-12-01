@@ -11,7 +11,7 @@ public partial class Compiler
         {
             InNewClosedScopeDo(() =>
             {
-                Chunk.DebugDatabase.DefinedOnLine = fnExpression.Line;
+                Chunk.DebugDatabase.DefinedAt = GetLocation(fnExpression);
 
                 if (fnExpression.ParameterList != null)
                 {

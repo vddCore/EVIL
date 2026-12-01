@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
@@ -22,19 +23,21 @@ public sealed class BreakpointManager
     public event Action<Breakpoint>? OnBreakpointBound;
 
     public Breakpoint AddBreakpoint(
-        string file,
-        int line,
-        int column = 0,
+        SourceLocation location,
         string? condition = null,
         string? hitCondition = null)
     {
-        var normalizedFile = NormalizePath(file);
+        var normalizedLocation = location with
+        {
+            FilePath = NormalizePath(
+                location.FilePath ?? string.Empty
+            )
+        };
+
         var bp = new Breakpoint
         {
             Id = _nextBreakpointId++,
-            FilePath = normalizedFile,
-            Line = line,
-            Column = column,
+            Location = normalizedLocation,
             Condition = condition,
             HitCondition = hitCondition,
             Enabled = true
@@ -52,20 +55,14 @@ public sealed class BreakpointManager
         string? condition = null,
         string? hitCondition = null)
     {
-        var line = chunk.HasDebugInfo
-            ? chunk.DebugDatabase.GetLineForIP(ip)
-            : 0;
-
-        var file = chunk.HasDebugInfo
-            ? chunk.DebugDatabase.DefinedInFile
-            : string.Empty;
+        var location = chunk.HasDebugInfo
+            ? chunk.DebugDatabase.GetLocationForIP(ip)
+            : SourceLocation.None;
 
         var bp = new Breakpoint
         {
             Id = _nextBreakpointId++,
-            FilePath = file,
-            Line = line,
-            Column = 0,
+            Location = location,
             Condition = condition,
             HitCondition = hitCondition,
             Enabled = true,
@@ -125,10 +122,11 @@ public sealed class BreakpointManager
         
         var toRemove = _breakpoints.Values.Where(
             b => IsFileMatch(
-                b.FilePath,
+                b.Location.FilePath ?? string.Empty,
                 normalizedFile
             )
-        ).Select(b => b.Id).ToList();
+        ).Select(b => b.Id)
+         .ToList();
         
         foreach (var id in toRemove)
         {
@@ -200,14 +198,20 @@ public sealed class BreakpointManager
 
     private bool TryBindBreakpoint(Breakpoint bp, Chunk chunk)
     {
-        var chunkFile = NormalizePath(chunk.DebugDatabase.DefinedInFile);
+        var chunkFile = NormalizePath(
+            chunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty
+        );
         
-        if (string.IsNullOrEmpty(chunkFile) || !IsFileMatch(chunkFile, bp.FilePath))
+        var breakpointFile = bp.Location.FilePath ?? string.Empty;
+        
+        if (string.IsNullOrEmpty(chunkFile) || !IsFileMatch(chunkFile, breakpointFile))
         {
             return false;
         }
 
-        var targetIP = chunk.DebugDatabase.GetFirstIPForLine(bp.Line);
+        var targetIP = chunk.DebugDatabase.GetFirstIPForLine(
+            bp.Location.Line
+        );
         
         if (targetIP < 0)
         {

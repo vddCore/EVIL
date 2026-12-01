@@ -8,7 +8,8 @@ public partial class Parser
     {
         var identifier = Identifier();
             
-        return new SymbolReferenceExpression(identifier.Name)
-            { Line = identifier.Line, Column = identifier.Column };
+        return new SymbolReferenceExpression(
+            identifier.Name
+        ) { Location = identifier.Location };
     }
 }

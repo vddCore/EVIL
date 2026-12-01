@@ -3,6 +3,7 @@ namespace EVIL.SVM.FE.REPL.SyntaxHighlighting;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.StringInterpolation;
@@ -43,7 +44,9 @@ public sealed class SyntaxHighlighter
         var end = start + length;
         if (end > source.Length)
         {
-            throw new ArgumentOutOfRangeException(nameof(length));
+            throw new ArgumentOutOfRangeException(
+                nameof(length)
+            );
         }
 
         var styles = new TokenStyle[source.Length];
@@ -65,6 +68,7 @@ public sealed class SyntaxHighlighter
                 }
 
                 currentColor = string.Empty;
+                
                 if (style != TokenStyle.None
                     && TokenStyleColors.TryGetValue(style, out var color)
                     && !string.IsNullOrEmpty(color))
@@ -100,12 +104,13 @@ public sealed class SyntaxHighlighter
         }
 
         var previousEnd = 0;
+        
         while (true)
         {
             var token = lexer.State.CurrentToken;
             
             var tokenStart = Math.Clamp(
-                token.Column - 1,
+                token.Location.Offset,
                 previousEnd,
                 source.Length
             );
@@ -131,26 +136,36 @@ public sealed class SyntaxHighlighter
                 return;
             }
 
-            var tokenEnd = GetTokenEnd(
-                source,
+            var tokenEnd = (int)Math.Clamp(
+                (long)token.Location.Offset + token.Location.Length,
                 tokenStart,
-                token
+                source.Length
             );
             
             if (tokenEnd <= tokenStart)
             {
-                tokenEnd = Math.Min(tokenStart + 1, source.Length);
+                tokenEnd = Math.Min(
+                    tokenStart + 1,
+                    source.Length
+                );
             }
 
             if (token.Type is TokenType.PlainString or TokenType.InterpolatedString)
             {
-                SetStyle(styles, sourceOffset + tokenStart, sourceOffset + tokenEnd, TokenStyle.String);
+                SetStyle(
+                    styles, 
+                    sourceOffset + tokenStart,
+                    sourceOffset + tokenEnd,
+                    TokenStyle.String
+                );
+                
                 if (token.Type == TokenType.InterpolatedString)
                 {
                     HighlightInterpolatedExpressions(
                         source,
                         tokenStart,
                         tokenEnd,
+                        token.Location,
                         sourceOffset,
                         styles
                     );
@@ -167,6 +182,7 @@ public sealed class SyntaxHighlighter
             }
 
             previousEnd = tokenEnd;
+            
             try
             {
                 lexer.NextToken();
@@ -178,49 +194,11 @@ public sealed class SyntaxHighlighter
         }
     }
 
-    private int GetTokenEnd(string source, int start, Token token)
-    {
-        if (token.Type is TokenType.PlainString or TokenType.InterpolatedString)
-        {
-            return FindStringEnd(source, start);
-        }
-
-        if (token.Type == TokenType.HexInteger)
-        {
-            var end = Math.Min(start + 2, source.Length);
-            while (end < source.Length && Uri.IsHexDigit(source[end]))
-            {
-                end++;
-            }
-
-            return end;
-        }
-
-        return Math.Min(start + token.Value.Length, source.Length);
-    }
-
-    private int FindStringEnd(string source, int start)
-    {
-        var delimiter = source[start];
-        for (var index = start + 1; index < source.Length; index++)
-        {
-            if (source[index] == '\\')
-            {
-                index++;
-            }
-            else if (source[index] == delimiter)
-            {
-                return index + 1;
-            }
-        }
-
-        return source.Length;
-    }
-
     private void HighlightInterpolatedExpressions(
         string source,
         int tokenStart,
         int tokenEnd,
+        SourceLocation tokenLocation,
         int sourceOffset,
         TokenStyle[] styles)
     {
@@ -247,8 +225,7 @@ public sealed class SyntaxHighlighter
         {
             InterpolatedStringParser.ParseSegments(
                 content,
-                1,
-                1,
+                tokenLocation,
                 ParseEmbeddedExpression
             );
         }
@@ -322,8 +299,10 @@ public sealed class SyntaxHighlighter
             if (char.IsLetter(source[index + 1]) || source[index + 1] == '_')
             {
                 var identifierEnd = index + 2;
+                
                 while (identifierEnd < contentEnd
-                    && (char.IsLetterOrDigit(source[identifierEnd]) || source[identifierEnd] == '_'))
+                       && (char.IsLetterOrDigit(source[identifierEnd]) 
+                           || source[identifierEnd] == '_'))
                 {
                     identifierEnd++;
                 }
@@ -349,7 +328,7 @@ public sealed class SyntaxHighlighter
         }
     }
 
-    private Expression ParseEmbeddedExpression(string source, int line, int column)
+    private Expression ParseEmbeddedExpression(string source, SourceLocation location)
     {
         try
         {
@@ -378,7 +357,9 @@ public sealed class SyntaxHighlighter
                 continue;
             }
 
-            if (source[index] == '/' && index + 1 < end && source[index + 1] == '/')
+            if (source[index] == '/' 
+                && index + 1 < end 
+                && source[index + 1] == '/')
             {
                 index += 2;
                 while (index < end && source[index] != '\n')
@@ -389,10 +370,14 @@ public sealed class SyntaxHighlighter
                 continue;
             }
 
-            if (source[index] == '/' && index + 1 < end && source[index + 1] == '*')
+            if (source[index] == '/' 
+                && index + 1 < end 
+                && source[index + 1] == '*')
             {
                 index += 2;
-                while (index + 1 < end && !(source[index] == '*' && source[index + 1] == '/'))
+                while (index + 1 < end 
+                       && !(source[index] == '*'
+                            && source[index + 1] == '/'))
                 {
                     index++;
                 }
@@ -404,6 +389,7 @@ public sealed class SyntaxHighlighter
             if (source[index] is '"' or '\'')
             {
                 var delimiter = source[index++];
+                
                 while (index < end && source[index] != delimiter)
                 {
                     if (source[index] == '\\')

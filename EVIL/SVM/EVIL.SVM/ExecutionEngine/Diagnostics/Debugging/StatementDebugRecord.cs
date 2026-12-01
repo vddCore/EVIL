@@ -1,10 +1,9 @@
 namespace EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
 
+using EVIL.Core.Diagnostics;
+
 public sealed record StatementDebugRecord(
     int IP,
-    int Line,
-    int Column,
-    int EndLine,
-    int EndColumn,
+    SourceLocation Location,
     bool IsStepBoundary = true
 );

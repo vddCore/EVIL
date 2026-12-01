@@ -38,6 +38,8 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
     private readonly Stack<ScriptStackFrame> _scriptFramePool = new();
     private readonly Stack<DynamicValue[]>[] _argumentsPool = new Stack<DynamicValue[]>[16];
     private readonly Stack<DynamicValue[]>[] _localsPool = new Stack<DynamicValue[]>[32];
+    private const int MaxCachedScriptFrames = 1024;
+    private const int MaxCachedArraysPerLength = 4;
 
     private readonly IFiberExecutionAdapter<Fiber> _executionAdapter;
 
@@ -117,9 +119,15 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
 
         EvaluationStack = new ValueStack();
         CallStack = new CallStack();
-        _closureContexts = closureContexts ?? new Dictionary<string, ClosureContext>();
-        _sharedUpvalues = sharedUpvalues ?? new Dictionary<(string FunctionName, int Slot, bool IsLocal), Upvalue>();
-        _sharedOwnerUpvalues = sharedOwnerUpvalues ?? new Dictionary<(Guid OwnerId, int Slot, bool IsLocal), Upvalue>();
+        
+        _closureContexts = closureContexts 
+                        ?? new Dictionary<string, ClosureContext>();
+        
+        _sharedUpvalues = sharedUpvalues 
+                       ?? new Dictionary<(string FunctionName, int Slot, bool IsLocal), Upvalue>();
+        
+        _sharedOwnerUpvalues = sharedOwnerUpvalues 
+                            ?? new Dictionary<(Guid OwnerId, int Slot, bool IsLocal), Upvalue>();
             
         _executionAdapter = new BytecodeFiberExecutionAdapter(
             virtualMachine,
@@ -150,7 +158,10 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
             return;
         }
 
-        VirtualMachine.Scheduler.EnqueueReady(RegistryId, this);
+        VirtualMachine.Scheduler.EnqueueReady(
+            RegistryId,
+            this
+        );
     }
 
     private void EnterExecutionStep()
@@ -245,14 +256,17 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
         {
             if (callStack[i] is ScriptStackFrame ssf)
             {
+                var location = ssf.Location;
+                var filePath = location.FilePath ?? ssf.Chunk.DebugDatabase.DefinedAt.FilePath;
+                var line = location.HasLocation ? location.Line : -1;
                 sb.Append($"at {ssf.Chunk.Name ?? "<unknown>"}");
 
-                if (!string.IsNullOrEmpty(ssf.Chunk.DebugDatabase.DefinedInFile))
+                if (!string.IsNullOrEmpty(filePath))
                 {
-                    sb.Append($" in {ssf.Chunk.DebugDatabase.DefinedInFile}");
+                    sb.Append($" in {filePath}");
                 }
                     
-                sb.Append($": line {ssf.Chunk.DebugDatabase.GetLineForIP((int)ssf.PreviousOpCodeIP)} (IP: {ssf.PreviousOpCodeIP:X8})");
+                sb.Append($": line {line} (IP: {ssf.PreviousOpCodeIP:X8})");
                 sb.AppendLine();
             }
             else if (callStack[i] is NativeStackFrame nsf)
@@ -787,6 +801,7 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
             for (var index = 0; index < CallStack.Count; index++)
             {
                 var candidate = CallStack[index].As<ScriptStackFrame>();
+                
                 if (candidate.IsProtectedState)
                 {
                     handlerFrame = candidate;
@@ -806,12 +821,12 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
             while (CallStack.Count > 1)
             {
                 var scriptFrame = CallStack.Peek().As<ScriptStackFrame>();
+                
                 if (ReferenceEquals(scriptFrame, handlerFrame))
                 {
                     break;
                 }
 
-                scriptFrame.CloseUpvalues();
                 CallStack.Pop();
                 ReturnScriptFrame(scriptFrame);
             }
@@ -909,7 +924,10 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
         if (len < _argumentsPool.Length)
         {
             var pool = _argumentsPool[len] ??= new Stack<DynamicValue[]>();
-            pool.Push(args);
+            if (pool.Count < MaxCachedArraysPerLength)
+            {
+                pool.Push(args);
+            }
         }
     }
 
@@ -945,7 +963,10 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
         if (len < _localsPool.Length)
         {
             var pool = _localsPool[len] ??= new Stack<DynamicValue[]>();
-            pool.Push(locals);
+            if (pool.Count < MaxCachedArraysPerLength)
+            {
+                pool.Push(locals);
+            }
         }
     }
 
@@ -1027,8 +1048,12 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
 
     internal void ReturnScriptFrame(ScriptStackFrame frame)
     {
+        frame.CloseUpvalues();
         frame.ReleaseArrays(this);
-        _scriptFramePool.Push(frame);
+        if (_scriptFramePool.Count < MaxCachedScriptFrames)
+        {
+            _scriptFramePool.Push(frame);
+        }
     }
 
     private void InvokeCrashHandler(Exception exception)
@@ -1047,7 +1072,6 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
                     {
                         if (CallStack.Pop() is ScriptStackFrame scriptFrame)
                         {
-                            scriptFrame.CloseUpvalues();
                             ReturnScriptFrame(scriptFrame);
                         }
                     }

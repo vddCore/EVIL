@@ -3,9 +3,9 @@ namespace EVIL.Assessment.Tests.SVM.Debugger;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.SVM.Debugger.Utilities;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.Debugger;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
@@ -82,7 +82,8 @@ public class BreakpointTests
             
             frame.Chunk
                  .DebugDatabase
-                 .GetLineForIP((int)frame.PreviousOpCodeIP)
+                 .GetLocationForIP((int)frame.PreviousOpCodeIP)
+                 .Line
                  .ShouldBe(3);
             
             session.GetFrameLocals(frame)["marker"]
@@ -121,13 +122,13 @@ public class BreakpointTests
         var chunk = compiler.Compile(source, "test_break.vil");
 
         var hitCount = 0;
-        int hitLine = -1;
+        var hitLocation = SourceLocation.None;
 
-        session.AddBreakpoint("test_break.vil", 4);
+        session.AddBreakpoint(new SourceLocation("test_break.vil", 4, 0));
         session.OnStopped += (_, frame, _) =>
         {
             hitCount++;
-            hitLine = frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP);
+            hitLocation = frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP);
             session.Continue();
         };
 
@@ -137,7 +138,7 @@ public class BreakpointTests
         vm.Stop();
 
         hitCount.ShouldBe(1);
-        hitLine.ShouldBe(4);
+        hitLocation.Line.ShouldBe(4);
     }
 
     [Test]
@@ -162,19 +163,18 @@ public class BreakpointTests
         
         var chunk = compiler.Compile(source, fileName);
         Chunk? stoppedChunk = null;
-        var stoppedLine = -1;
+        var stoppedLocation = SourceLocation.None;
         var stoppedIp = -1;
 
         var breakpointId = session.AddBreakpoint(
-            fileName,
-            breakpointLine
+            new SourceLocation(fileName, breakpointLine, 0)
         );
         
         session.OnStopped += (_, frame, _) =>
         {
             stoppedChunk = frame.Chunk;
             
-            stoppedLine = frame.Chunk.DebugDatabase.GetLineForIP(
+            stoppedLocation = frame.Chunk.DebugDatabase.GetLocationForIP(
                 (int)frame.IP
             );
             
@@ -200,7 +200,7 @@ public class BreakpointTests
                   .ShouldBe(stoppedIp);
         
         stoppedChunk.ShouldNotBe(chunk);
-        stoppedLine.ShouldBe(breakpointLine);
+        stoppedLocation.Line.ShouldBe(breakpointLine);
     }
 
     [Test]
@@ -233,10 +233,10 @@ public class BreakpointTests
         var chunk = compiler.Compile(source, fileName);
         Chunk? stoppedChunk = null;
         
-        var stoppedLine = -1;
+        var stoppedLocation = SourceLocation.None;
         var stoppedIp = -1;
         var breakpointStopCount = 0;
-        var breakpointId = session.AddBreakpoint(fileName, breakpointLine);
+        var breakpointId = session.AddBreakpoint(new SourceLocation(fileName, breakpointLine, 0));
         var breakpoint = session.GetBreakpoints().Single(bp => bp.Id == breakpointId);
         
         session.OnExceptionThrown += (_, _) => session.Continue();
@@ -246,7 +246,7 @@ public class BreakpointTests
             {
                 stoppedChunk = frame.Chunk;
                 
-                stoppedLine = frame.Chunk.DebugDatabase.GetLineForIP(
+                stoppedLocation = frame.Chunk.DebugDatabase.GetLocationForIP(
                     (int)frame.IP
                 );
                 
@@ -281,7 +281,7 @@ public class BreakpointTests
                   .ShouldBe(stoppedIp);
         
         stoppedChunk.ShouldNotBe(chunk);
-        stoppedLine.ShouldBe(breakpointLine);
+        stoppedLocation.Line.ShouldBe(breakpointLine);
     }
 
     [Test]
@@ -312,9 +312,9 @@ public class BreakpointTests
         var session = new DebuggerSession(vm);
 
         var chunk = compiler.Compile(source, fileName);
-        var stoppedLine = -1;
+        var stoppedLocation = SourceLocation.None;
         var breakpointStopCount = 0;
-        var breakpointId = session.AddBreakpoint(fileName, breakpointLine);
+        var breakpointId = session.AddBreakpoint(new SourceLocation(fileName, breakpointLine, 0));
         var breakpoint = session.GetBreakpoints()
                                 .Single(bp => bp.Id == breakpointId);
         
@@ -323,7 +323,7 @@ public class BreakpointTests
         {
             if (reason == StopReason.Breakpoint)
             {
-                stoppedLine = frame.Chunk.DebugDatabase.GetLineForIP(
+                stoppedLocation = frame.Chunk.DebugDatabase.GetLocationForIP(
                     (int)frame.IP
                 );
                 
@@ -343,7 +343,7 @@ public class BreakpointTests
 
         breakpoint.IsVerified.ShouldBeTrue();
         breakpointStopCount.ShouldBe(1);
-        stoppedLine.ShouldBe(breakpointLine);
+        stoppedLocation.Line.ShouldBe(breakpointLine);
     }
 
     [Test]
@@ -366,15 +366,15 @@ public class BreakpointTests
         var session = new DebuggerSession(vm);
 
         var chunk = compiler.Compile(source, fileName);
-        var stoppedLine = -1;
+        var stoppedLocation = SourceLocation.None;
         var stoppedChunks = new List<Chunk>();
 
-        session.AddBreakpoint(fileName, breakpointLine);
+        session.AddBreakpoint(new SourceLocation(fileName, breakpointLine, 0));
         session.OnStopped += (_, frame, _) =>
         {
             stoppedChunks.Add(frame.Chunk);
             
-            stoppedLine = frame.Chunk.DebugDatabase.GetLineForIP(
+            stoppedLocation = frame.Chunk.DebugDatabase.GetLocationForIP(
                 (int)frame.IP
             );
             
@@ -386,7 +386,7 @@ public class BreakpointTests
         await vm.MainFiber.BlockUntilFinishedAsync();
         vm.Stop();
 
-        stoppedLine.ShouldBe(breakpointLine);
+        stoppedLocation.Line.ShouldBe(breakpointLine);
         stoppedChunks.ShouldContain(chunk["main"]!.SubChunks[1]);
     }
 
@@ -407,7 +407,10 @@ public class BreakpointTests
         var chunk = compiler.Compile(source, "test_cond.vil");
         var hitValues = new List<double>();
 
-        session.AddBreakpoint("test_cond.vil", 3, condition: "i == 7");
+        session.AddBreakpoint(
+            new SourceLocation("test_cond.vil", 3, 0),
+            condition: "i == 7"
+        );
         session.OnStopped += (_, frame, _) =>
         {
             var iVal = session.EvaluateInFrame(frame, "i");
@@ -441,7 +444,10 @@ public class BreakpointTests
         var chunk = compiler.Compile(source, "test_hit_cond.vil");
         var hits = 0;
 
-        session.AddBreakpoint("test_hit_cond.vil", 3, hitCondition: "% 3");
+        session.AddBreakpoint(
+            new SourceLocation("test_hit_cond.vil", 3, 0),
+            hitCondition: "% 3"
+        );
         session.OnStopped += (_, _, _) =>
         {
             hits++;
@@ -514,7 +520,7 @@ public class BreakpointTests
         var disasm = chunk.Disassemble();
 
         var loopInstr = disasm.Instructions.FirstOrDefault(
-            i => i.Line == 4
+            i => i.Location.Line == 4
         );
         
         loopInstr.ShouldNotBeNull();

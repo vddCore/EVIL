@@ -16,14 +16,19 @@ public partial class Parser
         if (CurrentToken == Token.LParenthesis)
         {
             Match(Token.LParenthesis);
+            
             while (CurrentToken != Token.RParenthesis)
             {
                 if (CurrentToken == Token.Identifier)
                 {
                     var attributePropertyIdentifier = Identifier();
-                        
+                    
                     Match(Token.Assign);
-                    properties.Add(attributePropertyIdentifier, ConstantExpression());
+                    
+                    properties.Add(
+                        attributePropertyIdentifier,
+                        ConstantExpression()
+                    );
                 }
                 else
                 {
@@ -31,11 +36,13 @@ public partial class Parser
                     {
                         throw new ParserException(
                             "Attribute values must appear before any properties.",
-                            (_lexer.State.Line, _lexer.State.Column)
+                            _lexer.State.Location with { FilePath = FilePath }
                         );
                     }
 
-                    attributeValues.Add(ConstantExpression());
+                    attributeValues.Add(
+                        ConstantExpression()
+                    );
                 }
 
                 if (CurrentToken != Token.RParenthesis)
@@ -47,7 +54,10 @@ public partial class Parser
             Match(Token.RParenthesis);
         }
 
-        return new AttributeNode(attributeIdentifier, attributeValues, properties)
-            { Line = attributeIdentifier.Line, Column = attributeIdentifier.Column };
+        return new AttributeNode(
+            attributeIdentifier,
+            attributeValues,
+            properties
+        ) { Location = attributeIdentifier.Location };
     }
 }

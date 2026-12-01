@@ -47,7 +47,7 @@ public partial class Compiler
             {
                 InNewClosedScopeDo(() =>
                 {
-                    Chunk.DebugDatabase.DefinedOnLine = fnTargetedStatement.Line;
+                    Chunk.DebugDatabase.DefinedAt = GetLocation(fnTargetedStatement);
                     Chunk.MarkSelfAware();
                     Chunk.AllocateParameter(); /* implicit `self' */ 
 
@@ -75,17 +75,13 @@ public partial class Compiler
                 CompilerDiagnostics.FnTargetedStatementRedefinedExistingChunk.Create(
                     GetLocation(fnTargetedStatement),
                     [new RelatedLocation(
-                        new SourceLocation(
-                            replacedChunk.DebugDatabase.DefinedInFile, 
-                            replacedChunk.DebugDatabase.DefinedOnLine,
-                            1
-                        ), 
+                        replacedChunk.DebugDatabase.DefinedAt,
                         "Previously defined here"
                     )],
                     replacedChunk.Name,
-                    fnTargetedStatement.Line,
-                    replacedChunk.DebugDatabase.DefinedInFile,
-                    replacedChunk.DebugDatabase.DefinedOnLine
+                    fnTargetedStatement.Location.Line,
+                    replacedChunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty,
+                    replacedChunk.DebugDatabase.DefinedAt.Line
                 )
             );
         }

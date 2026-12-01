@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.Debugger;
 using EVIL.SVM.Debugger.Dap;
 using EVIL.SVM.ExecutionEngine;
@@ -493,7 +494,7 @@ public class DapServerTests
             );
             
             var evaluateBody = evaluateResponse.GetProperty("body");
-            evaluateBody.GetProperty("type").GetString().ShouldBe("EVIL Error");
+            evaluateBody.GetProperty("type").GetString().ShouldBe("Error");
             (evaluateBody.GetProperty("result").GetString() ?? string.Empty).ShouldContain("outer failure");
             var exceptionReference = evaluateBody.GetProperty("variablesReference").GetInt32();
             exceptionReference.ShouldBeGreaterThan(0);
@@ -852,7 +853,7 @@ val c = a + b;
         vm.Global[new DynamicValue("accessorTable")] = new DynamicValue(accessorTable);
         vm.Global[new DynamicValue("availableFunction")] = new DynamicValue(rootChunk["inspect"]!);
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        session.AddBreakpoint(fileName, 11);
+        session.AddBreakpoint(new SourceLocation(fileName, 11, 0));
         session.OnStopped += (_, _, _) => stopped.TrySetResult();
 
         var executionTask = Task.Run(async () =>
@@ -1160,8 +1161,7 @@ val c = a + b;
         );
         
         session.AddBreakpoint(
-            fileName,
-            9
+            new SourceLocation(fileName, 9, 0)
         );
         
         session.OnStopped += (_, _, _) => stopped.TrySetResult();
@@ -1218,7 +1218,7 @@ val c = a + b;
             
             evaluateBody.GetProperty("type")
                         .GetString()
-                        .ShouldBe("EVIL Error");
+                        .ShouldBe("Error");
             
             evaluateBody.GetProperty("variablesReference")
                 .GetInt32()

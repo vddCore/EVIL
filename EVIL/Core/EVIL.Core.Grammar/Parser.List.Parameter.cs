@@ -9,7 +9,9 @@ public partial class Parser
 {
     private ParameterList ParameterList()
     {
-        var (line, col) = Match(Token.LParenthesis);
+        var openingToken = CurrentToken;
+        var location = Match(Token.LParenthesis);
+        
         var parameters = new List<ParameterNode>();
         var hasInitializers = false;
         var preceedingComma = false;
@@ -17,13 +19,12 @@ public partial class Parser
         
         if (CurrentToken.Type == TokenType.Self)
         {
-            var (sline, scol) = Match(Token.Self);        
-                    
+            var selfLocation = Match(Token.Self);
             if (parameters.Count != 0)
             {
                 throw new ParserException(
                     "`self' parameter must reside at the beginning of the parameter list.",
-                    (sline, scol)
+                    selfLocation
                 );
             }
 
@@ -36,6 +37,7 @@ public partial class Parser
         while (CurrentToken.Type != TokenType.RParenthesis)
         {
             var rw = false;
+            
             if (CurrentToken.Type == TokenType.Rw)
             {
                 rw = true;
@@ -62,14 +64,17 @@ public partial class Parser
                 {
                     throw new ParserException(
                         "Uninitialized parameters must precede default parameters.",
-                        (parameterIdentifier.Line, parameterIdentifier.Column)
+                        parameterIdentifier.Location
                     );
                 }
             }
 
             parameters.Add(
-                new ParameterNode(parameterIdentifier, rw, initializer)
-                    { Line = parameterIdentifier.Line, Column = parameterIdentifier.Column }
+                new ParameterNode(
+                    parameterIdentifier,
+                    rw,
+                    initializer
+                ) { Location = parameterIdentifier.Location }
             );
 
             if (CurrentToken == Token.RParenthesis)
@@ -78,9 +83,16 @@ public partial class Parser
             Match(Token.Comma, "Expected $expected or ')', got $actual");
             preceedingComma = true;
         }
+        var closingToken = CurrentToken;
         Match(Token.RParenthesis);
 
-        return new ParameterList(parameters, hasSelf)
-            { Line = line, Column = col };
+        return WithSourceRange(
+            new ParameterList(
+                parameters,
+                hasSelf
+            ) { Location = location },
+            openingToken,
+            closingToken
+        );
     }
 }

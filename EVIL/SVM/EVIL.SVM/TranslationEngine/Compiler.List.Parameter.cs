@@ -24,8 +24,7 @@ public partial class Compiler
                     parameter.Identifier.Name,
                     parameterId,
                     parameter.ReadWrite,
-                    parameter.Line,
-                    parameter.Column
+                    GetLocation(parameter.Identifier)
                 );
             }
             catch (DuplicateSymbolException dse)
@@ -34,13 +33,13 @@ public partial class Compiler
                     CompilerDiagnostics.DuplicateSymbolInScope.Create(
                         GetLocation(parameter.Identifier),
                         [new RelatedLocation(
-                            new SourceLocation(CurrentFileName, dse.Line, dse.Column),
+                            dse.Location,
                             "Previously defined here"
                         )],
                         parameter.Identifier.Name,
                         dse.ExistingSymbol.TypeName,
-                        dse.Line,
-                        dse.Column
+                        dse.Location.Line,
+                        dse.Location.Column
                     ),
                     dse
                 );

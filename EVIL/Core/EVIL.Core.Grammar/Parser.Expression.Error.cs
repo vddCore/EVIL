@@ -8,8 +8,7 @@ public partial class Parser
 {
     private ErrorExpression ErrorExpression()
     {
-        var (line, col) = Match(Token.Error);
-
+        var location = Match(Token.Error);
         StringConstant? implicitMessage = null;
 
         if (CurrentToken.Type == TokenType.LParenthesis)
@@ -21,7 +20,7 @@ public partial class Parser
             {
                 throw new ParserException(
                     "Expected a string for the implicit error message.",
-                    (constant.Line, constant.Column)
+                    constant.Location
                 );
             }
 
@@ -43,7 +42,9 @@ public partial class Parser
             userData = TableExpression();
         }
             
-        return new ErrorExpression(implicitMessage, userData)
-            { Line = line, Column = col };
+        return new ErrorExpression(
+            implicitMessage,
+            userData
+        ) { Location = location };
     }
 }

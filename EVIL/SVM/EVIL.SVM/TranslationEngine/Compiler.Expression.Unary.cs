@@ -24,7 +24,7 @@ public partial class Compiler
                     UnaryOperationType.ToNumber => OpCode.TONUMBER,
                     _ => Log.TerminateWithInternalFailure(
                         CompilerDiagnostics.InternalCompilerError.Create(
-                            GetLocation(Line, Column),
+                            GetLocation(CurrentLocation),
                             $"Invalid unary operation type '{unaryExpression.Type}'."
                         ),
                         dummyReturn: OpCode.NOOP

@@ -55,8 +55,7 @@ public partial class Compiler
 
         Visit(arrayPattern.Initializer!);
 
-        Line = valStatement.Line;
-        Column = valStatement.Column;
+        CurrentLocation = GetLocation(valStatement);
         Chunk.CodeGenerator.Emit(OpCode.ARRDEC, arrayPattern.Bindings.Count);
         StoreValBindings(symbols);
     }
@@ -79,8 +78,7 @@ public partial class Compiler
         var sourceLocal = Chunk.AllocateLocal();
         Visit(tablePattern.Initializer!);
 
-        Line = valStatement.Line;
-        Column = valStatement.Column;
+        CurrentLocation = GetLocation(valStatement);
         Chunk.CodeGenerator.Emit(OpCode.SETLOCAL, sourceLocal);
 
         foreach (var field in tablePattern.Fields)
@@ -150,13 +148,13 @@ public partial class Compiler
                     CompilerDiagnostics.DuplicateSymbolInScope.Create(
                         GetLocation(identifier),
                         [new RelatedLocation(
-                            new SourceLocation(CurrentFileName, existingSymbol.DefinedOnLine, existingSymbol.DefinedOnColumn),
+                            existingSymbol.Location,
                             "Previously defined here"
                         )],
                         identifier.Name,
                         existingSymbol.TypeName,
-                        existingSymbol.DefinedOnLine,
-                        existingSymbol.DefinedOnColumn
+                        existingSymbol.Location.Line,
+                        existingSymbol.Location.Column
                     )
                 );
             }
@@ -166,8 +164,7 @@ public partial class Compiler
                 -1,
                 Symbol.SymbolType.Global,
                 readWrite,
-                valStatement.Line,
-                valStatement.Column,
+                GetLocation(identifier),
                 null
             );
 
@@ -183,8 +180,7 @@ public partial class Compiler
                 identifier.Name,
                 localId,
                 readWrite,
-                valStatement.Line,
-                valStatement.Column
+                GetLocation(identifier)
             );
 
             Chunk.DebugDatabase.SetLocalName(localId, identifier.Name, readWrite);
@@ -196,13 +192,13 @@ public partial class Compiler
                 CompilerDiagnostics.DuplicateSymbolInScope.Create(
                     GetLocation(identifier),
                     [new RelatedLocation(
-                        new SourceLocation(CurrentFileName, dse.Line, dse.Column),
+                        dse.Location,
                         "Previously defined here"
                     )],
                     identifier.Name,
                     dse.ExistingSymbol.TypeName,
-                    dse.Line,
-                    dse.Column
+                    dse.Location.Line,
+                    dse.Location.Column
                 ),
                 dse
             );

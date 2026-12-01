@@ -39,17 +39,15 @@ public partial class Parser
         {
             if (token.Type == TokenType.ShiftLeft)
             {
-                var (line, col) = Match(Token.ShiftLeft);
-
+                var location = Match(Token.ShiftLeft);
                 node = new BinaryExpression(node, AdditiveExpression(), BinaryOperationType.ShiftLeft)
-                    { Line = line, Column = col };
+                    { Location = location };
             }
             else if (token.Type == TokenType.ShiftRight)
             {
-                var (line, col) = Match(Token.ShiftRight);
-                
+                var location = Match(Token.ShiftRight);
                 node = new BinaryExpression(node, AdditiveExpression(), BinaryOperationType.ShiftRight)
-                    { Line = line, Column = col };
+                    { Location = location };
             }
 
             token = CurrentToken;

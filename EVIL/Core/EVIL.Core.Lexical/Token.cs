@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using EVIL.Core.Diagnostics;
 
 public readonly struct Token(TokenType type, TokenClass @class, string value)
     : IEquatable<Token>
@@ -10,8 +11,7 @@ public readonly struct Token(TokenType type, TokenClass @class, string value)
     public TokenClass Class { get; } = @class;
     public string Value { get; } = value;
 
-    public int Line { get; init; }
-    public int Column { get; init; }
+    public SourceLocation Location { get; init; } = SourceLocation.None;
 
     public Dictionary<string, object?> Tags { get; } = new();
 

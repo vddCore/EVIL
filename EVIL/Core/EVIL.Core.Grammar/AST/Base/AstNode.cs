@@ -1,14 +1,18 @@
 ﻿namespace EVIL.Core.Grammar.AST.Base;
 
 using System.Collections.Generic;
-using System.Linq;
+using EVIL.Core.Diagnostics;
 
 public abstract class AstNode
 {
     private readonly Dictionary<string, object> _tags = [];
-    
-    public int Line { get; set; }
-    public int Column { get; set; }
+    private SourceLocation _location = SourceLocation.None;
+
+    public SourceLocation Location
+    {
+        get => _location;
+        set => _location = MergeLocation(value, _location);
+    }
         
     public AstNode? Parent { get; set; }
 
@@ -28,12 +32,14 @@ public abstract class AstNode
     
     internal T CopyMetadata<T>(AstNode from) where T : AstNode
     {
-        Line = from.Line;
-        Column = from.Column;
+        _location = from.Location;
         Parent = from.Parent;
 
         return (T)this;
     }
+    
+    protected void Reparent(IEnumerable<AstNode?> nodes)
+        => Reparent([..nodes]);
         
     protected void Reparent(params AstNode?[] nodes)
     {
@@ -42,10 +48,39 @@ public abstract class AstNode
             if (node != null)
             {
                 node!.Parent = this;
+
+                if (!Location.HasLocation && node.Location.HasLocation)
+                {
+                    Location = node.Location;
+                }
+                else if (node.Location.EndLine > Location.EndLine
+                         || node.Location.EndLine == Location.EndLine
+                         && node.Location.EndColumn > Location.EndColumn)
+                {
+                    _location = MergeLocation(Location, node.Location);
+                }
             }
         }
     }
 
-    protected void Reparent(IEnumerable<AstNode?> nodes)
-        => Reparent(nodes.ToArray());
+    private static SourceLocation MergeLocation(SourceLocation location, SourceLocation other)
+    {
+        if (other.EndLine > location.EndLine
+            || other.EndLine == location.EndLine
+            && other.EndColumn > location.EndColumn)
+        {
+            var endOffset = other.Offset + other.Length;
+
+            return location with
+            {
+                EndLine = other.EndLine,
+                EndColumn = other.EndColumn,
+                Length = endOffset >= location.Offset
+                    ? endOffset - location.Offset
+                    : location.Length
+            };
+        }
+
+        return location;
+    }
 }

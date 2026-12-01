@@ -34,18 +34,20 @@ public partial class DebugModule : RuntimeModule
         {
             if (callStack[i] is ScriptStackFrame ssf)
             {
+                var location = ssf.Location;
+                var definedAt = ssf.Chunk.DebugDatabase.DefinedAt;
                 array[i] = new Table
                 {
                     { "is_script", true },
                     { "fn_name", ssf.Chunk.Name ?? "<unknown>" },
                     { "ip", ssf.IP },
-                    { "line", ssf.Chunk.HasDebugInfo ? ssf.Chunk.DebugDatabase.GetLineForIP((int)ssf.PreviousOpCodeIP) : DynamicValue.Nil },
+                    { "line", ssf.Chunk.HasDebugInfo ? (location.HasLocation ? location.Line : -1) : DynamicValue.Nil },
                     { "locals", ssf.Locals?.ToTable() ?? DynamicValue.Nil },
                     { "args", ssf.Arguments.ToTable() },
                     { "xargs", new Array(ssf.ExtraArguments) },
                     { "has_self", ssf.Chunk.IsSelfAware },
-                    { "def_on_line", ssf.Chunk.DebugDatabase.DefinedOnLine > 0 ? ssf.Chunk.DebugDatabase.DefinedOnLine : DynamicValue.Nil },
-                    { "def_in_file", !string.IsNullOrEmpty(ssf.Chunk.DebugDatabase.DefinedInFile) ? ssf.Chunk.DebugDatabase.DefinedInFile : DynamicValue.Nil }
+                    { "def_on_line", definedAt.Line > 0 ? definedAt.Line : DynamicValue.Nil },
+                    { "def_in_file", !string.IsNullOrEmpty(definedAt.FilePath) ? definedAt.FilePath : DynamicValue.Nil }
                 };
             }
             else if (callStack[i] is NativeStackFrame nsf && !skipNativeFrames)
@@ -61,7 +63,7 @@ public partial class DebugModule : RuntimeModule
             
         return array;
     }
-        
+
     [RuntimeModuleFunction("strace_s")]
     [EvilDocFunction(
         "Gets the current stack trace as a formatted string.",
@@ -108,7 +110,11 @@ public partial class DebugModule : RuntimeModule
 
         if (!expr)
         {
-            return fiber.ThrowFromNative(DynamicValue.FromExtension(new Error(failMsg)));
+            return fiber.ThrowFromNative(
+                DynamicValue.FromExtension(
+                    new Error(failMsg)
+                )
+            );
         }
             
         return DynamicValue.Nil;

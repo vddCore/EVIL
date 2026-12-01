@@ -12,9 +12,7 @@ public class LexerDiagnosticTests : LexerTestBase
         var exception = Assert.Throws<LexerException>(() => _lexer.LoadSource("\u00A7"));
 
         exception.Message.ShouldBe("Unexpected token '\u00A7'");
-        exception.Line.ShouldBe(1);
-        exception.Column.ShouldBe(1);
-        exception.Location.ShouldBe(new SourceLocation(null, 1, 1));
+        exception.Location.ShouldBe(new SourceLocation(null, 1, 1, 1, 2, 0, 1));
     }
 
     [Test]
@@ -32,6 +30,6 @@ public class LexerDiagnosticTests : LexerTestBase
         diagnostic.Id.ShouldBe("EV0102");
         diagnostic.Message.ShouldBe("Character '\u00A7' was unexpected at this time.");
         diagnostic.Severity.ShouldBe(DiagnosticSeverity.Error);
-        diagnostic.Location.ShouldBe(new SourceLocation("input.evil", 1, 1));
+        diagnostic.Location.ShouldBe(new SourceLocation("input.evil", 1, 1, 1, 2, 0, 1));
     }
 }

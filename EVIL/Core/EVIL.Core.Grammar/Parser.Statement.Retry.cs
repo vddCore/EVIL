@@ -7,9 +7,9 @@ public partial class Parser
 {
     private RetryStatement RetryStatement()
     {
-        var (line, col) = Match(Token.Retry);
+        var location = Match(Token.Retry);
         Match(Token.Semicolon);
         
-        return new RetryStatement { Line = line, Column = col };
+        return new RetryStatement { Location = location };
     }
 }

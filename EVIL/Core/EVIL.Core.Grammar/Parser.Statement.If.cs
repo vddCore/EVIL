@@ -7,16 +7,14 @@ public partial class Parser
 {
     private IfStatement IfStatement()
     {
-        var (line, col) = Match(Token.If);
+        var location = Match(Token.If);
         Match(Token.LParenthesis);
 
         var expression = AssignmentExpression();
 
         Match(Token.RParenthesis);
 
-        var node = new IfStatement
-            { Line = line, Column = col };
-
+        var node = new IfStatement { Location = location };
         node.AddCondition(expression);
 
         if (CurrentToken == Token.RightArrow)
@@ -44,16 +42,22 @@ public partial class Parser
                     node.AddCondition(expression);
                     if (CurrentToken == Token.RightArrow)
                     {
-                        node.AddStatement(ExpressionBodyStatement());
+                        node.AddStatement(
+                            ExpressionBodyStatement()
+                        );
+                        
                         Match(Token.Semicolon);
                     }
                     else
                     {
-                        node.AddStatement(Statement());
+                        node.AddStatement(
+                            Statement()
+                        );
                     }
 
                     break;
                 }
+                
                 case TokenType.Else:
                 {
                     Match(Token.Else);
@@ -69,11 +73,14 @@ public partial class Parser
 
                     break;
                 }
+
                 default:
+                {
                     throw new ParserException(
                         $"Expected '}}' or 'else' or 'elif', got '{CurrentToken.Value}'",
-                        (_lexer.State.Line, _lexer.State.Column)
+                        _lexer.State.Location with { FilePath = FilePath }
                     );
+                }
             }
         }
 

@@ -11,8 +11,7 @@ public partial class Parser
 {
     private ValStatement ValStatement(bool readWrite)
     {
-        var (line, col) = Match(Token.Val);
-
+        var location = Match(Token.Val);
         var declarators = new List<ValDeclarator>();
 
         while (true)
@@ -20,19 +19,30 @@ public partial class Parser
             switch (CurrentToken.Type)
             {
                 case TokenType.Identifier:
+                {
                     declarators.Add(IdentifierValDeclarator());
                     break;
+                }
+
                 case TokenType.LBracket:
+                {
                     declarators.Add(ArrayPatternValDeclarator());
                     break;
+                }
+
                 case TokenType.LBrace:
+                {
                     declarators.Add(TablePatternValDeclarator());
                     break;
+                }
+
                 default:
+                {
                     throw new ParserException(
                         "Expected an identifier, array pattern, or table pattern in a `val' declaration.",
-                        (CurrentToken.Line, CurrentToken.Column)
+                        CurrentToken.Location with { FilePath = FilePath }
                     );
+                }
             }
 
             if (CurrentToken.Type == TokenType.Comma)
@@ -44,8 +54,10 @@ public partial class Parser
             break;
         }
 
-        return new ValStatement(declarators, readWrite)
-            { Line = line, Column = col };
+        return new ValStatement(
+            declarators,
+            readWrite
+        ) { Location = location };
     }
 
     private IdentifierValDeclarator IdentifierValDeclarator()
@@ -62,16 +74,19 @@ public partial class Parser
         {
             throw new ParserException(
                 "The '<-' initializer is only supported for array and table patterns.",
-                (CurrentToken.Line, CurrentToken.Column)
+                CurrentToken.Location with { FilePath = FilePath }
             );
         }
 
-        return new IdentifierValDeclarator(identifier, initializer);
+        return new IdentifierValDeclarator(
+            identifier,
+            initializer
+        );
     }
 
     private ArrayPatternValDeclarator ArrayPatternValDeclarator()
     {
-        var (line, col) = Match(Token.LBracket);
+        var location = Match(Token.LBracket);
         var bindings = new List<PatternBindingNode>();
         var names = new HashSet<string>(StringComparer.Ordinal);
 
@@ -79,7 +94,7 @@ public partial class Parser
         {
             throw new ParserException(
                 "Empty deconstruction patterns are not supported.",
-                (line, col)
+                location
             );
         }
 
@@ -103,12 +118,15 @@ public partial class Parser
         Match(Token.RBracket);
         var initializer = PatternInitializer();
 
-        return new ArrayPatternValDeclarator(bindings, initializer);
+        return new ArrayPatternValDeclarator(
+            bindings,
+            initializer
+        );
     }
 
     private TablePatternValDeclarator TablePatternValDeclarator()
     {
-        var (line, col) = Match(Token.LBrace);
+        var location = Match(Token.LBrace);
         var fields = new List<TablePatternField>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -117,7 +135,7 @@ public partial class Parser
         {
             throw new ParserException(
                 "Empty deconstruction patterns are not supported.",
-                (line, col)
+                location
             );
         }
 
@@ -140,11 +158,19 @@ public partial class Parser
                 if (CurrentToken.Type == TokenType.Colon)
                 {
                     Match(Token.Colon);
-                    bindingNode = PatternBinding(names, readWrite);
+                    
+                    bindingNode = PatternBinding(
+                        names,
+                        readWrite
+                    );
                 }
                 else
                 {
-                    bindingNode = PatternBinding(keyIdentifier, readWrite, names);
+                    bindingNode = PatternBinding(
+                        keyIdentifier,
+                        readWrite,
+                        names
+                    );
                 }
             }
             else if (CurrentToken.Type == TokenType.LBracket)
@@ -154,18 +180,22 @@ public partial class Parser
                 {
                     throw new ParserException(
                         "Bracketed table keys must be followed by ':' and a binding.",
-                        (CurrentToken.Line, CurrentToken.Column)
+                        CurrentToken.Location with { FilePath = FilePath }
                     );
                 }
 
                 Match(Token.Colon);
-                bindingNode = PatternBinding(names, readWrite);
+                
+                bindingNode = PatternBinding(
+                    names,
+                    readWrite
+                );
             }
             else
             {
                 throw new ParserException(
                     "Expected an identifier or bracketed plain-string table key.",
-                    (CurrentToken.Line, CurrentToken.Column)
+                    CurrentToken.Location with { FilePath = FilePath }
                 );
             }
 
@@ -173,11 +203,16 @@ public partial class Parser
             {
                 throw new ParserException(
                     $"Duplicate table key '{key}' in deconstruction pattern.",
-                    (bindingNode.Identifier.Line, bindingNode.Identifier.Column)
+                    bindingNode.Identifier.Location
                 );
             }
 
-            fields.Add(new TablePatternField(bindingNode, key));
+            fields.Add(
+                new TablePatternField(
+                    bindingNode,
+                    key
+                )
+            );
 
             if (CurrentToken.Type != TokenType.Comma)
             {
@@ -194,7 +229,10 @@ public partial class Parser
         Match(Token.RBrace);
         var initializer = PatternInitializer();
 
-        return new TablePatternValDeclarator(fields, initializer);
+        return new TablePatternValDeclarator(
+            fields,
+            initializer
+        );
     }
 
     private PatternBindingNode PatternBinding(HashSet<string> names, bool readWrite = false)
@@ -209,7 +247,7 @@ public partial class Parser
         {
             throw new ParserException(
                 "Nested deconstruction patterns are not supported.",
-                (CurrentToken.Line, CurrentToken.Column)
+                CurrentToken.Location with { FilePath = FilePath }
             );
         }
 
@@ -217,12 +255,17 @@ public partial class Parser
         {
             throw new ParserException(
                 "Rest captures are not supported in deconstruction patterns.",
-                (CurrentToken.Line, CurrentToken.Column)
+                CurrentToken.Location with { FilePath = FilePath }
             );
         }
 
         var identifier = Identifier("Expected an identifier in a deconstruction pattern.");
-        return PatternBinding(identifier, readWrite, names);
+        
+        return PatternBinding(
+            identifier,
+            readWrite,
+            names
+        );
     }
 
     private PatternBindingNode PatternBinding(
@@ -234,7 +277,7 @@ public partial class Parser
         {
             throw new ParserException(
                 $"Duplicate binding '{identifier.Name}' in deconstruction pattern.",
-                (identifier.Line, identifier.Column)
+                identifier.Location
             );
         }
 
@@ -257,7 +300,7 @@ public partial class Parser
             {
                 throw new ParserException(
                     "Bracketed table-pattern keys must be plain string literals; computed keys are not supported.",
-                    (CurrentToken.Line, CurrentToken.Column)
+                    CurrentToken.Location with { FilePath = FilePath }
                 );
             }
 
@@ -269,7 +312,7 @@ public partial class Parser
 
         throw new ParserException(
             "Expected an identifier or bracketed plain-string table key.",
-            (CurrentToken.Line, CurrentToken.Column)
+            CurrentToken.Location with { FilePath = FilePath }
         );
     }
 
@@ -279,16 +322,18 @@ public partial class Parser
         {
             throw new ParserException(
                 "Array and table patterns require a '<-' initializer.",
-                (CurrentToken.Line, CurrentToken.Column)
+                CurrentToken.Location with { FilePath = FilePath }
             );
         }
 
         Match(Token.LeftArrow);
-        if (CurrentToken.Type is TokenType.Semicolon or TokenType.Comma or TokenType.EOF)
+        if (CurrentToken.Type is TokenType.Semicolon 
+                              or TokenType.Comma 
+                              or TokenType.EOF)
         {
             throw new ParserException(
                 "Expected an initializer after '<-'.",
-                (CurrentToken.Line, CurrentToken.Column)
+                CurrentToken.Location with { FilePath = FilePath }
             );
         }
 

@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using EVIL.SVM.ExecutionEngine.Serialization;
 using EVIL.SVM.ExecutionEngine;
+using EVIL.Core.Diagnostics;
 
 public sealed class DebugDatabase : IEquatable<DebugDatabase>
 {
@@ -14,6 +15,7 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
     private readonly Dictionary<int, HashSet<int>> _records = new();
     private readonly Dictionary<int, StatementDebugRecord> _statementRecords = new();
     private readonly Dictionary<int, List<int>> _lineRecords = new();
+    private readonly Dictionary<int, SourceLocation> _instructionLocations = new();
 
     private readonly Dictionary<int, string> _parameterNames = new();
     private readonly Dictionary<int, string> _parameterDisplayNames = new();
@@ -23,26 +25,27 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
     private readonly Dictionary<int, string> _localDisplayNames = new();
     private readonly Dictionary<int, bool> _localRwStates = new();
 
-    public int DefinedOnLine { get; internal set; } = -1;
-    public string DefinedInFile { get; internal set; } = string.Empty;
+    public SourceLocation DefinedAt { get; internal set; } = new(string.Empty, -1, 0);
 
     public IReadOnlyDictionary<int, StatementDebugRecord> StatementRecords 
         => _statementRecords;
 
-    public void AddDebugRecord(int line, int ip)
+    public void AddDebugRecord(SourceLocation location, int ip)
     {
-        if (!_records.TryGetValue(line, out var addresses))
+        _instructionLocations[ip] = location;
+
+        if (!_records.TryGetValue(location.Line, out var addresses))
         {
             addresses = [];
-            _records.Add(line, addresses);
+            _records.Add(location.Line, addresses);
         }
 
         addresses.Add(ip);
 
-        if (!_lineRecords.TryGetValue(line, out var list))
+        if (!_lineRecords.TryGetValue(location.Line, out var list))
         {
             list = [];
-            _lineRecords.Add(line, list);
+            _lineRecords.Add(location.Line, list);
         }
 
         if (!list.Contains(ip))
@@ -53,23 +56,17 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
 
     public void AddStatementRecord(
         int ip,
-        int line,
-        int column,
-        int endLine,
-        int endColumn,
+        SourceLocation location,
         bool isStepBoundary = true)
     {
         var record = new StatementDebugRecord(
-            ip, 
-            line,
-            column,
-            endLine,
-            endColumn,
+            ip,
+            location,
             isStepBoundary
         );
-        
+
         _statementRecords[ip] = record;
-        AddDebugRecord(line, ip);
+        AddDebugRecord(location, ip);
     }
 
     public bool TryGetStatementAtIP(int ip, out StatementDebugRecord record)
@@ -98,6 +95,7 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         }
 
         var result = new List<StatementDebugRecord>(ips.Count);
+        
         foreach (var ip in ips)
         {
             if (_statementRecords.TryGetValue(ip, out var rec))
@@ -109,27 +107,35 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         return result;
     }
 
-    public int GetLineForIP(int ip)
+    public SourceLocation GetLocationForIP(int ip)
+    {
+        return TryGetLocationForIP(ip, out var location)
+            ? location
+            : SourceLocation.None;
+    }
+
+
+    private bool TryGetLocationForIP(int ip, out SourceLocation location)
     {
         if (_statementRecords.TryGetValue(ip, out var stmt))
         {
-            return stmt.Line;
+            location = stmt.Location;
+            return true;
         }
 
-        foreach (var kvp in _records)
+        if (_instructionLocations.TryGetValue(ip, out location))
         {
-            if (kvp.Value.Contains(ip))
-            {
-                return kvp.Key;
-            }
+            return true;
         }
 
-        return -1;
+        location = SourceLocation.None;
+        return false;
     }
 
     public void SetParameterName(int id, string name, bool rw)
     {
         _parameterDisplayNames.Remove(id);
+        
         if (!_parameterNames.TryAdd(id, name))
         {
             _parameterNames[id] = name;
@@ -243,13 +249,14 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
                            && _statementRecords.Count == 0
                            && _parameterNames.Count == 0
                            && _localNames.Count == 0
-                           && DefinedOnLine == -1;
+                           && DefinedAt.Line == -1;
 
     public void Strip()
     {
         _records.Clear();
         _statementRecords.Clear();
         _lineRecords.Clear();
+        _instructionLocations.Clear();
         _parameterNames.Clear();
         _parameterDisplayNames.Clear();
         _parameterRwStates.Clear();
@@ -257,18 +264,17 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         _localDisplayNames.Clear();
         _localRwStates.Clear();
         
-        DefinedOnLine = -1;
-        DefinedInFile = string.Empty;
+        DefinedAt = new SourceLocation(string.Empty, -1, 0);
     }
 
     internal void RemapInstructionOffsets(
         IReadOnlyDictionary<int, int> offsetMap,
         int codeLength)
     {
-        var lineRecords = _records
-            .SelectMany(record => record.Value.Select(ip => (record.Key, IP: ip)))
-            .OrderBy(record => record.IP)
+        var instructionLocations = _instructionLocations
+            .OrderBy(record => record.Key)
             .ToArray();
+        
         var statementRecords = _statementRecords.Values
             .OrderBy(record => record.IP)
             .ToArray();
@@ -276,12 +282,13 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         _records.Clear();
         _statementRecords.Clear();
         _lineRecords.Clear();
+        _instructionLocations.Clear();
 
-        foreach (var (line, ip) in lineRecords)
+        foreach (var (ip, location) in instructionLocations)
         {
             if (offsetMap.TryGetValue(ip, out var newIp) && (uint)newIp < (uint)codeLength)
             {
-                AddDebugRecord(line, newIp);
+                AddDebugRecord(location, newIp);
             }
         }
 
@@ -294,14 +301,7 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
                 continue;
             }
 
-            AddStatementRecord(
-                newIp,
-                statement.Line,
-                statement.Column,
-                statement.EndLine,
-                statement.EndColumn,
-                statement.IsStepBoundary
-            );
+            AddStatementRecord(newIp, statement.Location, statement.IsStepBoundary);
         }
     }
 
@@ -310,8 +310,8 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         Action<BinaryWriter, string> writeString,
         Action<BinaryWriter, int> writeCount)
     {
-        bw.Write(DefinedOnLine);
-        writeString(bw, DefinedInFile);
+        bw.Write(DefinedAt.Line);
+        writeString(bw, DefinedAt.FilePath ?? string.Empty);
 
         writeCount(bw, _records.Count);
         foreach (var record in _records)
@@ -327,10 +327,10 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         foreach (var (ip, stmt) in _statementRecords)
         {
             bw.Write(ip);
-            bw.Write(stmt.Line);
-            bw.Write(stmt.Column);
-            bw.Write(stmt.EndLine);
-            bw.Write(stmt.EndColumn);
+            bw.Write(stmt.Location.Line);
+            bw.Write(stmt.Location.Column);
+            bw.Write(stmt.Location.EndLine);
+            bw.Write(stmt.Location.EndColumn);
             bw.Write(stmt.IsStepBoundary);
         }
 
@@ -359,13 +359,21 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
     {
         Strip();
 
-        DefinedOnLine = reader.ReadInt32();
-        if (DefinedOnLine < -1)
+        var definedLine = reader.ReadInt32();
+        if (definedLine < -1)
         {
-            throw new ChunkDeserializationException("Invalid debug definition line.");
+            throw new ChunkDeserializationException(
+                "Invalid debug definition line."
+            );
         }
 
-        DefinedInFile = reader.ReadString();
+        var definedFile = reader.ReadString();
+        
+        DefinedAt = new SourceLocation(
+            definedFile,
+            definedLine,
+            0
+        );
 
         var recordCount = reader.ReadCount(8);
         var seenLines = new HashSet<int>();
@@ -373,9 +381,12 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         {
             var line = reader.ReadInt32();
             var addrCount = reader.ReadCount(sizeof(int));
+            
             if (line < 0 || addrCount == 0 || !seenLines.Add(line))
             {
-                throw new ChunkDeserializationException("Invalid or duplicate debug line record.");
+                throw new ChunkDeserializationException(
+                    "Invalid or duplicate debug line record."
+                );
             }
 
             var seenAddresses = new HashSet<int>();
@@ -383,6 +394,7 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
             {
                 var address = reader.ReadInt32();
                 ValidateCodeAddress(address, codeLength);
+                
                 if (!seenAddresses.Add(address))
                 {
                     throw new ChunkDeserializationException(
@@ -390,7 +402,14 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
                     );
                 }
 
-                AddDebugRecord(line, address);
+                AddDebugRecord(
+                    new SourceLocation(
+                        DefinedAt.FilePath,
+                        line,
+                        0
+                    ),
+                    address
+                );
             }
         }
 
@@ -405,25 +424,41 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
             var isStep = reader.ReadBoolean();
 
             ValidateCodeAddress(ip, codeLength);
-            if (line < 0 || !_records.TryGetValue(line, out var addresses)
-                || !addresses.Contains(ip) || _statementRecords.ContainsKey(ip))
+            if (line < 0 
+                || !_records.TryGetValue(line, out var addresses)
+                || !addresses.Contains(ip) 
+                || _statementRecords.ContainsKey(ip))
             {
                 throw new ChunkDeserializationException(
                     "Invalid or duplicate statement debug record."
                 );
             }
 
-            AddStatementRecord(ip, line, col, endLine, endCol, isStep);
+            AddStatementRecord(
+                ip,
+                new SourceLocation(
+                    DefinedAt.FilePath,
+                    line,
+                    col,
+                    endLine,
+                    endCol
+                ),
+                isStep
+            );
         }
 
         var localNameCount = reader.ReadCount(9);
         var seenLocals = new HashSet<int>();
+        
         for (var i = 0; i < localNameCount; i++)
         {
             var id = reader.ReadInt32();
             var name = reader.ReadString();
             var rw = reader.ReadBoolean();
-            if (id < 0 || id >= localCount || !seenLocals.Add(id))
+            
+            if (id < 0 
+                || id >= localCount 
+                || !seenLocals.Add(id))
             {
                 throw new ChunkDeserializationException(
                     $"Debug local name references invalid local '{id}'."
@@ -435,12 +470,16 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
 
         var paramNameCount = reader.ReadCount(9);
         var seenParameters = new HashSet<int>();
+        
         for (var i = 0; i < paramNameCount; i++)
         {
             var id = reader.ReadInt32();
             var name = reader.ReadString();
             var rw = reader.ReadBoolean();
-            if (id < 0 || id >= parameterCount || !seenParameters.Add(id))
+            
+            if (id < 0 
+                || id >= parameterCount 
+                || !seenParameters.Add(id))
             {
                 throw new ChunkDeserializationException(
                     $"Debug parameter name references invalid parameter '{id}'."
@@ -465,18 +504,30 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
 
     public bool Equals(DebugDatabase? other)
     {
-        if (ReferenceEquals(null, other)) return false;
-        if (ReferenceEquals(this, other)) return true;
+        if (ReferenceEquals(null, other))
+        {
+            return false;
+        }
+        
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
 
         var recordsEqual = true;
+        
         recordsEqual &= _records.Keys.SequenceEqual(other._records.Keys);
+        
         foreach (var kvp in _records)
         {
             recordsEqual &= kvp.Value.SequenceEqual(other._records[kvp.Key]);
         }
 
         var stmtEqual = _statementRecords.Count == other._statementRecords.Count
-                        && _statementRecords.Keys.All(k => other._statementRecords.TryGetValue(k, out var v) && v == _statementRecords[k]);
+                     && _statementRecords.Keys.All(k =>
+                         other._statementRecords.TryGetValue(k, out var otherRecord)
+                         && StatementRecordsEqual(_statementRecords[k], otherRecord)
+                     );
 
         return recordsEqual
                && stmtEqual
@@ -484,8 +535,20 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
                && _parameterRwStates.SequenceEqual(other._parameterRwStates)
                && _localNames.SequenceEqual(other._localNames)
                && _localRwStates.SequenceEqual(other._localRwStates)
-               && DefinedOnLine == other.DefinedOnLine
-               && DefinedInFile == other.DefinedInFile;
+               && DefinedAt.Line == other.DefinedAt.Line
+               && string.Equals(
+                   DefinedAt.FilePath ?? string.Empty,
+                   other.DefinedAt.FilePath ?? string.Empty,
+                   StringComparison.Ordinal
+               );
+
+        static bool StatementRecordsEqual(StatementDebugRecord left, StatementDebugRecord right)
+            => left.IP == right.IP
+            && left.Location.Line == right.Location.Line
+            && left.Location.Column == right.Location.Column
+            && left.Location.EndLine == right.Location.EndLine
+            && left.Location.EndColumn == right.Location.EndColumn
+            && left.IsStepBoundary == right.IsStepBoundary;
     }
 
     public override bool Equals(object? obj)
@@ -499,8 +562,8 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
             _statementRecords,
             _parameterNames,
             _localNames,
-            DefinedOnLine,
-            DefinedInFile
+            DefinedAt.Line,
+            DefinedAt.FilePath ?? string.Empty
         );
 
     public static bool operator ==(DebugDatabase? left, DebugDatabase? right)

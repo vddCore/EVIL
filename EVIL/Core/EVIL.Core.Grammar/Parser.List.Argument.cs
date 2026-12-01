@@ -1,6 +1,7 @@
 ﻿namespace EVIL.Core.Grammar;
 
 using System.Collections.Generic;
+using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Expressions;
 using EVIL.Core.Grammar.AST.Miscellaneous;
@@ -10,18 +11,19 @@ public partial class Parser
 {
     private ArgumentList ArgumentList()
     {
-        int line, col;
+        SourceLocation location;
         
+        var openingToken = CurrentToken;
         var arguments = new List<Expression>();
         var isVariadic = false;
         
         if (CurrentToken.Type == TokenType.ElvisInvocation)
         {
-            (line, col) = Match(Token.ElvisInvocation);
+            location = Match(Token.ElvisInvocation);
         }
         else
         {
-            (line, col) = Match(Token.LParenthesis);
+            location = Match(Token.LParenthesis);
         }
         
         while (CurrentToken.Type != TokenType.RParenthesis)
@@ -32,27 +34,27 @@ public partial class Parser
                 {
                     throw new ParserException(
                         "Unexpected EOF in argument list.",
-                        (line, col)
+                        location
                     );
                 }
                 
                 case TokenType.Asterisk:
                 {
-                    var (xline, xcol) = Match(Token.Asterisk);
-                    
+                    var xLocation = Match(Token.Asterisk);
                     if (CurrentToken.Type != TokenType.RParenthesis)
                     {
                         throw new ParserException(
                             "Variadic parameter specifier must reside at the end of the parameter list.",
-                            (xline, xcol)
+                            xLocation
                         );
                     }
 
                     isVariadic = true;
                     
                     arguments.Add(
-                        new ExtraArgumentsExpression(true) 
-                            { Line = xline, Column = xcol }
+                        new ExtraArgumentsExpression(
+                            true
+                        ) { Location = xLocation }
                     );
                     
                     break;
@@ -71,9 +73,16 @@ public partial class Parser
             Match(Token.Comma, "Expected $expected or ')', got $actual");
         }
         
+        var closingToken = CurrentToken;
         Match(Token.RParenthesis);
 
-        return new ArgumentList(arguments, isVariadic)
-            { Line = line, Column = col };
+        return WithSourceRange(
+            new ArgumentList(
+                arguments,
+                isVariadic
+            ) { Location = location },
+            openingToken,
+            closingToken
+        );
     }
 }

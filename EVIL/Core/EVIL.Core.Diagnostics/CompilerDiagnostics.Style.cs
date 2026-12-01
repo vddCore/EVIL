@@ -38,4 +38,16 @@ public static partial class CompilerDiagnostics
         "Duplicate table key '{0}' detected. Later definition overwrites earlier value.",
         DiagnosticCategory.Inspection, DiagnosticSeverity.Warning
     );
+
+    public static readonly DiagnosticDescriptor UnusedParameter = new(
+        "EV8007", "Unused Function Parameter",
+        "The {0} function parameter '{1}' is declared but never used.",
+        DiagnosticCategory.Inspection, DiagnosticSeverity.Warning
+    );
+
+    public static readonly DiagnosticDescriptor RedundantRwParameter = new(
+        "EV8008", "Redundant 'rw' Parameter Modifier",
+        "The 'rw' modifier on parameter '{0}' is unnecessary; remove it because the parameter is never reassigned.",
+        DiagnosticCategory.Inspection, DiagnosticSeverity.Warning
+    );
 }

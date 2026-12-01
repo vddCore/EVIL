@@ -7,10 +7,11 @@ public partial class Parser
 {
     private ThrowStatement ThrowStatement()
     {
-        var (line, col) = Match(Token.Throw);
+        var location = Match(Token.Throw);
         var expression = AssignmentExpression();
 
-        return new ThrowStatement(expression)
-            { Line = line, Column = col };
+        return new ThrowStatement(
+            expression
+        ) { Location = location };
     }
 }

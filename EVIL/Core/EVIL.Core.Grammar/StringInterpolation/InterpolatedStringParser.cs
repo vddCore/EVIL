@@ -3,6 +3,7 @@ namespace EVIL.Core.Grammar.StringInterpolation;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Expressions;
 
@@ -10,9 +11,8 @@ public static class InterpolatedStringParser
 {
     public static List<InterpolatedSegment> ParseSegments(
         string templateString,
-        int line,
-        int column,
-        Func<string, int, int, Expression> parseExpression)
+        SourceLocation location,
+        Func<string, SourceLocation, Expression> parseExpression)
     {
         var segments = new List<InterpolatedSegment>();
         var currentLiteral = new StringBuilder();
@@ -20,7 +20,9 @@ public static class InterpolatedStringParser
 
         while (i < templateString.Length)
         {
-            if (templateString[i] == '\\' && i + 1 < templateString.Length && templateString[i + 1] == '$')
+            if (templateString[i] == '\\' 
+                && i + 1 < templateString.Length 
+                && templateString[i + 1] == '$')
             {
                 currentLiteral.Append('$');
                 i += 2;
@@ -28,7 +30,9 @@ public static class InterpolatedStringParser
                 continue;
             }
 
-            if (templateString[i] == '$' && i + 1 < templateString.Length && templateString[i + 1] == '{')
+            if (templateString[i] == '$' 
+                && i + 1 < templateString.Length
+                && templateString[i + 1] == '{')
             {
                 var exprStart = i + 2;
                 var braceDepth = 1;
@@ -48,11 +52,14 @@ public static class InterpolatedStringParser
                         continue;
                     }
 
-                    if (templateString[j] == '/' && j + 1 < templateString.Length && templateString[j + 1] == '/')
+                    if (templateString[j] == '/' 
+                        && j + 1 < templateString.Length 
+                        && templateString[j + 1] == '/')
                     {
                         j += 2;
 
-                        while (j < templateString.Length && templateString[j] != '\n')
+                        while (j < templateString.Length 
+                               && templateString[j] != '\n')
                         {
                             j++;
                         }
@@ -60,10 +67,13 @@ public static class InterpolatedStringParser
                         continue;
                     }
 
-                    if (templateString[j] == '/' && j + 1 < templateString.Length && templateString[j + 1] == '*')
+                    if (templateString[j] == '/' 
+                        && j + 1 < templateString.Length 
+                        && templateString[j + 1] == '*')
                     {
                         j += 2;
-                        while (j + 1 < templateString.Length && !(templateString[j] == '*' && templateString[j + 1] == '/'))
+                        while (j + 1 < templateString.Length 
+                               && !(templateString[j] == '*' && templateString[j + 1] == '/'))
                         {
                             j++;
                         }
@@ -76,12 +86,14 @@ public static class InterpolatedStringParser
                         continue;
                     }
 
-                    if (templateString[j] == '"' || templateString[j] == '\'')
+                    if (templateString[j] == '"' 
+                        || templateString[j] == '\'')
                     {
                         var quote = templateString[j];
                         j++;
 
-                        while (j < templateString.Length && templateString[j] != quote)
+                        while (j < templateString.Length 
+                                && templateString[j] != quote)
                         {
                             if (templateString[j] == '\\')
                             {
@@ -94,7 +106,8 @@ public static class InterpolatedStringParser
                             }
                         }
 
-                        if (j < templateString.Length && templateString[j] == quote)
+                        if (j < templateString.Length 
+                            && templateString[j] == quote)
                         {
                             j++;
                         }
@@ -125,7 +138,10 @@ public static class InterpolatedStringParser
 
                 if (braceDepth == 0)
                 {
-                    var exprSource = templateString.Substring(exprStart, j - exprStart);
+                    var exprSource = templateString.Substring(
+                        exprStart, 
+                        j - exprStart
+                    );
                     
                     if (currentLiteral.Length > 0)
                     {
@@ -139,13 +155,16 @@ public static class InterpolatedStringParser
                         currentLiteral.Clear();
                     }
 
-                    var (expressionLine, expressionColumn) = GetSourceLocation(
+                    var expressionLocation = GetSourceLocation(
                         templateString,
-                        line,
-                        column + 1,
+                        location,
                         exprStart
                     );
-                    var exprNode = parseExpression(exprSource, expressionLine, expressionColumn);
+                    
+                    var exprNode = parseExpression(
+                        exprSource,
+                        expressionLocation
+                    );
 
                     segments.Add(
                         new InterpolatedSegment(
@@ -160,21 +179,27 @@ public static class InterpolatedStringParser
                 }
             }
 
-            if (templateString[i] == '$' && i + 1 < templateString.Length && (char.IsLetter(templateString[i + 1]) || templateString[i + 1] == '_'))
+            if (templateString[i] == '$' 
+                && i + 1 < templateString.Length 
+                && (char.IsLetter(templateString[i + 1]) || templateString[i + 1] == '_'))
             {
                 var idStart = i + 1;
                 var j = idStart;
 
-                while (j < templateString.Length && (char.IsLetterOrDigit(templateString[j]) || templateString[j] == '_'))
+                while (j < templateString.Length 
+                       && (char.IsLetterOrDigit(templateString[j]) || templateString[j] == '_'))
                 {
                     j++;
                 }
 
-                var identifier = templateString.Substring(idStart, j - idStart);
-                var (expressionLine, expressionColumn) = GetSourceLocation(
+                var identifier = templateString.Substring(
+                    idStart, 
+                    j - idStart
+                );
+                
+                var expressionLocation = GetSourceLocation(
                     templateString,
-                    line,
-                    column + 1,
+                    location,
                     idStart
                 );
 
@@ -192,8 +217,12 @@ public static class InterpolatedStringParser
 
                 var exprNode = new SymbolReferenceExpression(identifier)
                 {
-                    Line = expressionLine,
-                    Column = expressionColumn
+                    Location = expressionLocation with
+                    {
+                        EndLine = expressionLocation.Line,
+                        EndColumn = expressionLocation.Column + identifier.Length,
+                        Length = identifier.Length
+                    }
                 };
                 
                 segments.Add(
@@ -225,25 +254,43 @@ public static class InterpolatedStringParser
         return segments;
     }
 
-    private static (int Line, int Column) GetSourceLocation(
+    private static SourceLocation GetSourceLocation(
         string templateString,
-        int line,
-        int column,
+        SourceLocation startLocation,
         int offset)
     {
+        var location = startLocation with
+        {
+            Column = startLocation.Column + 1,
+            Offset = startLocation.Offset + 1
+        };
+
         for (var i = 0; i < offset; i++)
         {
             if (templateString[i] == '\n')
             {
-                line++;
-                column = 1;
+                location = location with
+                {
+                    Line = location.Line + 1,
+                    Column = 1,
+                    Offset = location.Offset + 1
+                };
             }
             else
             {
-                column++;
+                location = location with
+                {
+                    Column = location.Column + 1,
+                    Offset = location.Offset + 1
+                };
             }
         }
 
-        return (line, column);
+        return location with
+        {
+            EndLine = 0,
+            EndColumn = 0,
+            Length = 0
+        };
     }
 }

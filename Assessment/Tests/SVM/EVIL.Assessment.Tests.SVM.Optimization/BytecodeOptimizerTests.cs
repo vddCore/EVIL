@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using EVIL.Assessment.Tests.Base;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.SVM.TranslationEngine;
@@ -74,8 +75,17 @@ public class BytecodeOptimizerTests : EvilTest
         chunk.UpdateLabel(label, chunk.CodeGenerator.IP);
         chunk.CodeGenerator.Emit(OpCode.RET);
         var stringId = (int)chunk.StringPool.FetchOrAdd("constant_pool_value");
-        chunk.DebugDatabase.AddDebugRecord(11, 0);
-        chunk.DebugDatabase.AddStatementRecord(7, 12, 3, 12, 9);
+        chunk.DebugDatabase.DefinedAt = new SourceLocation("rewrite_test.vil", 1, 1, 1, 10, 0, 9);
+        var statementLocation = new SourceLocation("rewrite_test.vil", 12, 3, 12, 9, 55, 6);
+        chunk.DebugDatabase.AddDebugRecord(
+            new SourceLocation("rewrite_test.vil", 10, 1, 10, 2, 40, 1),
+            0
+        );
+        chunk.DebugDatabase.AddDebugRecord(
+            new SourceLocation("rewrite_test.vil", 11, 1, 11, 2, 45, 1),
+            1
+        );
+        chunk.DebugDatabase.AddStatementRecord(7, statementLocation);
 
         new BytecodeOptimizerPipeline([new RemoveLeadingNoopOptimizer()]).Optimize(chunk);
 
@@ -87,10 +97,14 @@ public class BytecodeOptimizerTests : EvilTest
             ));
             Assert.That(instructions[0].TargetOffset, Is.EqualTo(6));
             Assert.That(chunk.Labels[label], Is.EqualTo(6));
-            Assert.That(chunk.DebugDatabase.GetLineForIP(0), Is.EqualTo(-1));
+            Assert.That(
+                chunk.DebugDatabase.GetLocationForIP(0),
+                Is.EqualTo(new SourceLocation("rewrite_test.vil", 11, 1, 11, 2, 45, 1))
+            );
+            Assert.That(chunk.DebugDatabase.GetFirstIPForLine(10), Is.EqualTo(-1));
             Assert.That(chunk.DebugDatabase.TryGetStatementAtIP(6, out var statement), Is.True);
             Assert.That(statement.IP, Is.EqualTo(6));
-            Assert.That(statement.Line, Is.EqualTo(12));
+            Assert.That(statement.Location, Is.EqualTo(statementLocation));
         }
 
         using var serialized = new MemoryStream();
@@ -104,7 +118,10 @@ public class BytecodeOptimizerTests : EvilTest
             Assert.That(deserializedInstructions[0].TargetOffset, Is.EqualTo(6));
             Assert.That(deserialized.StringPool[stringId], Is.EqualTo("constant_pool_value"));
             Assert.That(deserialized.DebugDatabase.TryGetStatementAtIP(6, out var deserializedStatement), Is.True);
-            Assert.That(deserializedStatement.Line, Is.EqualTo(12));
+            Assert.That(
+                deserializedStatement.Location,
+                Is.EqualTo(new SourceLocation("rewrite_test.vil", 12, 3, 12, 9))
+            );
         }
     }
 

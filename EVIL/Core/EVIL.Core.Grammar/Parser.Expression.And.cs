@@ -13,9 +13,13 @@ public partial class Parser
 
         while (token.Type == TokenType.BitwiseAnd)
         {
-            var (line, col) = Match(Token.BitwiseAnd);
-            node = new BinaryExpression(node, EqualityExpression(), BinaryOperationType.BitwiseAnd)
-                { Line = line, Column = col };
+            var location = Match(Token.BitwiseAnd);
+            
+            node = new BinaryExpression(
+                node,
+                EqualityExpression(),
+                BinaryOperationType.BitwiseAnd
+            ) { Location = location };
 
             token = CurrentToken;
         }

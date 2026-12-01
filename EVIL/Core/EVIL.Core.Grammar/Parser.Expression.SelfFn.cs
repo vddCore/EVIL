@@ -9,7 +9,7 @@ public partial class Parser
 {
     private SelfFnExpression SelfFnExpression()
     {
-        var (line, col) = Match(Token.Self);
+        var location = Match(Token.Self);
         Match(Token.DoubleColon);
         Match(Token.Fn);
 
@@ -32,11 +32,13 @@ public partial class Parser
         {
             throw new ParserException(
                 $"Expected '{{' or '->', found '{CurrentToken.Value}',",
-                (_lexer.State.Line, _lexer.State.Column)
+                _lexer.State.Location with { FilePath = FilePath }
             );
         }
 
-        return new SelfFnExpression(parameterList, statement)
-            { Line = line, Column = col };
+        return new SelfFnExpression(
+            parameterList,
+            statement
+        ) { Location = location };
     }
 }

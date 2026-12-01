@@ -410,7 +410,7 @@ public class TestRunner
             TextOut.WriteLine($"{kvp.Key}: ");
             foreach (var result in kvp.Value)
             {
-                TextOut.WriteLine($"{result.TestChunk.Name} (def. at line {result.TestChunk.DebugDatabase.DefinedOnLine}): {result.FailureReason}");
+                TextOut.WriteLine($"{result.TestChunk.Name} (def. at line {result.TestChunk.DebugDatabase.DefinedAt.Line}): {result.FailureReason}");
             }
         }
     }

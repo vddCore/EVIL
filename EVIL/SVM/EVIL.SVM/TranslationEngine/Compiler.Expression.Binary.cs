@@ -165,7 +165,7 @@ public partial class Compiler
             {
                 Log.TerminateWithInternalFailure(
                     CompilerDiagnostics.InternalCompilerError.Create(
-                        GetLocation(Line, Column),
+                        GetLocation(CurrentLocation),
                         $"Invalid binary operation type '{binaryExpression.Type}'."
                     ),
                     dummyReturn: OpCode.NOOP

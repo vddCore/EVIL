@@ -17,6 +17,14 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
 
     public bool UseColor { get; set; } = true;
     public Func<string, string?>? SourceProvider { get; set; }
+    
+    public override string FormatAll(IEnumerable<Diagnostic> diagnostics)
+    {
+        return string.Join(
+            Environment.NewLine + Environment.NewLine,
+            diagnostics.Select(Format)
+        );
+    }
 
     public override string Format(Diagnostic diagnostic)
     {
@@ -24,19 +32,54 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
 
         var (severityColor, severityLabel) = diagnostic.Severity switch
         {
-            DiagnosticSeverity.Hidden => (CyanBold, "hidden"),
-            DiagnosticSeverity.Info => (CyanBold, "info"),
-            DiagnosticSeverity.Warning => (YellowBold, "warning"),
-            DiagnosticSeverity.Error => (RedBold, "error"),
-            DiagnosticSeverity.Fatal => (RedBold, "fatal error"),
-            DiagnosticSeverity.InternalError => (RedBold, "internal error"),
+            DiagnosticSeverity.Hidden => (
+                CyanBold,
+                "hidden"
+            ),
+            
+            DiagnosticSeverity.Info => (
+                CyanBold,
+                "info"
+            ),
+            
+            DiagnosticSeverity.Warning => (
+                YellowBold,
+                "warning"
+            ),
+            
+            DiagnosticSeverity.Error => (
+                RedBold,
+                "error"
+            ),
+            
+            DiagnosticSeverity.Fatal => (
+                RedBold,
+                "fatal error"
+            ),
+            
+            DiagnosticSeverity.InternalError => (
+                RedBold,
+                "internal error"
+            ),
+            
             _ => (RedBold, "error")
         };
 
-        var colorPrefix = UseColor ? severityColor : string.Empty;
-        var boldPrefix = UseColor ? Bold : string.Empty;
-        var bluePrefix = UseColor ? BlueBold : string.Empty;
-        var reset = UseColor ? Reset : string.Empty;
+        var colorPrefix = UseColor
+            ? severityColor 
+            : string.Empty;
+        
+        var boldPrefix = UseColor 
+            ? Bold 
+            : string.Empty;
+        
+        var bluePrefix = UseColor 
+            ? BlueBold 
+            : string.Empty;
+        
+        var reset = UseColor 
+            ? Reset
+            : string.Empty;
 
         sb.Append(colorPrefix);
         sb.Append(severityLabel);
@@ -54,6 +97,7 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
             var filePath = !string.IsNullOrEmpty(diagnostic.Location.FilePath) 
                 ? diagnostic.Location.FilePath 
                 : "<source>";
+            
             var line = diagnostic.Location.Line;
             var col = diagnostic.Location.Column;
 
@@ -68,7 +112,11 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
             sb.Append(':');
             sb.Append(col);
 
-            var sourceLine = GetSourceLine(diagnostic.Location.FilePath, line);
+            var sourceLine = GetSourceLine(
+                diagnostic.Location.FilePath,
+                line
+            );
+            
             if (sourceLine != null)
             {
                 var gutterWidth = Math.Max(line.ToString().Length, 2);
@@ -89,8 +137,30 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
                 sb.Append(reset);
                 sb.Append(sourceLine);
 
-                var caretOffset = Math.Max(0, col - 1);
-                var caretLength = Math.Max(1, diagnostic.Location.Length);
+                var caretOffset = Math.Clamp(
+                    col - 1,
+                    0,
+                    sourceLine.Length
+                );
+                
+                var knownLength = diagnostic.Location.Length;
+                if (knownLength == 0 && diagnostic.Location.EndLine == line)
+                {
+                    knownLength = diagnostic.Location.EndColumn - col;
+                }
+                else if (knownLength == 0 && diagnostic.Location.EndLine > line)
+                {
+                    knownLength = sourceLine.Length - caretOffset;
+                }
+
+                var caretLength = Math.Max(1, knownLength);
+                if (caretOffset < sourceLine.Length)
+                {
+                    caretLength = Math.Min(
+                        caretLength,
+                        sourceLine.Length - caretOffset
+                    );
+                }
 
                 sb.AppendLine();
                 sb.Append("  ");
@@ -126,6 +196,7 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
                     var relFile = !string.IsNullOrEmpty(rel.Location.FilePath)
                         ? rel.Location.FilePath
                         : "<source>";
+                    
                     sb.Append(relFile);
                     sb.Append(':');
                     sb.Append(rel.Location.Line);
@@ -143,7 +214,7 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
             {
                 sb.AppendLine();
                 sb.Append("  ");
-                sb.Append(cyanPrefix(UseColor));
+                sb.Append(CyanPrefix(UseColor));
                 sb.Append("help: ");
                 sb.Append(reset);
                 sb.Append(fix.Title);
@@ -153,12 +224,9 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
         return sb.ToString();
     }
 
-    private static string cyanPrefix(bool useColor) => useColor ? CyanBold : string.Empty;
-
-    public override string FormatAll(IEnumerable<Diagnostic> diagnostics)
-    {
-        return string.Join(Environment.NewLine + Environment.NewLine, diagnostics.Select(Format));
-    }
+    private static string CyanPrefix(bool useColor) => useColor 
+        ? CyanBold 
+        : string.Empty;
 
     private string? GetSourceLine(string? filePath, int lineNumber)
     {
@@ -192,7 +260,11 @@ public class RichDiagnosticFormatter : DiagnosticFormatter
         if (string.IsNullOrEmpty(content))
             return null;
 
-        var lines = content.Split(["\r\n", "\r", "\n"], StringSplitOptions.None);
+        var lines = content.Split(
+            ["\r\n", "\r", "\n"],
+            StringSplitOptions.None
+        );
+        
         if (lineNumber <= lines.Length)
         {
             return lines[lineNumber - 1];

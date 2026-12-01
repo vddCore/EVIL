@@ -11,7 +11,7 @@ public partial class Compiler
         {
             InNewClosedScopeDo(() =>
             {
-                Chunk.DebugDatabase.DefinedOnLine = selfFnExpression.Line;
+                Chunk.DebugDatabase.DefinedAt = GetLocation(selfFnExpression);
 
                 Chunk.MarkSelfAware();
                 /* implicit `self' */ Chunk.AllocateParameter();

@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.Debugger.Dap.Messages;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Concurrency;
@@ -52,7 +53,9 @@ public sealed class DapServer
     
     private int _nextFrameId = 1;
     private int _nextVarRef = 1000;
-    private TaskCompletionSource _mainFiberExceptionHandled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource _mainFiberExceptionHandled = new(
+        TaskCreationOptions.RunContinuationsAsynchronously
+    );
 
     public DapServer(Stream input, Stream output)
     {
@@ -60,7 +63,12 @@ public sealed class DapServer
         _output = output;
     }
 
-    public DapServer(Stream input, Stream output, VirtualMachine? vm, DebuggerSession? session, Chunk? rootChunk)
+    public DapServer(
+        Stream input,
+        Stream output,
+        VirtualMachine? vm,
+        DebuggerSession? session,
+        Chunk? rootChunk)
         : this(input, output)
     {
         _vm = vm;
@@ -90,12 +98,14 @@ public sealed class DapServer
         while (_running)
         {
             var header = await ReadHeaderAsync(reader);
+            
             if (header == null)
             {
                 break;
             }
 
-            if (!header.TryGetValue("Content-Length", out var lengthStr) || !int.TryParse(lengthStr, out var contentLength))
+            if (!header.TryGetValue("Content-Length", out var lengthStr) 
+                || !int.TryParse(lengthStr, out var contentLength))
             {
                 continue;
             }
@@ -104,13 +114,20 @@ public sealed class DapServer
             var read = 0;
             while (read < contentLength)
             {
-                var n = await reader.ReadAsync(buffer, read, contentLength - read);
+                var n = await reader.ReadAsync(
+                    buffer, 
+                    read,
+                    contentLength - read
+                );
+                
                 if (n == 0) break;
                 read += n;
             }
 
             var json = new string(buffer, 0, read);
-            if (string.IsNullOrWhiteSpace(json)) continue;
+            
+            if (string.IsNullOrWhiteSpace(json)) 
+                continue;
 
             try
             {
@@ -126,13 +143,23 @@ public sealed class DapServer
             }
         }
     }
-    
+
     internal void SendOutput(string category, string output)
-        => SendMessage(new DapEvent("output", new { category, output }));
+    {
+        SendMessage(
+            new DapEvent(
+                "output", 
+                new { category, output }
+            )
+        );
+    }
 
     private static async Task<Dictionary<string, string>?> ReadHeaderAsync(StreamReader reader)
     {
-        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var headers = new Dictionary<string, string>(
+            StringComparer.OrdinalIgnoreCase
+        );
+        
         while (true)
         {
             var line = await reader.ReadLineAsync();
@@ -161,7 +188,12 @@ public sealed class DapServer
         lock (_writeLock)
         {
             message.Seq = _seq++;
-            var json = JsonSerializer.Serialize(message, message.GetType());
+            
+            var json = JsonSerializer.Serialize(
+                message, 
+                message.GetType()
+            );
+            
             var bytes = Encoding.UTF8.GetBytes(json);
             var header = $"Content-Length: {bytes.Length}\r\n\r\n";
             var headerBytes = Encoding.UTF8.GetBytes(header);
@@ -177,8 +209,19 @@ public sealed class DapServer
         _originalConsoleOut = Console.Out;
         _originalConsoleError = Console.Error;
 
-        Console.SetOut(new DapOutputTextWriter(this, "stdout"));
-        Console.SetError(new DapOutputTextWriter(this, "stderr"));
+        Console.SetOut(
+            new DapOutputTextWriter(
+                this, 
+                "stdout"
+            )
+        );
+        
+        Console.SetError(
+            new DapOutputTextWriter(
+                this,
+                "stderr"
+            )
+        );
 
         _redirectedConsoleOut = Console.Out;
         _redirectedConsoleError = Console.Error;
@@ -250,14 +293,15 @@ public sealed class DapServer
             case "launch":
             {
                 var args = req.Arguments;
-                var program = 
-                    (args.HasValue && args.Value.TryGetProperty("program", out var progProp)) 
+                
+                var program = args.HasValue 
+                           && args.Value.TryGetProperty("program", out var progProp) 
                     ? progProp.GetString() 
                     : null;
                 
-                var stopOnEntry = 
-                    (args.HasValue && args.Value.TryGetProperty("stopOnEntry", out var soeProp)) 
-                    && soeProp.GetBoolean();
+                var stopOnEntry = args.HasValue
+                               && args.Value.TryGetProperty("stopOnEntry", out var soeProp) 
+                               && soeProp.GetBoolean();
 
                 if (string.IsNullOrEmpty(program) || !File.Exists(program))
                 {
@@ -285,30 +329,41 @@ public sealed class DapServer
                 _session.OnStopped += (fiber, _, reason) =>
                 {
                     InvalidateInspectionState();
-                    SendMessage(new DapEvent("stopped", new
-                    {
-                        reason = reason switch
-                        {
-                            StopReason.Breakpoint => "breakpoint",
-                            StopReason.Step => "step",
-                            StopReason.Pause => "pause",
-                            StopReason.Exception => "exception",
-                            _ => "entry"
-                        },
-                        threadId = fiber.GetHashCode(),
-                        allThreadsStopped = true
-                    }));
+
+                    SendMessage(
+                        new DapEvent(
+                            "stopped",
+                            new
+                            {
+                                reason = reason switch
+                                {
+                                    StopReason.Breakpoint => "breakpoint",
+                                    StopReason.Step => "step",
+                                    StopReason.Pause => "pause",
+                                    StopReason.Exception => "exception",
+                                    _ => "entry"
+                                },
+                                threadId = fiber.GetHashCode(),
+                                allThreadsStopped = true
+                            }
+                        )
+                    );
                 };
 
                 _session.OnResumed += fiber =>
                 {
                     InvalidateInspectionState();
                     
-                    SendMessage(new DapEvent("continued", new
-                    {
-                        threadId = fiber.GetHashCode(),
-                        allThreadsContinued = true
-                    }));
+                    SendMessage(
+                        new DapEvent(
+                            "continued",
+                            new
+                            {
+                                threadId = fiber.GetHashCode(),
+                                allThreadsContinued = true
+                            }
+                        )
+                    );
                 };
 
                 var source = await File.ReadAllTextAsync(program);
@@ -375,7 +430,13 @@ public sealed class DapServer
                     {
                         foreach (var bpElem in bpsProp.EnumerateArray())
                         {
-                            var line = bpElem.GetProperty("line").GetInt32();
+                            var line = bpElem.GetProperty("line")
+                                             .GetInt32();
+                            
+                            var column = bpElem.TryGetProperty("column", out var colProp)
+                                ? colProp.GetInt32()
+                                : 0;
+                            
                             var cond = bpElem.TryGetProperty("condition", out var cProp) 
                                 ? cProp.GetString() 
                                 : null;
@@ -384,21 +445,37 @@ public sealed class DapServer
                                 ? hProp.GetString() 
                                 : null;
 
-                            var bpId = _session.AddBreakpoint(sourcePath, line, 0, cond, hit);
+                            var bpId = _session.AddBreakpoint(
+                                new SourceLocation(
+                                    sourcePath,
+                                    line,
+                                    column
+                                ),
+                                cond,
+                                hit
+                            );
+                            
                             var bpObj = _session.GetBreakpoints();
-                            var match = bpObj.FirstOrDefault(b => b.Id == bpId);
+                            
+                            var match = bpObj.FirstOrDefault(
+                                b => b.Id == bpId
+                            );
 
                             breakpoints.Add(new
                             {
                                 id = bpId,
                                 verified = match?.IsVerified ?? false,
-                                line = match?.Line ?? line
+                                line = match?.Location.Line ?? line
                             });
                         }
                     }
                 }
 
-                SendSuccessResponse(req, new { breakpoints });
+                SendSuccessResponse(
+                    req,
+                    new { breakpoints }
+                );
+                
                 break;
             }
 
@@ -411,6 +488,7 @@ public sealed class DapServer
             case "threads":
             {
                 var threads = new List<object>();
+                
                 if (_session != null)
                 {
                     var fibers = _session.GetFibers();
@@ -419,7 +497,9 @@ public sealed class DapServer
                         threads.Add(new
                         {
                             id = fibers[i].GetHashCode(),
-                            name = fibers[i] == _vm?.MainFiber ? "MainFiber" : $"Fiber #{i}"
+                            name = fibers[i] == _vm?.MainFiber 
+                                              ? "MainFiber" 
+                                              : $"Fiber #{i}"
                         });
                     }
                 }
@@ -430,7 +510,12 @@ public sealed class DapServer
             case "stackTrace":
             {
                 var stackFrames = new List<object>();
-                var threadId = GetArgumentInt(req.Arguments, "threadId", -1);
+                
+                var threadId = GetArgumentInt(
+                    req.Arguments,
+                    "threadId",
+                    -1
+                );
                 
                 _exceptionByThreadId.TryGetValue(
                     threadId,
@@ -438,12 +523,13 @@ public sealed class DapServer
                 );
                 
                 var hasExceptionContext = exceptionContext != null;
-                var frames = exceptionContext?.StackFrames
-                    ?? _session?.ActiveFiber?
-                                .CallStack
-                                .ToArray(skipNativeFrames: true)
-                                .OfType<ScriptStackFrame>()
-                                .ToArray() ?? [];
+                
+                var frames = exceptionContext?.StackFrames 
+                          ?? _session?.ActiveFiber?
+                                      .CallStack
+                                      .ToArray(skipNativeFrames: true)
+                                      .OfType<ScriptStackFrame>()
+                                      .ToArray() ?? [];
 
                 foreach (var ssf in frames)
                 {
@@ -461,7 +547,11 @@ public sealed class DapServer
                         ? $"0x{ip:X4}"
                         : $"0x{((ulong)(uint)chunkId << 32) | (uint)ip:X8}";
                     
-                    var line = ssf.Chunk.DebugDatabase.GetLineForIP(ip);
+                    var location = ssf.Chunk.DebugDatabase.GetLocationForIP(ip);
+                    
+                    var sourcePath = string.IsNullOrEmpty(location.FilePath)
+                        ? ssf.Chunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty
+                        : location.FilePath;
                     
                     stackFrames.Add(new
                     {
@@ -469,22 +559,34 @@ public sealed class DapServer
                         name = ssf.Chunk.Name ?? "<anonymous>",
                         source = new
                         {
-                            name = Path.GetFileName(ssf.Chunk.DebugDatabase.DefinedInFile),
-                            path = ssf.Chunk.DebugDatabase.DefinedInFile
+                            name = Path.GetFileName(sourcePath),
+                            path = sourcePath
                         },
-                        line = line > 0 ? line : 1,
-                        column = 1,
+                        line = location.Line > 0 ? location.Line : 1,
+                        column = location.Column > 0 ? location.Column : 1,
                         instructionPointerReference = addr
                     });
                 }
 
-                SendSuccessResponse(req, new { stackFrames, totalFrames = stackFrames.Count });
+                SendSuccessResponse(
+                    req, 
+                    new
+                    {
+                        stackFrames, 
+                        totalFrames = stackFrames.Count
+                    }
+                );
+                
                 break;
             }
 
             case "exceptionInfo":
             {
-                var threadId = GetArgumentInt(req.Arguments, "threadId", -1);
+                var threadId = GetArgumentInt(
+                    req.Arguments,
+                    "threadId",
+                    -1
+                );
                 
                 if (_exceptionByThreadId.TryGetValue(threadId, out var exceptionContext))
                 {
@@ -510,10 +612,13 @@ public sealed class DapServer
 
             case "scopes":
             {
-                var frameId = req.Arguments?.GetProperty("frameId").GetInt32() ?? 0;
+                var frameId = req.Arguments?
+                                 .GetProperty("frameId")
+                                 .GetInt32() ?? 0;
+                
                 var scopes = new List<object>();
-
                 var session = _session;
+                
                 if (_frameLookup.TryGetValue(frameId, out var ssf) && session != null)
                 {
                     var upvalues = session.GetFrameUpvalues(ssf);
@@ -521,7 +626,11 @@ public sealed class DapServer
                     var localsRef = RegisterVariableReference(
                         VariableContainer.ForScope(
                             () => [..session.GetFrameLocals(ssf)],
-                            (name, value) => session.TrySetFrameLocal(ssf, name, value),
+                            (name, value) => session.TrySetFrameLocal(
+                                ssf,
+                                name,
+                                value
+                            ),
                             ssf
                         )
                     );
@@ -529,7 +638,11 @@ public sealed class DapServer
                     var argsRef = RegisterVariableReference(
                         VariableContainer.ForScope(
                             () => [..session.GetFrameArguments(ssf)],
-                            (name, value) => session.TrySetFrameArgument(ssf, name, value),
+                            (name, value) => session.TrySetFrameArgument(
+                                ssf,
+                                name,
+                                value
+                            ),
                             ssf
                         )
                     );
@@ -552,11 +665,20 @@ public sealed class DapServer
                     {
                         var upvaluesRef = RegisterVariableReference(
                             VariableContainer.ForScope(
-                                () => GetFrameUpvalueVariables(ssf, upvalues),
-                                (name, value) => TrySetFrameUpvalue(ssf, upvalues, name, value),
+                                () => GetFrameUpvalueVariables(
+                                    ssf,
+                                    upvalues
+                                ),
+                                (name, value) => TrySetFrameUpvalue(
+                                    ssf,
+                                    upvalues,
+                                    name,
+                                    value
+                                ),
                                 ssf
                             )
                         );
+                        
                         scopes.Add(new
                         {
                             name = "Upvalues",
@@ -566,11 +688,14 @@ public sealed class DapServer
                     }
 
                     var globals = session.VirtualMachine.Global;
-                    
                     var globalsRef = RegisterVariableReference(
                         VariableContainer.ForScope(
                             () => GetGlobalVariables(globals),
-                            (name, value) => TrySetGlobalVariable(globals, name, value),
+                            (name, value) => TrySetGlobalVariable(
+                                globals,
+                                name,
+                                value
+                            ),
                             ssf
                         )
                     );
@@ -584,13 +709,19 @@ public sealed class DapServer
                     });
                 }
 
-                SendSuccessResponse(req, new { scopes });
+                SendSuccessResponse(
+                    req,
+                    new { scopes }
+                );
+                
                 break;
             }
 
             case "variables":
             {
-                var varRef = req.Arguments?.GetProperty("variablesReference").GetInt32() ?? 0;
+                var varRef = req.Arguments?
+                                .GetProperty("variablesReference")
+                                .GetInt32() ?? 0;
                 
                 var start = GetArgumentInt(
                     req.Arguments,
@@ -810,13 +941,29 @@ public sealed class DapServer
                     out var resProp
                 ) || resProp.GetBoolean();
 
-                if (!TryResolveMemoryLocation(memoryRef, out var targetChunk, out var baseOffset, out var chunkId) || targetChunk == null)
+                var refResolvable = TryResolveMemoryLocation(
+                    memoryRef,
+                    out var targetChunk,
+                    out var baseOffset,
+                    out var chunkId
+                );
+                
+                if (!refResolvable || targetChunk == null)
                 {
-                    SendErrorResponse(req.Seq, req.Command, $"Unable to resolve memory reference '{memoryRef}'.");
+                    SendErrorResponse(
+                        req.Seq,
+                        req.Command,
+                        $"Unable to resolve memory reference '{memoryRef}'."
+                    );
+                    
                     break;
                 }
 
-                var effectiveAddress = Math.Max(0, baseOffset + byteOffset);
+                var effectiveAddress = Math.Max(
+                    0,
+                    baseOffset + byteOffset
+                );
+                
                 var disasm = targetChunk.Disassemble();
                 var instructions = disasm.Instructions;
                 var startIdx = disasm.IndexOf(effectiveAddress);
@@ -841,7 +988,14 @@ public sealed class DapServer
                 startIdx += instructionOffset;
                 
                 var clampedStart = Math.Max(0, startIdx);
-                var takeCount = Math.Max(0, Math.Min(instructionCount, instructions.Count - clampedStart));
+                
+                var takeCount = Math.Max(
+                    0,
+                    Math.Min(
+                        instructionCount, 
+                        instructions.Count - clampedStart
+                    )
+                );
 
                 var result = new List<DisassembledInstructionDto>(takeCount);
                 for (var i = clampedStart; i < clampedStart + takeCount; i++)
@@ -885,22 +1039,36 @@ public sealed class DapServer
                     int? endLine = null;
                     int? endColumn = null;
 
-                    var sourceFile = targetChunk.DebugDatabase.DefinedInFile;
-                    
+                    var sourceLocation = inst.Location;
+
                     if (inst.Statement != null)
                     {
-                        line = inst.Statement.Line;
-                        column = inst.Statement.Column;
-                        endLine = inst.Statement.EndLine;
-                        endColumn = inst.Statement.EndColumn;
+                        sourceLocation = inst.Statement.Location;
+                        line = sourceLocation.Line;
+                        column = sourceLocation.Column;
+                        endLine = sourceLocation.EndLine;
+                        endColumn = sourceLocation.EndColumn;
                     }
-                    else if (inst.Line > 0)
+                    else if (sourceLocation.Line > 0)
                     {
-                        line = inst.Line;
-                        column = 1;
-                        endLine = inst.Line;
-                        endColumn = 1;
+                        line = sourceLocation.Line;
+                        
+                        column = sourceLocation.Column > 0 
+                            ? sourceLocation.Column 
+                            : 1;
+                        
+                        endLine = sourceLocation.EndLine > 0
+                            ? sourceLocation.EndLine
+                            : sourceLocation.Line;
+                        
+                        endColumn = sourceLocation.EndColumn > 0
+                            ? sourceLocation.EndColumn
+                            : column;
                     }
+
+                    var sourceFile = string.IsNullOrEmpty(sourceLocation.FilePath)
+                        ? targetChunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty
+                        : sourceLocation.FilePath;
 
                     if (!string.IsNullOrEmpty(sourceFile) && line > 0)
                     {

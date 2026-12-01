@@ -32,8 +32,8 @@ public abstract class LexerTestBase
     protected void ExpectLocated(Token token, int line, int column)
     {
         CurrentToken.ShouldBe(token);
-        CurrentToken.Line.ShouldBe(line);
-        CurrentToken.Column.ShouldBe(column);
+        CurrentToken.Location.Line.ShouldBe(line);
+        CurrentToken.Location.Column.ShouldBe(column);
         _lexer.NextToken();
     }
 }

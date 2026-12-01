@@ -11,7 +11,6 @@ public sealed class ExpressionStatement : Statement
         Expression = expression;
         Reparent(Expression);
 
-        Line = Expression.Line;
-        Column = Expression.Column;
+        Location = Expression.Location;
     }
 }

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.SVM.Debugger.Utilities;
+using EVIL.Core.Diagnostics;
 using EVIL.SVM.Debugger;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.VM.VIK.TypeSystem;
@@ -36,7 +37,7 @@ public class FrameInspectionTests
         DynamicValue evalResult1 = DynamicValue.Nil;
         DynamicValue evalResult2 = DynamicValue.Nil;
 
-        session.AddBreakpoint("test_eval.vil", 4);
+        session.AddBreakpoint(new SourceLocation("test_eval.vil", 4, 0));
         session.OnStopped += (_, frame, _) =>
         {
             evalResult1 = session.EvaluateInFrame(frame, "x + y");
@@ -73,7 +74,7 @@ public class FrameInspectionTests
 
         var chunk = compiler.Compile(source, "test_mutate.vil");
 
-        session.AddBreakpoint("test_mutate.vil", 4);
+        session.AddBreakpoint(new SourceLocation("test_mutate.vil", 4, 0));
         session.OnStopped += (_, frame, _) =>
         {
             session.SetFrameLocal(frame, "multiplier", new DynamicValue(5));
@@ -118,10 +119,10 @@ public class FrameInspectionTests
         var chunk = compiler.Compile(source, "loop_locals.vil");
         var localsAtStops = new List<IReadOnlyDictionary<string, DynamicValue>>();
 
-        session.AddBreakpoint("loop_locals.vil", 3);
-        session.AddBreakpoint("loop_locals.vil", 6);
-        session.AddBreakpoint("loop_locals.vil", 10);
-        session.AddBreakpoint("loop_locals.vil", 15);
+        session.AddBreakpoint(new SourceLocation("loop_locals.vil", 3, 0));
+        session.AddBreakpoint(new SourceLocation("loop_locals.vil", 6, 0));
+        session.AddBreakpoint(new SourceLocation("loop_locals.vil", 10, 0));
+        session.AddBreakpoint(new SourceLocation("loop_locals.vil", 15, 0));
         session.OnStopped += (_, frame, _) =>
         {
             localsAtStops.Add(session.GetFrameLocals(frame));
@@ -167,7 +168,7 @@ public class FrameInspectionTests
         IReadOnlyDictionary<string, DynamicValue>? localsAtStop = null;
         var canSetTemporaryLocal = true;
 
-        session.AddBreakpoint("temporary_locals.vil", 4);
+        session.AddBreakpoint(new SourceLocation("temporary_locals.vil", 4, 0));
         session.OnExceptionThrown += (_, _) => session.Continue();
         session.OnStopped += (_, frame, _) =>
         {

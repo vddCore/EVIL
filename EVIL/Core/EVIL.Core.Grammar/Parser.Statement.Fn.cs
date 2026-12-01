@@ -1,5 +1,6 @@
 ﻿namespace EVIL.Core.Grammar;
 
+using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Expressions;
 using EVIL.Core.Grammar.AST.Miscellaneous;
@@ -17,25 +18,25 @@ public partial class Parser
             attributeList = AttributeList();
         }
 
-        var (line, col) = (-1, -1);
+        var location = SourceLocation.None;
         var isLocalDefinition = false;
         if (CurrentToken == Token.Loc)
         {
-            (line, col) = Match(Token.Loc);
+            location = Match(Token.Loc);
             isLocalDefinition = true;
                 
             Match(Token.Fn);
         }
         else
         {
-            (line, col) = Match(Token.Fn);
+            location = Match(Token.Fn);
         }
 
         if (_functionDescent > 0 && !isLocalDefinition)
         {
             throw new ParserException(
                 "Global function definitions may only appear outside of any other functions.",
-                (line, col)
+                location
             );
         }
 
@@ -45,13 +46,14 @@ public partial class Parser
 
         switch (CurrentToken.Type)
         {
-            case TokenType.Identifier when _lexer.PeekToken(1).Type == TokenType.Dot:
+            case TokenType.Identifier 
+            when _lexer.PeekToken(1).Type == TokenType.Dot:
             {
                 if (!isLocalDefinition)
                 {
                     throw new ParserException(
                         "`loc' specifier is required for indexed function definitions.",
-                        (line, col)
+                        location
                     );
                 }
                     
@@ -59,19 +61,28 @@ public partial class Parser
                     
                 while (CurrentToken.Type == TokenType.Dot)
                 {
-                    expression = IndexerExpression(expression, true);
+                    expression = IndexerExpression(
+                        expression,
+                        true
+                    );
                 }
 
                 primaryTarget = expression;
                 break;
             }
+
             case TokenType.Identifier:
+            {
                 primaryTarget = Identifier();
                 break;
+            }
+
             case TokenType.Self:
+            {
                 primaryTarget = SelfExpression();
                 isSelfTargeting = true;
                 break;
+            }
         }
 
         if (isSelfTargeting || CurrentToken.Type == TokenType.DoubleColon)
@@ -82,7 +93,7 @@ public partial class Parser
             {
                 throw new ParserException(
                     "`loc' specifier is required for targeted function definitions.",
-                    (line, col)
+                    location
                 );
             }
                 
@@ -98,18 +109,23 @@ public partial class Parser
         Statement statement;
         if (CurrentToken == Token.LBrace)
         {
-            statement = FunctionDescent(BlockStatement);
+            statement = FunctionDescent(
+                BlockStatement
+            );
         }
         else if (CurrentToken == Token.RightArrow)
         {
-            statement = FunctionDescent(ExpressionBodyStatement);
+            statement = FunctionDescent(
+                ExpressionBodyStatement
+            );
+            
             Match(Token.Semicolon);
         }
         else
         {
             throw new ParserException(
                 $"Expected '{{' or '->', found '{CurrentToken.Value}',",
-                (_lexer.State.Line, _lexer.State.Column)
+                _lexer.State.Location with { FilePath = FilePath }
             );
         }
 
@@ -123,16 +139,18 @@ public partial class Parser
                     parameterList,
                     statement,
                     isLocalDefinition
-                ) { Line = line, Column = col },
+                ) { Location = location },
+                
                 IndexerExpression indexerExpression => new FnIndexedStatement(
                     indexerExpression, 
                     attributeList,
                     parameterList,
                     statement
-                ) { Line = line, Column = col },
+                ) { Location = location },
+                
                 _ => throw new ParserException(
                     $"Found an unsupported primary target node {primaryTarget!.GetType().FullName}",
-                    (line, col)
+                    location
                 )
             };
         }
@@ -144,7 +162,7 @@ public partial class Parser
                 attributeList,
                 parameterList,
                 statement
-            ) { Line = line, Column = col };
+            ) { Location = location };
         }
     }
 }

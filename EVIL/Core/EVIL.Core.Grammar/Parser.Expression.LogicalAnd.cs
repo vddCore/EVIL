@@ -13,10 +13,13 @@ public partial class Parser
 
         while (token.Type == TokenType.LogicalAnd)
         {
-            var (line, col) = Match(Token.LogicalAnd);
-                
-            node = new BinaryExpression(node, InclusiveOrExpression(), BinaryOperationType.LogicalAnd)
-                { Line = line, Column = col };
+            var location = Match(Token.LogicalAnd);
+            
+            node = new BinaryExpression(
+                node,
+                InclusiveOrExpression(),
+                BinaryOperationType.LogicalAnd
+            ) { Location = location };
 
             token = CurrentToken;
         }

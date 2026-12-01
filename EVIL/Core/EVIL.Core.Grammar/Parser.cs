@@ -52,14 +52,14 @@ public partial class Parser
     }
 
     public Expression ParseExpression(string expressionSource)
-        => ParseExpression(expressionSource, 1, 1);
+        => ParseExpression(expressionSource, new SourceLocation(FilePath, 1, 1));
 
-    private Expression ParseExpression(string expressionSource, int line, int column)
+    private Expression ParseExpression(string expressionSource, SourceLocation location)
     {
         _functionDescent = 0;
         _loopDescent = 0;
         _ternaryDepth = 0;
-        _lexer.LoadSource(expressionSource, line, column);
+        _lexer.LoadSource(expressionSource, location);
 
         var expression = AssignmentExpression();
         Match(Token.EOF);
@@ -67,7 +67,7 @@ public partial class Parser
         return expression;
     }
 
-    private Expression ParseInterpolatedExpression(string expressionSource, int line, int column)
+    private Expression ParseInterpolatedExpression(string expressionSource, SourceLocation location)
     {
         var parser = new Parser(DiagnosticSink, FilePath)
         {
@@ -76,13 +76,13 @@ public partial class Parser
 
         try
         {
-            return parser.ParseExpression(expressionSource, line, column);
+            return parser.ParseExpression(expressionSource, location);
         }
         catch (ParserException exception) when (FilePath != null && exception.Location.FilePath == null)
         {
             throw new ParserException(
                 exception.Message,
-                new SourceLocation(FilePath, exception.Line, exception.Column)
+                exception.Location with { FilePath = FilePath }
             );
         }
     }
@@ -132,9 +132,7 @@ public partial class Parser
 
     private void ReportParserException(ParserException pe)
     {
-        var loc = pe.Location.HasLocation 
-            ? pe.Location 
-            : new SourceLocation(FilePath, pe.Line, pe.Column);
+        var loc = pe.Location with { FilePath = FilePath ?? pe.Location.FilePath };
 
         DiagnosticSink?.Report(
             CompilerDiagnostics.SyntaxError.Create(loc, pe.Message)
@@ -143,9 +141,7 @@ public partial class Parser
 
     private void ReportLexerException(LexerException le)
     {
-        var loc = le.Location.HasLocation 
-            ? le.Location 
-            : new SourceLocation(FilePath, le.Line, le.Column);
+        var loc = le.Location with { FilePath = FilePath ?? le.Location.FilePath };
 
         DiagnosticSink?.Report(
             CompilerDiagnostics.LexicalError.Create(loc, le.Message)
@@ -170,10 +166,12 @@ public partial class Parser
         return ret;
     }
 
-    private (int, int) Match(Token token, string? customErrorMessage = null)
+    private SourceLocation Match(Token token, string? customErrorMessage = null)
     {
-        var line = CurrentToken.Line;
-        var column = CurrentToken.Column;
+        var location = CurrentToken.Location with
+        {
+            FilePath = FilePath ?? CurrentToken.Location.FilePath
+        };
 
         if (CurrentToken.Type != token.Type)
         {
@@ -202,20 +200,45 @@ public partial class Parser
                 
             throw new ParserException(
                 customErrorMessage,
-                new SourceLocation(FilePath, line, column)
+                location
             );
         }
 
         _lexer.NextToken();
-        return (line, column);
+        
+        return location;
     }
 
     private static string WithArticle(string word)
     {
-        var result = word.ToLower();
+        var result = word.ToLowerInvariant();
 
         return "aeiou".Contains(result[0])
             ? $"an {result}"
             : $"a {result}";
+    }
+
+    private static T WithSourceRange<T>(T node, Token startToken, Token endToken) where T : AstNode
+    {
+        var startLocation = startToken.Location;
+        var endLocation = endToken.Location;
+        
+        node.Location = new SourceLocation(
+            startLocation.FilePath ?? endLocation.FilePath,
+            startLocation.Line,
+            startLocation.Column,
+            endLocation.EndLine,
+            endLocation.EndColumn,
+            startLocation.Offset,
+            endLocation.Offset + endLocation.Length - startLocation.Offset
+        );
+        
+        return node;
+    }
+
+    private static T WithSourceRange<T>(T node, SourceLocation location) where T : AstNode
+    {
+        node.Location = location;
+        return node;
     }
 }

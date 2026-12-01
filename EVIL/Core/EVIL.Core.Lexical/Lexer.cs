@@ -42,16 +42,31 @@ public class Lexer
     }
 
     public void LoadSource(string source)
-        => LoadSource(source, 1, 1);
+    {
+        LoadSource(
+            source, 
+            new SourceLocation(
+                FilePath,
+                1,
+                1
+            )
+        );
+    }
 
-    public void LoadSource(string source, int line, int column)
+    public void LoadSource(string source, SourceLocation initialLocation)
     {
         ArgumentNullException.ThrowIfNull(source);
 
         _sourceCode = source;
+        
         State.Reset();
-        State.Line = line;
-        State.Column = column;
+        State.Location = initialLocation with
+        {
+            FilePath = initialLocation.FilePath ?? FilePath,
+            EndLine = initialLocation.Line,
+            EndColumn = initialLocation.Column,
+            Length = 0
+        };
 
         if (_sourceCode.Length != 0)
         {
@@ -70,358 +85,410 @@ public class Lexer
             SkipWhitespace();
 
             State.PreviousToken = State.CurrentToken;
-            var (line, col) = (State.Line, State.Column);
+            var startLocation = State.Location;
 
             switch (State.Character)
             {
-                case '.' when Peek() == '.' && Peek(2) == '.' && Peek(3) == '?':
+                case '.'
+                when Peek() == '.' && Peek(2) == '.' && Peek(3) == '?':
                     Advance(3);
-                    State.CurrentToken = Token.SafeSpread with { Line = line, Column = col };
+                    State.CurrentToken = Token.SafeSpread with { Location = startLocation };
                     break;
 
-                case '.' when Peek() == '.' && Peek(2) == '.':
+                case '.'
+                when Peek() == '.' && Peek(2) == '.':
                     Advance(2);
-                    State.CurrentToken = Token.Ellipsis with { Line = line, Column = col };
+                    State.CurrentToken = Token.Ellipsis with { Location = startLocation };
                     break;
 
-                case '.' when Peek() == '.':
+                case '.'
+                when Peek() == '.':
                     Advance();
-                    State.CurrentToken = Token.Range with { Line = line, Column = col };
+                    State.CurrentToken = Token.Range with { Location = startLocation };
                     break;
                 
-                case '-' when Peek() == '>':
+                case '-'
+                when Peek() == '>':
                     Advance();
-                    State.CurrentToken = Token.RightArrow with { Line = line, Column = col };
+                    State.CurrentToken = Token.RightArrow with { Location = startLocation };
                     break;
                 
-                case '-' when Peek() == '-':
+                case '-'
+                when Peek() == '-':
                     Advance();
-                    State.CurrentToken = Token.Decrement with { Line = line, Column = col };
+                    State.CurrentToken = Token.Decrement with { Location = startLocation };
                     break;
                 
-                case '-' when Peek() == '=':
+                case '-' 
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.AssignSubtract with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignSubtract with { Location = startLocation };
                     break;
                 
                 case '-':
-                    State.CurrentToken = Token.Minus with { Line = line, Column = col };
+                    State.CurrentToken = Token.Minus with { Location = startLocation };
                     break;
                 
-                case '.' when char.IsDigit(Peek()):
-                    State.CurrentToken = GetDecimalNumber() with { Line = line, Column = col };
+                case '.' 
+                when char.IsDigit(Peek()):
+                    State.CurrentToken = WithSourceRange(GetDecimalNumber(), startLocation);
                     return;
                 
                 case '.':
-                    State.CurrentToken = Token.Dot with { Line = line, Column = col };
+                    State.CurrentToken = Token.Dot with { Location = startLocation };
                     break;
                 
-                case '+' when Peek() == '+':
+                case '+' 
+                when Peek() == '+':
                     Advance();
-                    State.CurrentToken = Token.Increment with { Line = line, Column = col };
+                    State.CurrentToken = Token.Increment with { Location = startLocation };
                     break;
                 
-                case '+' when Peek() == '=':
+                case '+' 
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.AssignAdd with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignAdd with { Location = startLocation };
                     break;
                 
                 case '+':
-                    State.CurrentToken = Token.Plus with { Line = line, Column = col };
+                    State.CurrentToken = Token.Plus with { Location = startLocation };
                     break;
                 
-                case '*' when Peek() == '=':
+                case '*' 
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.AssignMultiply with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignMultiply with { Location = startLocation };
                     break;
                 
                 case '*':
-                    State.CurrentToken = Token.Asterisk with { Line = line, Column = col };
+                    State.CurrentToken = Token.Asterisk with { Location = startLocation };
                     break;
                 
-                case '/' when Peek() == '/':
+                case '/' 
+                when Peek() == '/':
+                {
                     SkipLineComment();
 
-                    Advance();
+                    if (State.Character != '\0')
+                        Advance();
+                    
                     continue;
-
-                case '/' when Peek() == '*':
+                }
+                
+                case '/' 
+                when Peek() == '*':
                     SkipBlockComment();
 
-                    Advance();
+                    if (State.Character != '\0')
+                        Advance();
+                    
                     continue;
 
-                case '/' when Peek() == '=':
+                case '/' 
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.AssignDivide with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignDivide with { Location = startLocation };
                     break;
                 
                 case '/':
-                    State.CurrentToken = Token.Slash with { Line = line, Column = col };
+                    State.CurrentToken = Token.Slash with { Location = startLocation };
                     break;
                 
-                case '?' when Peek() == '?' && Peek(2) == '=':
+                case '?' 
+                when Peek() == '?' && Peek(2) == '=':
                     Advance();
                     Advance();
-                    State.CurrentToken = Token.AssignCoalesce with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignCoalesce with { Location = startLocation };
                     break;
                 
-                case '?' when Peek() == '?':
+                case '?'
+                when Peek() == '?':
                     Advance();
-                    State.CurrentToken = Token.DoubleQuestionMark with { Line = line, Column = col };
+                    State.CurrentToken = Token.DoubleQuestionMark with { Location = startLocation };
                     break;
                 
-                case '?' when Peek() == '.':
+                case '?'
+                when Peek() == '.':
                     Advance();
-                    State.CurrentToken = Token.Elvis with { Line = line, Column = col };
+                    State.CurrentToken = Token.Elvis with { Location = startLocation };
                     break;
                 
-                case '?' when Peek() == '[':
+                case '?'
+                when Peek() == '[':
                     Advance();
-                    State.CurrentToken = Token.ElvisArray with { Line = line, Column = col };
+                    State.CurrentToken = Token.ElvisArray with { Location = startLocation };
                     break;
                 
-                case '?' when Peek() == ':':
+                case '?'
+                when Peek() == ':':
                     Advance();
-                    State.CurrentToken = Token.SafeColon with { Line = line, Column = col };
+                    State.CurrentToken = Token.SafeColon with { Location = startLocation };
                     break;
                 
-                case '?' when Peek() == '(':
+                case '?'
+                when Peek() == '(':
                     Advance();
-                    State.CurrentToken = Token.ElvisInvocation with { Line = line, Column = col };
+                    State.CurrentToken = Token.ElvisInvocation with { Location = startLocation };
                     break;
                 
                 case '?':
-                    State.CurrentToken = Token.QuestionMark with { Line = line, Column = col };
+                    State.CurrentToken = Token.QuestionMark with { Location = startLocation };
                     break;
                 
-                case '%' when Peek() == '=':
+                case '%' 
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.AssignModulo with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignModulo with { Location = startLocation };
                     break;
                 
                 case '%':
-                    State.CurrentToken = Token.Modulo with { Line = line, Column = col };
+                    State.CurrentToken = Token.Modulo with { Location = startLocation };
                     break;
                 
-                case '=' when Peek() == '>':
+                case '=' 
+                when Peek() == '>':
                     Advance();
-                    State.CurrentToken = Token.Associate with { Line = line, Column = col };
+                    State.CurrentToken = Token.Associate with { Location = startLocation };
                     break;
                 
-                case '=' when Peek() == '=':
+                case '='
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.Equal with { Line = line, Column = col };
+                    State.CurrentToken = Token.Equal with { Location = startLocation };
                     break;
                 
                 case '=':
-                    State.CurrentToken = Token.Assign with { Line = line, Column = col };
+                    State.CurrentToken = Token.Assign with { Location = startLocation };
                     break;
                 
-                case '<' when Peek() == '=' && Peek(2) == '=' && Peek(3) == '>':
+                case '<' 
+                when Peek() == '=' && Peek(2) == '=' && Peek(3) == '>':
                     Advance(3);
-                    State.CurrentToken = Token.DeepEqual with { Line = line, Column = col };
+                    State.CurrentToken = Token.DeepEqual with { Location = startLocation };
                     break;
                 
-                case '<' when Peek() == '!' && Peek(2) == '=' && Peek(3) == '>':
+                case '<' 
+                when Peek() == '!' && Peek(2) == '=' && Peek(3) == '>':
                     Advance(3);
-                    State.CurrentToken = Token.DeepNotEqual with { Line = line, Column = col };
+                    State.CurrentToken = Token.DeepNotEqual with { Location = startLocation };
                     break;
 
-                case '<' when Peek() == '-':
+                case '<' 
+                when Peek() == '-':
                 {
                     var hasTrailingMinus = Peek(2) == '-';
                     Advance();
-                    State.CurrentToken = Token.LeftArrow with { Line = line, Column = col };
-                    State.CurrentToken.SetTag("HasTrailingMinus", hasTrailingMinus);
+                    
+                    State.CurrentToken = Token.LeftArrow with { Location = startLocation };
+                    State.CurrentToken.SetTag(
+                        "HasTrailingMinus",
+                        hasTrailingMinus
+                    );
+                    
                     break;
                 }
                 
-                case '<' when Peek() == '=':
+                case '<'
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.LessThanOrEqual with { Line = line, Column = col };
+                    State.CurrentToken = Token.LessThanOrEqual with { Location = startLocation };
                     break;
                 
-                case '<' when Peek() == '<':
+                case '<'
+                when Peek() == '<':
                 {
                     Advance();
+                    
                     if (Peek() == '=')
                     {
                         Advance();
-                        State.CurrentToken = Token.AssignShiftLeft with { Line = line, Column = col };
+                        State.CurrentToken = Token.AssignShiftLeft with { Location = startLocation };
                     }
                     else
                     {
-                        State.CurrentToken = Token.ShiftLeft with { Line = line, Column = col };
+                        State.CurrentToken = Token.ShiftLeft with { Location = startLocation };
                     }
 
                     break;
                 }
                 
                 case '<':
-                    State.CurrentToken = Token.LessThan with { Line = line, Column = col };
+                    State.CurrentToken = Token.LessThan with { Location = startLocation };
                     break;
                 
-                case '>' when Peek() == '=':
+                case '>'
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.GreaterThanOrEqual with { Line = line, Column = col };
+                    State.CurrentToken = Token.GreaterThanOrEqual with { Location = startLocation };
                     break;
                 
-                case '>' when Peek() == '>':
+                case '>'
+                when Peek() == '>':
                 {
                     Advance();
                     if (Peek() == '=')
                     {
                         Advance();
-                        State.CurrentToken = Token.AssignShiftRight with { Line = line, Column = col };
+                        State.CurrentToken = Token.AssignShiftRight with { Location = startLocation };
                     }
                     else
                     {
-                        State.CurrentToken = Token.ShiftRight with { Line = line, Column = col };
+                        State.CurrentToken = Token.ShiftRight with { Location = startLocation };
                     }
 
                     break;
                 }
                 
                 case '>':
-                    State.CurrentToken = Token.GreaterThan with { Line = line, Column = col };
+                    State.CurrentToken = Token.GreaterThan with { Location = startLocation };
                     break;
                 
-                case '&' when Peek() == '&':
+                case '&' 
+                when Peek() == '&':
                     Advance();
-                    State.CurrentToken = Token.LogicalAnd with { Line = line, Column = col };
+                    State.CurrentToken = Token.LogicalAnd with { Location = startLocation };
                     break;
                 
-                case '&' when Peek() == '=':
+                case '&' 
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.AssignBitwiseAnd with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignBitwiseAnd with { Location = startLocation };
                     break;
                 
                 case '&':
-                    State.CurrentToken = Token.BitwiseAnd with { Line = line, Column = col };
+                    State.CurrentToken = Token.BitwiseAnd with { Location = startLocation };
                     break;
                 
-                case '|' when Peek() == '|':
+                case '|' 
+                when Peek() == '|':
                     Advance();
-                    State.CurrentToken = Token.LogicalOr with { Line = line, Column = col };
+                    State.CurrentToken = Token.LogicalOr with { Location = startLocation };
                     break;
                 
-                case '|' when Peek() == '=':
+                case '|'
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.AssignBitwiseOr with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignBitwiseOr with { Location = startLocation };
                     break;
                 
                 case '|':
-                    State.CurrentToken = Token.BitwiseOr with { Line = line, Column = col };
+                    State.CurrentToken = Token.BitwiseOr with { Location = startLocation };
                     break;
                 
-                case '^' when Peek() == '=':
+                case '^'
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.AssignBitwiseXor with { Line = line, Column = col };
+                    State.CurrentToken = Token.AssignBitwiseXor with { Location = startLocation };
                     break;
                 
                 case '^':
-                    State.CurrentToken = Token.BitwiseXor with { Line = line, Column = col };
+                    State.CurrentToken = Token.BitwiseXor with { Location = startLocation };
                     break;
                 
                 case '~':
-                    State.CurrentToken = Token.BitwiseNot with { Line = line, Column = col };
+                    State.CurrentToken = Token.BitwiseNot with { Location = startLocation };
                     break;
                 
                 case ',':
-                    State.CurrentToken = Token.Comma with { Line = line, Column = col };
+                    State.CurrentToken = Token.Comma with { Location = startLocation };
                     break;
                 
-                case ':' when Peek() == ':':
+                case ':'
+                when Peek() == ':':
                     Advance();
-                    State.CurrentToken = Token.DoubleColon with { Line = line, Column = col };
+                    State.CurrentToken = Token.DoubleColon with { Location = startLocation };
                     break;
                 
                 case ':':
-                    State.CurrentToken = Token.Colon with { Line = line, Column = col };
+                    State.CurrentToken = Token.Colon with { Location = startLocation };
                     break;
                 
                 case ';':
-                    State.CurrentToken = Token.Semicolon with { Line = line, Column = col };
+                    State.CurrentToken = Token.Semicolon with { Location = startLocation };
                     break;
                 
                 case '(':
-                    State.CurrentToken = Token.LParenthesis with { Line = line, Column = col };
+                    State.CurrentToken = Token.LParenthesis with { Location = startLocation };
                     break;
                 
                 case ')':
-                    State.CurrentToken = Token.RParenthesis with { Line = line, Column = col };
+                    State.CurrentToken = Token.RParenthesis with { Location = startLocation };
                     break;
                 
-                case '!' when Peek() == 'i' && Peek(2) == 'n' && !IsLegalIdentifierCharacter(Peek(3)):
+                case '!' 
+                when Peek() == 'i' && Peek(2) == 'n' && !IsLegalIdentifierCharacter(Peek(3)):
                     Advance(2);
-                    State.CurrentToken = Token.NotIn with { Line = line, Column = col };
+                    State.CurrentToken = Token.NotIn with { Location = startLocation };
                     break;
                 
-                case '!' when Peek() == 'i' && Peek(2) == 's' && !IsLegalIdentifierCharacter(Peek(3)):
+                case '!'
+                when Peek() == 'i' && Peek(2) == 's' && !IsLegalIdentifierCharacter(Peek(3)):
                     Advance(2);
-                    State.CurrentToken = Token.IsNot with { Line = line, Column = col };
+                    State.CurrentToken = Token.IsNot with { Location = startLocation };
                     break;
                 
-                case '!' when Peek() == '=':
+                case '!'
+                when Peek() == '=':
                     Advance();
-                    State.CurrentToken = Token.NotEqual with { Line = line, Column = col };
+                    State.CurrentToken = Token.NotEqual with { Location = startLocation };
                     break;
                 
                 case '!':
-                    State.CurrentToken = Token.LogicalNot with { Line = line, Column = col };
+                    State.CurrentToken = Token.LogicalNot with { Location = startLocation };
                     break;
                 
                 case '[':
-                    State.CurrentToken = Token.LBracket with { Line = line, Column = col };
+                    State.CurrentToken = Token.LBracket with { Location = startLocation };
                     break;
                 
                 case ']':
-                    State.CurrentToken = Token.RBracket with { Line = line, Column = col };
+                    State.CurrentToken = Token.RBracket with { Location = startLocation };
                     break;
                 
                 case '{':
-                    State.CurrentToken = Token.LBrace with { Line = line, Column = col };
+                    State.CurrentToken = Token.LBrace with { Location = startLocation };
                     break;
                 
                 case '}':
-                    State.CurrentToken = Token.RBrace with { Line = line, Column = col };
+                    State.CurrentToken = Token.RBrace with { Location = startLocation };
                     break;
                 
                 case (char)0:
-                    State.CurrentToken = Token.EOF with { Line = line, Column = col };
+                    State.CurrentToken = Token.EOF with { Location = startLocation };
                     break;
                 
                 case '"':
                 case '\'':
-                    State.CurrentToken = GetString() with { Line = line, Column = col };
+                    State.CurrentToken = GetString() with { Location = startLocation };
                     break;
                 
-                case '#' when Peek() == '[':
+                case '#'
+                when Peek() == '[':
                     Advance();
-                    State.CurrentToken = Token.AttributeList with { Line = line, Column = col };
+                    State.CurrentToken = Token.AttributeList with { Location = startLocation };
                     break;
                 
                 case '#':
-                    State.CurrentToken = Token.Length with { Line = line, Column = col };
+                    State.CurrentToken = Token.Length with { Location = startLocation };
                     break;
                 
                 case '@':
-                    State.CurrentToken = Token.AsString with { Line = line, Column = col };
+                    State.CurrentToken = Token.AsString with { Location = startLocation };
                     break;
                 
                 case '$':
-                    State.CurrentToken = Token.AsNumber with { Line = line, Column = col };
+                    State.CurrentToken = Token.AsNumber with { Location = startLocation };
                     break;
 
                 default:
                 {
                     if (char.IsLetter(State.Character) || State.Character == '_')
                     {
-                        State.CurrentToken = GetIdentifierOrKeyword() with { Line = line, Column = col };
+                        State.CurrentToken = WithSourceRange(GetIdentifierOrKeyword(), startLocation);
                         return;
                     }
-                    else if (char.IsDigit(State.Character))
+
+                    if (char.IsDigit(State.Character))
                     {
                         if (State.Character == '0')
                         {
@@ -429,26 +496,36 @@ public class Lexer
                             {
                                 Advance(2);
 
-                                State.CurrentToken = GetHexNumber() with { Line = line, Column = col };
+                                State.CurrentToken = WithSourceRange(GetHexNumber(), startLocation);
                                 return;
                             }
                         }
 
-                        State.CurrentToken = GetDecimalNumber() with { Line = line, Column = col };
+                        State.CurrentToken = WithSourceRange(GetDecimalNumber(), startLocation);
                         return;
                     }
                 }
 
                 ReportLexerError(
                     CompilerDiagnostics.UnexpectedCharacter,
-                    new SourceLocation(FilePath, line, col),
+                    CurrentCharacterLocation(),
                     "Unexpected token '{0}'",
                     State.Character
                 );
+                
                 Advance();
-                break;
+                continue;
             }
-            Advance();
+            if (State.Character != '\0')
+            {
+                Advance();
+            }
+
+            State.CurrentToken = WithSourceRange(
+                State.CurrentToken, 
+                startLocation
+            );
+            
             break;
         }
     }
@@ -500,10 +577,11 @@ public class Lexer
         {
             ReportLexerError(
                 CompilerDiagnostics.UnexpectedCharacter,
-                new SourceLocation(FilePath, State.Line, State.Column),
+                CurrentCharacterLocation(),
                 "Character `{0}` was unexpected at this time.",
                 State.Character
             );
+            
             return Token.CreateNumber("0");
         }
 
@@ -524,7 +602,7 @@ public class Lexer
                 {
                     ReportLexerError(
                         CompilerDiagnostics.MalformedNumericConstant,
-                        new SourceLocation(FilePath, State.Line, State.Column),
+                        CurrentCharacterLocation(),
                         "Unexpected second decimal point."
                     );
                     Advance();
@@ -533,6 +611,7 @@ public class Lexer
 
                 foundDecimal = true;
                 number += State.Character;
+                
                 Advance();
             }
             else if (State.Character is 'e' or 'E')
@@ -541,7 +620,7 @@ public class Lexer
                 {
                     ReportLexerError(
                         CompilerDiagnostics.MalformedNumericConstant,
-                        new SourceLocation(FilePath, State.Line, State.Column),
+                        CurrentCharacterLocation(),
                         "Unexpected second exponent."
                     );
                     Advance();
@@ -561,7 +640,7 @@ public class Lexer
                 {
                     ReportLexerError(
                         CompilerDiagnostics.MalformedNumericConstant,
-                        new SourceLocation(FilePath, State.Line, State.Column),
+                        CurrentCharacterLocation(),
                         "Malformed exponent."
                     );
                 }
@@ -580,10 +659,11 @@ public class Lexer
         {
             ReportLexerError(
                 CompilerDiagnostics.MalformedNumericConstant,
-                new SourceLocation(FilePath, State.Line, State.Column),
+                CurrentCharacterLocation(),
                 "Malformed numeric constant `{0}`.",
                 number
             );
+            
             return Token.CreateNumber("0");
         }
     }
@@ -660,7 +740,7 @@ public class Lexer
 
     private Token GetString()
     {
-        var (line, col) = (State.Line, State.Column);
+        var startLocation = State.Location;
 
         var str = string.Empty;
         var delimiter = State.Character;
@@ -669,7 +749,7 @@ public class Lexer
         {
             ReportLexerError(
                 CompilerDiagnostics.UnexpectedCharacter,
-                new SourceLocation(FilePath, line, col),
+                CurrentCharacterLocation(),
                 "Strings can only be delimited by '' or \"\"."
             );
             return Token.CreatePlainString(string.Empty);
@@ -685,7 +765,7 @@ public class Lexer
                 {
                     ReportLexerError(
                         CompilerDiagnostics.UnterminatedString,
-                        new SourceLocation(FilePath, line, col),
+                        SourceRangeFrom(startLocation),
                         "Unterminated string."
                     );
                     return delimiter == '\'' ? Token.CreatePlainString(str) : Token.CreateInterpolatedString(str);
@@ -761,7 +841,7 @@ public class Lexer
                         {
                             ReportLexerError(
                                 CompilerDiagnostics.UnexpectedCharacter,
-                                new SourceLocation(FilePath, State.Line, State.Column),
+                                CurrentCharacterLocation(),
                                 "Unrecognized escape sequence."
                             );
                             str += State.Character;
@@ -785,11 +865,13 @@ public class Lexer
                         {
                             str += State.Character;
                             Advance();
+                            
                             if (State.Character != (char)0)
                             {
                                 str += State.Character;
                                 Advance();
                             }
+                            
                             continue;
                         }
 
@@ -797,11 +879,13 @@ public class Lexer
                         {
                             str += "//";
                             Advance(2);
+                            
                             while (State.Character != '\n' && State.Character != (char)0)
                             {
                                 str += State.Character;
                                 Advance();
                             }
+                            
                             continue;
                         }
 
@@ -809,6 +893,7 @@ public class Lexer
                         {
                             str += "/*";
                             Advance(2);
+                            
                             while (State.Character != (char)0)
                             {
                                 if (State.Character == '*' && Peek() == '/')
@@ -821,6 +906,7 @@ public class Lexer
                                 str += State.Character;
                                 Advance();
                             }
+                            
                             continue;
                         }
 
@@ -836,11 +922,13 @@ public class Lexer
                                 {
                                     str += State.Character;
                                     Advance();
+                                    
                                     if (State.Character != (char)0)
                                     {
                                         str += State.Character;
                                         Advance();
                                     }
+                                    
                                     continue;
                                 }
 
@@ -853,6 +941,7 @@ public class Lexer
                                 str += quote;
                                 Advance();
                             }
+                            
                             continue;
                         }
 
@@ -861,6 +950,7 @@ public class Lexer
                             braceDepth++;
                             str += '{';
                             Advance();
+                            
                             continue;
                         }
 
@@ -869,6 +959,7 @@ public class Lexer
                             braceDepth--;
                             str += '}';
                             Advance();
+                            
                             continue;
                         }
 
@@ -880,7 +971,7 @@ public class Lexer
                     {
                         ReportLexerError(
                             CompilerDiagnostics.UnterminatedInterpolatedExpression,
-                            new SourceLocation(FilePath, line, col),
+                            SourceRangeFrom(startLocation),
                             "Unterminated expression in interpolated string."
                         );
                     }
@@ -901,10 +992,9 @@ public class Lexer
         {
             return Token.CreatePlainString(str);
         }
-        else // '"'
-        {
-            return Token.CreateInterpolatedString(str);
-        }
+
+        // '"'
+        return Token.CreateInterpolatedString(str);
     }
 
     private char GetUnicodeSequence()
@@ -922,14 +1012,17 @@ public class Lexer
             {
                 ReportLexerError(
                     CompilerDiagnostics.UnexpectedCharacter,
-                    new SourceLocation(FilePath, State.Line, State.Column),
+                    CurrentCharacterLocation(),
                     "Invalid universal character code."
                 );
                 return '?';
             }
         }
 
-        return (char)int.Parse(sb.ToString(), NumberStyles.HexNumber);
+        return (char)int.Parse(
+            sb.ToString(),
+            NumberStyles.HexNumber
+        );
     }
 
     private void SkipLineComment()
@@ -988,15 +1081,22 @@ public class Lexer
     {
         for (var i = 0; i < howFar; i++)
         {
-            if (State.Character == '\n')
+            var location = State.Location;
+            
+            var hasCharacter = State.Character != '\0' 
+                            && State.Pointer < _sourceCode!.Length;
+            
+            var nextLocation = State.Character == '\n'
+                ? location with { Line = location.Line + 1, Column = 1 }
+                : location with { Column = location.Column + 1 };
+
+            State.Location = nextLocation with
             {
-                State.Column = 1;
-                State.Line++;
-            }
-            else
-            {
-                State.Column++;
-            }
+                EndLine = nextLocation.Line,
+                EndColumn = nextLocation.Column,
+                Offset = location.Offset + (hasCharacter ? 1 : 0),
+                Length = 0
+            };
 
             if (State.Pointer + 1 < _sourceCode!.Length)
             {
@@ -1008,5 +1108,35 @@ public class Lexer
                 State.Character = '\0';
             }
         }
+    }
+
+    private Token WithSourceRange(Token token, SourceLocation startLocation)
+        => token with { Location = SourceRangeFrom(startLocation) };
+
+    private SourceLocation SourceRangeFrom(SourceLocation startLocation)
+    {
+        var endLocation = State.Location;
+        return new SourceLocation(
+            startLocation.FilePath ?? FilePath,
+            startLocation.Line,
+            startLocation.Column,
+            endLocation.Line,
+            endLocation.Column,
+            startLocation.Offset,
+            endLocation.Offset - startLocation.Offset
+        );
+    }
+
+    private SourceLocation CurrentCharacterLocation()
+    {
+        var location = State.Location;
+        var length = State.Character == '\0' ? 0 : 1;
+        return location with
+        {
+            FilePath = location.FilePath ?? FilePath,
+            EndLine = location.Line,
+            EndColumn = location.Column + length,
+            Length = length
+        };
     }
 }

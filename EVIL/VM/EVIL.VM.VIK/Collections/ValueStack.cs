@@ -11,6 +11,7 @@ public sealed class ValueStack(int initialCapacity = 1024)
     private string?[]? _origins;
 
     internal int Capacity => _items.Length;
+    internal DynamicValue[] Items => _items;
     
     public int Count { get; private set; }
 
@@ -53,13 +54,16 @@ public sealed class ValueStack(int initialCapacity = 1024)
         }
 
         var index = --Count;
+        var value = _items[index];
         origin = _origins?[index];
+        _items[index] = DynamicValue.Nil;
+        
         if (_origins != null)
         {
             _origins[index] = null;
         }
 
-        return _items[index];
+        return value;
     }
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -81,6 +85,8 @@ public sealed class ValueStack(int initialCapacity = 1024)
         value = _items[index];
         origin = _origins?[index];
         
+        _items[index] = DynamicValue.Nil;
+
         if (_origins != null)
         {
             _origins[index] = null;
@@ -193,6 +199,7 @@ public sealed class ValueStack(int initialCapacity = 1024)
             0,
             count
         );
+        _Array.Clear(_items, Count, count);
 
         if (_origins != null)
         {
@@ -217,14 +224,15 @@ public sealed class ValueStack(int initialCapacity = 1024)
             throw new InvalidOperationException("Stack underflow");
         }
 
-        Count -= count;
-        
+        var start = Count - count;
+        Count = start;
+
         if (_origins != null)
         {
             _Array.Clear(_origins, Count, count);
         }
 
-        if (destination.Length >= count)
+        try
         {
             if (count == 1)
             {
@@ -255,9 +263,17 @@ public sealed class ValueStack(int initialCapacity = 1024)
                 destination[3] = _items[Count + 3];
                 return;
             }
-        }
 
-        new ReadOnlySpan<DynamicValue>(_items, Count, count).CopyTo(destination);
+            new ReadOnlySpan<DynamicValue>(
+                _items,
+                Count,
+                count
+            ).CopyTo(destination);
+        }
+        finally
+        {
+            _Array.Clear(_items, start, count);
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -283,4 +299,24 @@ public sealed class ValueStack(int initialCapacity = 1024)
         return new ReadOnlySpan<DynamicValue>(_items, Count, count);
     }
 
+    public PoppedSpan PopSpanForConsumption(int count)
+    {
+        if (count < 0 || count > Count)
+        {
+            throw new InvalidOperationException("Stack underflow");
+        }
+
+        var start = Count - count;
+        Count = start;
+
+        if (_origins != null)
+        {
+            _Array.Clear(_origins, start, count);
+        }
+
+        return new PoppedSpan(this, start, count);
+    }
+
+    internal void ClearPoppedSpan(int start, int count)
+        => _Array.Clear(_items, start, count);
 }

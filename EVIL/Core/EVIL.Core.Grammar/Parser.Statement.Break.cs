@@ -11,13 +11,12 @@ public partial class Parser
         {
             throw new ParserException(
                 "Unexpected 'break' outside of a loop.", 
-                (_lexer.State.Line, _lexer.State.Column)
+                _lexer.State.Location with { FilePath = FilePath }
             );
         }
             
-        var (line, col) = Match(Token.Break);
-
-        return new BreakStatement 
-            { Line = line, Column = col };
+        var location = Match(Token.Break);
+        
+        return new BreakStatement { Location = location };
     }
 }

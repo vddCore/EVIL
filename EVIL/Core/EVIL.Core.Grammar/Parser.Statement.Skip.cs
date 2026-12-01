@@ -11,13 +11,11 @@ public partial class Parser
         {
             throw new ParserException(
                 "Unexpected 'skip' outside of a loop.",
-                (_lexer.State.Line, _lexer.State.Column)
+                _lexer.State.Location with { FilePath = FilePath }
             );
         }
 
-        var (line, col) = Match(Token.Skip);
-
-        return new SkipStatement
-            { Line = line, Column = col };
+        var location = Match(Token.Skip);
+        return new SkipStatement { Location = location };
     }
 }

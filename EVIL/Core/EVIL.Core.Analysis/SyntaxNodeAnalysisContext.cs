@@ -18,7 +18,7 @@ public readonly struct SyntaxNodeAnalysisContext
         GlobalSymbolResolver? symbolResolver = null)
     {
         FilePath = filePath;
-        
+
         Node = node;
         DiagnosticSink = diagnosticSink;
         SymbolResolver = symbolResolver ?? GlobalSymbolResolver.Default;
@@ -28,10 +28,10 @@ public readonly struct SyntaxNodeAnalysisContext
         => DiagnosticSink.Report(diagnostic);
 
     public SourceLocation GetLocation() 
-        => new(FilePath, Node.Line, Node.Column);
+        => Node.Location with { FilePath = FilePath };
 
     public SourceLocation GetLocation(AstNode node) 
-        => new(FilePath, node.Line, node.Column);
+        => node.Location with { FilePath = FilePath };
 }
 
 public readonly struct SyntaxNodeAnalysisContext<TNode> where TNode : AstNode
@@ -59,8 +59,8 @@ public readonly struct SyntaxNodeAnalysisContext<TNode> where TNode : AstNode
         => DiagnosticSink.Report(diagnostic);
 
     public SourceLocation GetLocation() 
-        => new(FilePath, Node.Line, Node.Column);
+        => Node.Location with { FilePath = FilePath };
 
     public SourceLocation GetLocation(AstNode node) 
-        => new(FilePath, node.Line, node.Column);
+        => node.Location with { FilePath = FilePath };
 }

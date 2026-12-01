@@ -10,7 +10,8 @@ public partial class Parser
 {
     private TableExpression TableExpression()
     {
-        var (line, col) = Match(Token.LBrace);
+        var openingToken = CurrentToken;
+        var location = Match(Token.LBrace);
         var initializers = new List<Expression>();
 
         var keyed = false;
@@ -47,7 +48,7 @@ public partial class Parser
                         {
                             throw new ParserException(
                                 "'nil' is not a valid key expression.",
-                                (key.Line, key.Column)
+                                key.Location
                             );
                         }
 
@@ -63,14 +64,17 @@ public partial class Parser
                             if (CurrentToken == Token.Colon)
                             {
                                 Match(Token.Colon);
-                                key = new StringConstant(keyIdentifier.Name, false)
-                                    { Line = keyIdentifier.Line, Column = keyIdentifier.Column };
+                                
+                                key = new StringConstant(
+                                    keyIdentifier.Name, 
+                                    false
+                                ) { Location = keyIdentifier.Location };
                             }
                             else
                             {
                                 throw new ParserException(
                                     "Identifier-style keys must be followed by a colon.",
-                                    (CurrentToken.Line, CurrentToken.Column)
+                                    CurrentToken.Location with { FilePath = FilePath }
                                 );
                             }
                         }
@@ -90,7 +94,12 @@ public partial class Parser
                         }
                     }
 
-                    initializers.Add(new KeyValuePairExpression(key, value));
+                    initializers.Add(
+                        new KeyValuePairExpression(
+                            key,
+                            value
+                        )
+                    );
                 }
             }
             else
@@ -115,9 +124,17 @@ public partial class Parser
             Match(Token.Comma);
         }
 
+        var closingToken = CurrentToken;
         Match(Token.RBrace);
-        return new TableExpression(initializers, keyed)
-            { Line = line, Column = col };
+        
+        return WithSourceRange(
+            new TableExpression(
+                initializers,
+                keyed
+            ) { Location = location },
+            openingToken,
+            closingToken
+        );
     }
 
     private bool IsSpreadToken()
@@ -143,11 +160,13 @@ public partial class Parser
     {
         var isNilTolerant = CurrentToken.Type == TokenType.SafeSpread;
         
-        var (line, col) = Match(CurrentToken);
+        var location = Match(CurrentToken);
         var target = AssignmentExpression();
 
-        return new TableSpreadExpression(target, isNilTolerant)
-            { Line = line, Column = col };
+        return new TableSpreadExpression(
+            target,
+            isNilTolerant
+        ) { Location = location };
     }
 
     private Expression ComputedKeyExpression()

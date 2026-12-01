@@ -19,8 +19,7 @@ public partial class Compiler
                     fnStatement.Identifier.Name,
                     localId,
                     false,
-                    fnStatement.Line,
-                    fnStatement.Column
+                    GetLocation(fnStatement.Identifier)
                 );
             }
             catch (DuplicateSymbolException dse)
@@ -28,11 +27,11 @@ public partial class Compiler
                 Log.TerminateWithFatal(
                     CompilerDiagnostics.DuplicateSymbolInScope.Create(
                         GetLocation(fnStatement.Identifier),
-                        [new RelatedLocation(new SourceLocation(CurrentFileName, dse.Line, dse.Column), "Previously defined here")],
+                        [new RelatedLocation(dse.Location, "Previously defined here")],
                         fnStatement.Identifier.Name,
                         dse.ExistingSymbol.TypeName,
-                        dse.Line,
-                        dse.Column
+                        dse.Location.Line,
+                        dse.Location.Column
                     ),
                     dse
                 );
@@ -52,7 +51,7 @@ public partial class Compiler
         {
             InNewClosedScopeDo(() =>
             {
-                Chunk.DebugDatabase.DefinedOnLine = fnStatement.Line;
+                Chunk.DebugDatabase.DefinedAt = GetLocation(fnStatement);
 
                 InNewLocalScopeDo(() =>
                 {
@@ -78,11 +77,11 @@ public partial class Compiler
             Log.Report(
                 CompilerDiagnostics.FnStatementRedefinedExistingChunk.Create(
                     GetLocation(fnStatement),
-                    [new RelatedLocation(new SourceLocation(replacedChunk.DebugDatabase.DefinedInFile, replacedChunk.DebugDatabase.DefinedOnLine, 1), "Previously defined here")],
+                    [new RelatedLocation(replacedChunk.DebugDatabase.DefinedAt, "Previously defined here")],
                     replacedChunk.Name,
-                    fnStatement.Line,
-                    replacedChunk.DebugDatabase.DefinedInFile,
-                    replacedChunk.DebugDatabase.DefinedOnLine
+                    fnStatement.Location.Line,
+                    replacedChunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty,
+                    replacedChunk.DebugDatabase.DefinedAt.Line
                 )
             );
         }
