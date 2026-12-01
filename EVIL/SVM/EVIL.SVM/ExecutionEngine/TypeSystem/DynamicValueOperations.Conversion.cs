@@ -8,7 +8,9 @@ using EVIL.VM.VIK.TypeSystem;
 
 public static partial class DynamicValueOperations
 {
-    public static DynamicValue ConvertToString(this DynamicValue a)
+    public static DynamicValue ConvertToString(
+        this DynamicValue a,
+        string? origin = null)
     {
         switch (a.Type)
         {
@@ -91,13 +93,15 @@ public static partial class DynamicValueOperations
             default:
             {
                 throw new UnsupportedDynamicValueOperationException(
-                    $"Attempt to convert a {a.Type} to String."
+                    $"Attempt to convert a {Describe(a, origin)} to String."
                 );
             }
         }
     }
 
-    public static DynamicValue ConvertToNumber(this DynamicValue a)
+    public static DynamicValue ConvertToNumber(
+        this DynamicValue a,
+        string? origin = null)
     {
         switch (a.Type)
         {
@@ -118,7 +122,7 @@ public static partial class DynamicValueOperations
                 catch (Exception e)
                 {
                     throw new MalformedNumberException(
-                        $"Attempt to convert '{a.String}' to a Number.",
+                        $"Attempt to convert '{a.String}'{(origin == null ? string.Empty : $" ({origin})")} to a Number.",
                         e
                     );
                 }
@@ -136,7 +140,7 @@ public static partial class DynamicValueOperations
             default:
             {
                 throw new UnsupportedDynamicValueOperationException(
-                    $"Attempt to convert a {a.Type} to Number."
+                    $"Attempt to convert a {Describe(a, origin)} to Number."
                 );
             }
         }

@@ -12,6 +12,7 @@ using EVIL.SVM.Runtime.Modules;
 using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
+using Array = EVIL.VM.VIK.Collections.Array;
 
 public sealed class EvilRuntime(VirtualMachineBase vm)
 {
@@ -72,6 +73,47 @@ public sealed class EvilRuntime(VirtualMachineBase vm)
         };
 
         return modules;
+    }
+
+    public void RegisterBuiltInGlobals(string scriptPath)
+    {
+        vm.Global["_G"] = vm.Global;
+
+        vm.Global["__SCRIPT_HOME"] = (
+            Path.GetDirectoryName(scriptPath) ?? string.Empty
+        ).Replace('\\', '/');
+        
+
+        vm.Global["__SCRIPT_FILE"] = Path.GetFileName(scriptPath);
+
+        var importConfigPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "config",
+            "default.imports"
+        );
+
+        var evilHomeDir = AppContext.BaseDirectory
+            .Replace('\\', '/')
+            .TrimEnd('/');
+
+        var appDataDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+            .Replace('\\', '/')
+            .TrimEnd('/');
+
+        if (File.Exists(importConfigPath))
+        {
+            var lines = File.ReadAllLines(importConfigPath);
+            var array = new Array(lines.Length);
+
+            for (var i = 0; i < lines.Length; i++)
+            {
+                array[i] = lines[i]
+                    .Replace("$EVILHOME", evilHomeDir)
+                    .Replace("$APPDATA", appDataDir);
+            }
+
+            vm.Global["__IMPORT_PATHS"] = array;
+        }
     }
 
     public T RegisterModule<T>(out DynamicValue table) where T : RuntimeModule, new()

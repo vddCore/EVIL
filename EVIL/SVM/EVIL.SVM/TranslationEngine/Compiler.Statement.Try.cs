@@ -30,12 +30,20 @@ public partial class Compiler
 
                     if (tryStatement.HandlerExceptionLocal != null)
                     {
+                        var exceptionLocalId = Chunk.AllocateLocal();
+                        
                         CurrentScope.DefineLocal(
                             tryStatement.HandlerExceptionLocal.Name,
-                            Chunk.AllocateLocal(),
+                            exceptionLocalId,
                             false,
                             tryStatement.HandlerExceptionLocal.Line,
                             tryStatement.HandlerExceptionLocal.Column
+                        );
+                        
+                        Chunk.DebugDatabase.SetLocalName(
+                            exceptionLocalId,
+                            tryStatement.HandlerExceptionLocal.Name,
+                            false
                         );
 
                         EmitVarSet(tryStatement.HandlerExceptionLocal.Name);

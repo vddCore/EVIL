@@ -27,6 +27,7 @@ public partial class Compiler : AstVisitor
     private Chunk _rootChunk = null!;
     private Dictionary<string, Symbol>? _replSymbols;
     private ExpressionStatement? _replExpressionStatement;
+    private bool _suppressDebugRecords;
 
     private readonly Stack<Chunk> _chunks = [];
     private readonly Dictionary<string, List<AttributeProcessor>> _attributeProcessors = [];
@@ -208,7 +209,12 @@ public partial class Compiler : AstVisitor
         => new(CurrentFileName, line, column);
 
     private void OnChunkOpCodeEmitted(int ip, OpCode opCode)
-        => Chunk.DebugDatabase.AddDebugRecord(Line, ip);
+    {
+        if (!_suppressDebugRecords)
+        {
+            Chunk.DebugDatabase.AddDebugRecord(Line, ip);
+        }
+    }
 
     private Chunk InRootChunkDo(Action action)
     {

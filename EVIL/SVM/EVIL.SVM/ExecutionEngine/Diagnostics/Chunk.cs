@@ -363,7 +363,10 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         return _code.ToArray();
     }
 
-    internal void RewriteCode(byte[] code, IReadOnlyDictionary<int, int> offsetMap)
+    internal void RewriteCode(
+        byte[] code,
+        IReadOnlyDictionary<int, int> offsetMap,
+        IReadOnlyDictionary<int, int> debugOffsetMap)
     {
         var rewrittenCode = (byte[])code.Clone();
         var disassembly = InstructionDecoder.Decode(this, rewrittenCode);
@@ -406,7 +409,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
             );
         }
 
-        DebugDatabase.RemapInstructionOffsets(offsetMap, rewrittenCode.Length);
+        DebugDatabase.RemapInstructionOffsets(debugOffsetMap, rewrittenCode.Length);
 
         _code.SetLength(0);
         _code.Position = 0;
@@ -460,6 +463,37 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
 
     public int AllocateLocal()
         => LocalCount++;
+
+    public bool TryGetUpvalueName(int index, out string name)
+    {
+        name = string.Empty;
+        var closure = Closures[index];
+        
+        if ((uint)index >= (uint)Closures.Count)
+        {
+            return false;
+        }
+
+        for (var owner = Parent; owner != null; owner = owner.Parent)
+        {
+            if (owner.Name != closure.EnclosedFunctionName
+                || (closure.EnclosedOwnerId != Guid.Empty
+                    && owner.ClosureOwnerId != closure.EnclosedOwnerId))
+            {
+                continue;
+            }
+
+            return closure.Type switch
+            {
+                ClosureType.Parameter => owner.DebugDatabase.TryGetParameterName(closure.EnclosedId, out name),
+                ClosureType.Local => owner.DebugDatabase.TryGetLocalName(closure.EnclosedId, out name),
+                ClosureType.Closure => owner.TryGetUpvalueName(closure.EnclosedId, out name),
+                _ => false
+            };
+        }
+
+        return false;
+    }
         
     public ClosureContext SetClosureContext(string chunkName)
     {
@@ -486,7 +520,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
             Guid.Empty
         );
 
-    internal (int Id, ClosureInfo Closure) AllocateClosure(
+    public (int Id, ClosureInfo Closure) AllocateClosure(
         int nestingLevel,
         int enclosedId,
         string enclosedFunctionName,
@@ -549,7 +583,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         out Chunk replacedChunk
     ) => AllocateNamedSubChunk(name, false, out wasReplaced, out replacedChunk);
 
-    internal (int Id, Chunk SubChunk) AllocateNamedSubChunk(
+    public (int Id, Chunk SubChunk) AllocateNamedSubChunk(
         string name,
         bool allocateNewVersionOnRedefinition,
         out bool wasReplaced,

@@ -9,14 +9,18 @@ using EVIL.SVM.ExecutionEngine;
 
 public sealed class DebugDatabase : IEquatable<DebugDatabase>
 {
+    private const string HiddenLocalName = "\0";
+    
     private readonly Dictionary<int, HashSet<int>> _records = new();
     private readonly Dictionary<int, StatementDebugRecord> _statementRecords = new();
     private readonly Dictionary<int, List<int>> _lineRecords = new();
 
     private readonly Dictionary<int, string> _parameterNames = new();
+    private readonly Dictionary<int, string> _parameterDisplayNames = new();
     private readonly Dictionary<int, bool> _parameterRwStates = new();
 
     private readonly Dictionary<int, string> _localNames = new();
+    private readonly Dictionary<int, string> _localDisplayNames = new();
     private readonly Dictionary<int, bool> _localRwStates = new();
 
     public int DefinedOnLine { get; internal set; } = -1;
@@ -125,6 +129,7 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
 
     public void SetParameterName(int id, string name, bool rw)
     {
+        _parameterDisplayNames.Remove(id);
         if (!_parameterNames.TryAdd(id, name))
         {
             _parameterNames[id] = name;
@@ -138,6 +143,7 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
 
     public bool RemoveParameterName(int id)
     {
+        _parameterDisplayNames.Remove(id);
         _parameterRwStates.Remove(id);
         return _parameterNames.Remove(id);
     }
@@ -148,11 +154,30 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
     public bool TryGetParameterName(int id, out string parameterName)
         => _parameterNames.TryGetValue(id, out parameterName!);
 
+    public bool TryGetParameterDisplayName(int id, out string displayName)
+    {
+        if (!_parameterNames.TryGetValue(id, out var parameterName))
+        {
+            displayName = string.Empty;
+            return false;
+        }
+
+        if (!_parameterDisplayNames.TryGetValue(id, out displayName!))
+        {
+            displayName = $"parameter {parameterName}";
+            _parameterDisplayNames[id] = displayName;
+        }
+
+        return true;
+    }
+
     public bool TryGetParameterRwState(int id, out bool rw)
         => _parameterRwStates.TryGetValue(id, out rw);
 
     public void SetLocalName(int id, string name, bool rw)
     {
+        _localDisplayNames.Remove(id);
+        
         if (!_localNames.TryAdd(id, name))
         {
             _localNames[id] = name;
@@ -166,15 +191,50 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
 
     public bool RemoveLocalName(int id)
     {
+        _localDisplayNames.Remove(id);
         _localRwStates.Remove(id);
+        
         return _localNames.Remove(id);
     }
 
     public bool HasLocalNameFor(int id)
-        => _localNames.ContainsKey(id);
+        => TryGetLocalName(id, out _);
+
+    public void SetLocalHidden(int id)
+        => SetLocalName(id, HiddenLocalName, false);
+
+    public bool IsLocalHidden(int id)
+        => _localNames.TryGetValue(id, out var localName) 
+        && localName == HiddenLocalName;
 
     public bool TryGetLocalName(int id, out string localName)
-        => _localNames.TryGetValue(id, out localName!);
+    {
+        if (_localNames.TryGetValue(id, out localName!)
+            && localName != HiddenLocalName)
+        {
+            return true;
+        }
+
+        localName = string.Empty;
+        return false;
+    }
+
+    public bool TryGetLocalDisplayName(int id, out string displayName)
+    {
+        if (!TryGetLocalName(id, out var localName))
+        {
+            displayName = string.Empty;
+            return false;
+        }
+
+        if (!_localDisplayNames.TryGetValue(id, out displayName!))
+        {
+            displayName = $"local {localName}";
+            _localDisplayNames[id] = displayName;
+        }
+
+        return true;
+    }
 
     public bool TryGetLocalRwState(int id, out bool rw)
         => _localRwStates.TryGetValue(id, out rw);
@@ -191,9 +251,12 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         _statementRecords.Clear();
         _lineRecords.Clear();
         _parameterNames.Clear();
+        _parameterDisplayNames.Clear();
         _parameterRwStates.Clear();
         _localNames.Clear();
+        _localDisplayNames.Clear();
         _localRwStates.Clear();
+        
         DefinedOnLine = -1;
         DefinedInFile = string.Empty;
     }

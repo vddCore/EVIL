@@ -40,6 +40,12 @@ public partial class Compiler
                 // Return just in case - TerminateWithFatal should never return, ever.
                 return;
             }
+
+            Chunk.DebugDatabase.SetLocalName(
+                localId,
+                fnStatement.Identifier.Name,
+                false
+            );
         }
 
         var id = InNamedSubChunkDo(fnStatement.Identifier.Name, () =>

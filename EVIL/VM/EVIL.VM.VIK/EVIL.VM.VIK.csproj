@@ -4,7 +4,7 @@
     <AssemblyName>EVIL.VM.VIK</AssemblyName>
     <RootNamespace>EVIL.VM.VIK</RootNamespace>
     <Nullable>enable</Nullable>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <PackageId>EVIL.VM.VIK</PackageId>
     <Description>VM-neutral values, collections, and runtime primitives for EVIL virtual machines.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>

@@ -8,56 +8,102 @@ using _Array = System.Array;
 public sealed class ValueStack(int initialCapacity = 1024)
 {
     private DynamicValue[] _items = new DynamicValue[initialCapacity];
+    private string?[]? _origins;
 
     internal int Capacity => _items.Length;
     
     public int Count { get; private set; }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Push(DynamicValue value)
+    public void Push(DynamicValue value, string? origin = null)
     {
         if (Count == _items.Length)
         {
             _Array.Resize(ref _items, _items.Length * 2);
+            
+            if (_origins != null)
+            {
+                _Array.Resize(ref _origins, _items.Length);
+            }
         }
-        
+
+        if (origin != null && _origins == null)
+        {
+            _origins = new string?[_items.Length];
+        }
+
+        if (_origins != null)
+        {
+            _origins[Count] = origin;
+        }
+
         _items[Count++] = value;
     }
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public DynamicValue Pop()
+        => Pop(out _);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public DynamicValue Pop(out string? origin)
     {
         if (Count == 0)
         {
             throw new InvalidOperationException("Stack is empty");
         }
 
-        return _items[--Count];
+        var index = --Count;
+        origin = _origins?[index];
+        if (_origins != null)
+        {
+            _origins[index] = null;
+        }
+
+        return _items[index];
     }
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryPop(out DynamicValue value)
+        => TryPop(out value, out _);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryPop(out DynamicValue value, out string? origin)
     {
         value = DynamicValue.Nil;
+        origin = null;
 
         if (Count == 0)
         {
             return false;
         }
 
-        value = _items[--Count];
+        var index = --Count;
+        value = _items[index];
+        origin = _origins?[index];
+        
+        if (_origins != null)
+        {
+            _origins[index] = null;
+        }
+
         return true;
     }
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public DynamicValue Peek()
+        => Peek(out _);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public DynamicValue Peek(out string? origin)
     {
         if (Count == 0)
         {
             throw new InvalidOperationException("Stack is empty");
         }
-            
-        return _items[Count - 1];
+
+        var index = Count - 1;
+        origin = _origins?[index];
+        return _items[index];
     }
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -77,15 +123,27 @@ public sealed class ValueStack(int initialCapacity = 1024)
     public void Clear()
     {
         _Array.Clear(_items, 0, Count);
+        
+        if (_origins != null)
+        {
+            _Array.Clear(_origins, 0, Count);
+        }
+
         Count = 0;
     }
 
     public void TrimExcess()
     {
         var targetCapacity = Math.Max(initialCapacity, Count);
+        
         if (targetCapacity < _items.Length)
         {
             _Array.Resize(ref _items, targetCapacity);
+            
+            if (_origins != null)
+            {
+                _Array.Resize(ref _origins, targetCapacity);
+            }
         }
     }
 
@@ -103,7 +161,12 @@ public sealed class ValueStack(int initialCapacity = 1024)
             count,
             Count - count
         );
-        
+
+        if (_origins != null)
+        {
+            _Array.Clear(_origins, count, Count - count);
+        }
+
         Count = count;
     }
     
@@ -121,7 +184,7 @@ public sealed class ValueStack(int initialCapacity = 1024)
         }
 
         var args = new DynamicValue[count];
-        
+
         Count -= count;
         _Array.Copy(
             _items,
@@ -130,7 +193,12 @@ public sealed class ValueStack(int initialCapacity = 1024)
             0,
             count
         );
-        
+
+        if (_origins != null)
+        {
+            _Array.Clear(_origins, Count, count);
+        }
+
         return args;
     }
 
@@ -138,6 +206,7 @@ public sealed class ValueStack(int initialCapacity = 1024)
     public void PopTo(Span<DynamicValue> destination)
     {
         var count = destination.Length;
+        
         if (count == 0)
         {
             return;
@@ -149,6 +218,12 @@ public sealed class ValueStack(int initialCapacity = 1024)
         }
 
         Count -= count;
+        
+        if (_origins != null)
+        {
+            _Array.Clear(_origins, Count, count);
+        }
+
         if (destination.Length >= count)
         {
             if (count == 1)
@@ -199,6 +274,12 @@ public sealed class ValueStack(int initialCapacity = 1024)
         }
 
         Count -= count;
+        
+        if (_origins != null)
+        {
+            _Array.Clear(_origins, Count, count);
+        }
+
         return new ReadOnlySpan<DynamicValue>(_items, Count, count);
     }
 

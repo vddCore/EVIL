@@ -6,7 +6,11 @@ using static VM.VIK.TypeSystem.DynamicValue;
 
 public static partial class DynamicValueOperations
 {
-    public static DynamicValue IsDeeplyEqualTo(this DynamicValue a, DynamicValue b)
+    public static DynamicValue IsDeeplyEqualTo(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Table && b.Type == DynamicValueType.Table)
         {
@@ -25,17 +29,21 @@ public static partial class DynamicValueOperations
 
         try
         {
-            return IsEqualTo(a, b);
+            return IsEqualTo(a, b, aOrigin, bOrigin);
         }
         catch (UnsupportedDynamicValueOperationException)
         {
             throw new UnsupportedDynamicValueOperationException(
-                $"Attempt to deeply compare (<==>) a {a.Type} with a {b.Type}."
+                $"Attempt to deeply compare (<==>) a {Describe(a, aOrigin)} with a {Describe(b, bOrigin)}."
             );
         }
     }
 
-    public static DynamicValue IsDeeplyNotEqualTo(this DynamicValue a, DynamicValue b)
+    public static DynamicValue IsDeeplyNotEqualTo(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Table && b.Type == DynamicValueType.Table)
         {
@@ -54,17 +62,21 @@ public static partial class DynamicValueOperations
 
         try
         {
-            return IsNotEqualTo(a, b);
+            return IsNotEqualTo(a, b, aOrigin, bOrigin);
         }
         catch (UnsupportedDynamicValueOperationException)
         {
             throw new UnsupportedDynamicValueOperationException(
-                $"Attempt to deeply compare (<!=>) a {a.Type} with a {b.Type}."
+                $"Attempt to deeply compare (<!=>) a {Describe(a, aOrigin)} with a {Describe(b, bOrigin)}."
             );
         }
     }
 
-    public static DynamicValue IsEqualTo(this DynamicValue a, DynamicValue b)
+    public static DynamicValue IsEqualTo(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type != b.Type)
             return False;
@@ -100,11 +112,15 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to compare (==) a {a.Type} with a {b.Type}."
+            $"Attempt to compare (==) a {Describe(a, aOrigin)} with a {Describe(b, bOrigin)}."
         );
     }
 
-    public static DynamicValue IsNotEqualTo(this DynamicValue a, DynamicValue b)
+    public static DynamicValue IsNotEqualTo(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type != b.Type)
             return True;
@@ -140,11 +156,15 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to compare (!=) a {a.Type} with a {b.Type}."
+            $"Attempt to compare (!=) a {Describe(a, aOrigin)} with a {Describe(b, bOrigin)}."
         );
     }
 
-    public static DynamicValue IsGreaterThan(this DynamicValue a, DynamicValue b)
+    public static DynamicValue IsGreaterThan(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
         {
@@ -152,11 +172,15 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to compare (>) a {a.Type} with a {b.Type}."
+            $"Attempt to compare (>) a {Describe(a, aOrigin)} with a {Describe(b, bOrigin)}."
         );
     }
 
-    public static DynamicValue IsLessThan(this DynamicValue a, DynamicValue b)
+    public static DynamicValue IsLessThan(
+        this DynamicValue a,
+        DynamicValue b, 
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
         {
@@ -164,11 +188,15 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to compare (<) a {a.Type} with a {b.Type}."
+            $"Attempt to compare (<) a {Describe(a, aOrigin)} with a {Describe(b, bOrigin)}."
         );
     }
 
-    public static DynamicValue IsGreaterThanOrEqualTo(this DynamicValue a, DynamicValue b)
+    public static DynamicValue IsGreaterThanOrEqualTo(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
         {
@@ -176,11 +204,15 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to compare (>=) a {a.Type} with a {b.Type}."
+            $"Attempt to compare (>=) a {Describe(a, aOrigin)} with a {Describe(b, bOrigin)}."
         );
     }
 
-    public static DynamicValue IsLessThanOrEqualTo(this DynamicValue a, DynamicValue b)
+    public static DynamicValue IsLessThanOrEqualTo(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
         {
@@ -188,7 +220,7 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to compare (<=) a {a.Type} with a {b.Type}."
+            $"Attempt to compare (<=) a {Describe(a, aOrigin)} with a {Describe(b, bOrigin)}."
         );
     }
 }

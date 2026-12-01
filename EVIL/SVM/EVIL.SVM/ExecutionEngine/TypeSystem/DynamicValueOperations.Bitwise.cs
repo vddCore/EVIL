@@ -4,7 +4,9 @@ using EVIL.VM.VIK.TypeSystem;
 
 public static partial class DynamicValueOperations
 {
-    public static DynamicValue BitwiseNegate(this DynamicValue a)
+    public static DynamicValue BitwiseNegate(
+        this DynamicValue a,
+        string? origin = null)
     {
         if (a.Type == DynamicValueType.Number)
         {
@@ -12,11 +14,15 @@ public static partial class DynamicValueOperations
         }
             
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to bitwise-not a {a.Type}."
+            $"Attempt to bitwise-not a {Describe(a, origin)}."
         );
     }
         
-    public static DynamicValue BitwiseAnd(this DynamicValue a, DynamicValue b)
+    public static DynamicValue BitwiseAnd(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
         {
@@ -29,11 +35,15 @@ public static partial class DynamicValueOperations
         }
             
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to bitwise-and a {a.Type} and a {b.Type}."
+            $"Attempt to bitwise-and a {Describe(a, aOrigin)} and a {Describe(b, bOrigin)}."
         );
     }
 
-    public static DynamicValue BitwiseOr(this DynamicValue a, DynamicValue b)
+    public static DynamicValue BitwiseOr(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
         {
@@ -46,11 +56,15 @@ public static partial class DynamicValueOperations
         }
             
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to bitwise-or a {a.Type} and a {b.Type}."
+            $"Attempt to bitwise-or a {Describe(a, aOrigin)} and a {Describe(b, bOrigin)}."
         );
     }
         
-    public static DynamicValue BitwiseXor(this DynamicValue a, DynamicValue b)
+    public static DynamicValue BitwiseXor(
+        this DynamicValue a,
+        DynamicValue b, 
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
         {
@@ -63,7 +77,7 @@ public static partial class DynamicValueOperations
         }
             
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to bitwise-or a {a.Type} and a {b.Type}."
+            $"Attempt to bitwise-xor a {Describe(a, aOrigin)} and a {Describe(b, bOrigin)}."
         );
     }
 }

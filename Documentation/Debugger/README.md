@@ -246,6 +246,7 @@ If configuring via custom adapter or extension:
 - Watch Window: Live evaluation of expressions while stepping.
 - Hover Inspection: Hover over any identifier to see its current runtime value.
 - Call Stack: Interactive stack frame navigation across functions and coroutines.
+- Unhandled Exceptions: When a debugger is attached, pause at the throw site before stack unwinding; inspect locals and arguments there, and use the exception details to explore the message, nested `cause` values, source stack, and any underlying native exception.
 
 ## 6. Programmatic .NET Embedding API
 When embedding EVIL inside a .NET host application (such as a game engine, editor, whatever you decided to hook this unholy thing to), you can attach a `DebuggerSession` directly to the `EVILVM`:
@@ -299,25 +300,25 @@ vm.Stop();
 ### Conditional & Hit-Count Breakpoints
 In `evdb`:
 ```text
-# Break only when player.hp is less than 20
+/* break only when player.hp is less than 20 */
 (evdb) b 14 player.hp < 20
 
-# Break on the 10th time line 25 is hit
+/* break on the 10th time line 25 is hit */
 (evdb) b 25 == 10
 
-# Break every 5th iteration
+/* break every 5th iteration */
 (evdb) b 30 % 5
 ```
 
 ### Multi-Fiber (Coroutine) Debugging
-When a script yields or spawns coroutines via `yield<func>()`:
+When a script yields or spawns coroutines via `yield func()`:
 ```text
 (evdb) fibers
 Fibers:
 => #10842013 MainFiber    State: Paused  (frames: 2)
    #21948172 Fiber #1     State: Running (frames: 1)
 
-# Switch inspection to Fiber #1:
+/* Switch inspection to Fiber #1: */
 (evdb) fiber 21948172
 Selected active Fiber #21948172.
 
@@ -361,19 +362,19 @@ Each `si` executes exactly one VM opcode and prints the active instruction disas
 #### Relative Range Windowing (`r <from>:<to>`)
 Specify custom instruction windows relative to the current instruction pointer (`frame.IP`):
 ```text
-(evdb) dis r 0:10        # Current instruction and 10 instructions after (11 total)
-(evdb) dis r -10:10      # 10 instructions before, current instruction, and 10 instructions after (21 total)
-(evdb) dis r -5:0        # 5 instructions before up to the current instruction
-(evdb) dis range 5:15    # Instructions from +5 to +15 offsets ahead
+(evdb) dis r 0:10        // Current instruction and 10 instructions after (11 total)
+(evdb) dis r -10:10      // 10 instructions before, current instruction, and 10 instructions after (21 total)
+(evdb) dis r -5:0        // 5 instructions before up to the current instruction
+(evdb) dis range 5:15    // Instructions from +5 to +15 offsets ahead
 ```
 
 #### Mixing Flags and Flag Bundling
 Combine rendering modes with single flags or bundled short flags:
 ```text
-(evdb) dis -a -m         # Full chunk with interleaved source lines
-(evdb) dis -am           # Bundled: all instructions + mixed source
-(evdb) dis -abm          # Bundled: all instructions + raw hex bytes + mixed source
-(evdb) dis -bm r 0:10    # Relative window with raw hex bytes and mixed source
+(evdb) dis -a -m         // Full chunk with interleaved source lines
+(evdb) dis -am           // Bundled: all instructions + mixed source
+(evdb) dis -abm          // Bundled: all instructions + raw hex bytes + mixed source
+(evdb) dis -bm r 0:10    // Relative window with raw hex bytes and mixed source
 ```
 
 #### Detailed Subcommand Help

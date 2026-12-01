@@ -2,8 +2,8 @@ namespace EVIL.SVM.ExecutionEngine;
 
 public class DivisionByZeroException : RecoverableVirtualMachineException
 {
-    internal DivisionByZeroException() 
-        : base("Attempt to divide by zero.")
+    internal DivisionByZeroException(string? message = null)
+        : base(message ?? "Attempt to divide by zero.")
     {
     }
 }

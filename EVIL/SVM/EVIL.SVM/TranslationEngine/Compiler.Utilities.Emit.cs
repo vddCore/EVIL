@@ -49,12 +49,30 @@ public partial class Compiler
             _rootChunk
         ) && _replExpressionStatement != null;
 
-        if (!returnsReplExpression)
+        for (var localId = 0; localId < Chunk.LocalCount; localId++)
         {
-            Chunk.CodeGenerator.Emit(OpCode.LDNIL);
+            if (!Chunk.DebugDatabase.TryGetLocalName(localId, out _))
+            {
+                Chunk.DebugDatabase.SetLocalHidden(localId);
+            }
         }
 
-        Chunk.CodeGenerator.Emit(OpCode.RET);
+        var wasSuppressingDebugRecords = _suppressDebugRecords;
+        _suppressDebugRecords = true;
+
+        try
+        {
+            if (!returnsReplExpression)
+            {
+                Chunk.CodeGenerator.Emit(OpCode.LDNIL);
+            }
+
+            Chunk.CodeGenerator.Emit(OpCode.RET);
+        }
+        finally
+        {
+            _suppressDebugRecords = wasSuppressingDebugRecords;
+        }
         Chunk.BackpatchLabels();
     }
         
@@ -323,7 +341,7 @@ public partial class Compiler
         Chunk.CodeGenerator.Emit(OpCode.GETGLOBAL);
     }
 
-    private (int ClosedScopeLevel, Scoping.Symbol Symbol, Scope OwnerScope)? FindSymbolInClosedScopes(string identifier)
+    private (int ClosedScopeLevel, Symbol Symbol, Scope OwnerScope)? FindSymbolInClosedScopes(string identifier)
     {
         for (var i = 0; i < _closedScopes.Count; i++)
         {

@@ -47,6 +47,7 @@ public sealed class EvdbSession
         );
 
         _debugger.OnStopped += HandleStopped;
+        _debugger.OnExceptionThrown += HandleExceptionThrown;
         _debugger.OnBreakpointBound += bp =>
         {
             Console.WriteLine($"[evdb] Breakpoint #{bp.Id} bound at {bp.FilePath}:{bp.Line} (IP: 0x{bp.BoundIP:X4})");
@@ -91,12 +92,62 @@ public sealed class EvdbSession
         EnterPromptLoop();
     }
 
+    private void HandleExceptionThrown(Fiber fiber, Exception exception)
+    {
+        var frames = exception is UserUnhandledExceptionException userException
+            ? userException.EvilStackTrace
+                           .OfType<ScriptStackFrame>()
+                           .ToArray()
+            : fiber.CallStack
+                   .ToArray(skipNativeFrames: true)
+                   .OfType<ScriptStackFrame>().ToArray();
+        
+        var frame = frames.FirstOrDefault();
+        
+        if (frame == null)
+        {
+            return;
+        }
+
+        ActiveFrame = frame;
+        _selectedFrameIndex = 0;
+
+        var line = frame.Chunk.DebugDatabase.GetLineForIP((int)frame.PreviousOpCodeIP);
+        var file = frame.Chunk.DebugDatabase.DefinedInFile;
+        
+        if (string.IsNullOrEmpty(file))
+        {
+            file = _initialScriptPath;
+        }
+
+        Console.WriteLine();
+        
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.Write("[evdb] Stopped (Exception) at ");
+        
+        Console.ForegroundColor = ConsoleColor.White;
+        Console.Write($"{Path.GetFileName(file)}:{line}");
+        
+        Console.ResetColor();
+        Console.WriteLine();
+        
+        var exceptionMessage = exception is UserUnhandledExceptionException
+            ? ((UserUnhandledExceptionException)exception).EvilExceptionObject.ToString()
+            : exception.Message;
+        
+        Console.WriteLine($"Unhandled EVIL exception: {exceptionMessage}");
+        
+        PrintSourceContext(file, line);
+        EnterPromptLoop();
+    }
+
     private void EnterPromptLoop()
     {
         while (_debugger.IsPaused && !_quitRequested)
         {
             Console.ForegroundColor = ConsoleColor.Green;
             Console.Write("(evdb) ");
+            
             Console.ResetColor();
 
             var line = _lineEditor.ReadLineAsync(
@@ -117,9 +168,16 @@ public sealed class EvdbSession
                 continue;
             }
 
-            var parts = trimmed.Split(' ', 2, StringSplitOptions.TrimEntries);
+            var parts = trimmed.Split(
+                ' ', 
+                2,
+                StringSplitOptions.TrimEntries
+            );
+            
             var cmd = parts[0].ToLowerInvariant();
-            var args = parts.Length > 1 ? parts[1] : string.Empty;
+            var args = parts.Length > 1 
+                ? parts[1]
+                : string.Empty;
 
             switch (cmd)
             {

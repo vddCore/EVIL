@@ -43,10 +43,21 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
 
     internal volatile FiberState _state;
     internal int RegistryId { get; set; }
+    internal bool SuppressDebuggerExceptionBreak { get; set; }
 
     internal ChunkInvokeHandler? OnChunkInvoke { get; private set; }
     internal NativeFunctionInvokeHandler? OnNativeFunctionInvoke { get; private set; }
 
+    DynamicValueType IDynamicValueExtension.ValueType => DynamicValueType.Fiber;
+    string IDynamicValueExtension.ExtensionId => "evil.bytecode.fiber";
+    object IDynamicValueExtension.Value => this;
+
+    int IFiberRuntime.RegistrationId
+    {
+        get => RegistryId;
+        set => RegistryId = value;
+    }
+    
     public ushort ProcessingBatchQuantum
     {
         get => _processingBatchQuantum;
@@ -324,22 +335,16 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
                 }
                 catch (Exception e2)
                 {
+                    PauseOnUnhandledException(e2);
                     EnterCrashState();
-
-                    if (CrashHandler != null)
-                    {
-                        CrashHandler(this, e2);
-                    }
+                    InvokeCrashHandler(e2);
                 }
             }
             else
             {
+                PauseOnUnhandledException(e);
                 EnterCrashState();
-
-                if (CrashHandler != null)
-                {
-                    CrashHandler(this, e);
-                }
+                InvokeCrashHandler(e);
             }
         }
         finally
@@ -517,6 +522,9 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
     }
         
     public void Resume()
+        => Resume(enqueueForExecution: true);
+
+    public void Resume(bool enqueueForExecution)
     {
         lock (_waitingFor)
         {
@@ -534,7 +542,10 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
             _state = FiberState.Running;
         }
 
-        TryQueueForExecution();
+        if (enqueueForExecution)
+        {
+            TryQueueForExecution();
+        }
     }
 
     public void Stop()
@@ -783,7 +794,14 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
                 }
             }
 
-            var callStackCopy = handlerFrame == null ? CallStack.ToArray() : null;
+            if (handlerFrame == null)
+            {
+                throw new UserUnhandledExceptionException(
+                    "A user-unhandled exception has been thrown.",
+                    exceptionObject,
+                    CallStack.ToArray()
+                );
+            }
 
             while (CallStack.Count > 1)
             {
@@ -798,21 +816,10 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
                 ReturnScriptFrame(scriptFrame);
             }
 
-            if (handlerFrame != null)
-            {
-                var activation = handlerFrame.BeginProtectedHandler();
-                EvaluationStack.RestoreTo(activation.EvaluationStackDepth);
-                EvaluationStack.Push(exceptionObject);
-                handlerFrame.JumpAbsolute(activation.Region.HandlerAddress);
-            }
-            else
-            {
-                throw new UserUnhandledExceptionException(
-                    "A user-unhandled exception has been thrown.",
-                    exceptionObject,
-                    callStackCopy!
-                );
-            }
+            var activation = handlerFrame.BeginProtectedHandler();
+            EvaluationStack.RestoreTo(activation.EvaluationStackDepth);
+            EvaluationStack.Push(exceptionObject);
+            handlerFrame.JumpAbsolute(activation.Region.HandlerAddress);
         }
     }
     
@@ -848,8 +855,9 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
                 }
                 catch (Exception e)
                 {
+                    PauseOnUnhandledException(e);
                     EnterCrashState();
-                    CrashHandler?.Invoke(this, e);
+                    InvokeCrashHandler(e);
                 }
             }
 
@@ -1023,6 +1031,41 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
         _scriptFramePool.Push(frame);
     }
 
+    private void InvokeCrashHandler(Exception exception)
+    {
+        try
+        {
+            CrashHandler?.Invoke(this, exception);
+        }
+        finally
+        {
+            if (exception is UserUnhandledExceptionException)
+            {
+                lock (CallStack)
+                {
+                    while (CallStack.Count > 1)
+                    {
+                        if (CallStack.Pop() is ScriptStackFrame scriptFrame)
+                        {
+                            scriptFrame.CloseUpvalues();
+                            ReturnScriptFrame(scriptFrame);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private void PauseOnUnhandledException(Exception exception)
+    {
+        if (exception is UserUnhandledExceptionException
+            && !SuppressDebuggerExceptionBreak
+            && VirtualMachine.DebuggerSession is { } debuggerSession)
+        {
+            debuggerSession.PauseOnException(this, exception);
+        }
+    }
+
     private void EnterCrashState()
         => EnterTerminalState(FiberState.Crashed);
 
@@ -1170,16 +1213,6 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
     private void Invoke(Chunk chunk, DynamicValue[] args)
     {
         CallStack.Push(RentScriptFrame(chunk, args));
-    }
-
-    DynamicValueType IDynamicValueExtension.ValueType => DynamicValueType.Fiber;
-    string IDynamicValueExtension.ExtensionId => "evil.bytecode.fiber";
-    object IDynamicValueExtension.Value => this;
-
-    int IFiberRuntime.RegistrationId
-    {
-        get => RegistryId;
-        set => RegistryId = value;
     }
 
     bool IDynamicValueExtension.IsEqualTo(IDynamicValueExtension other)

@@ -23,6 +23,12 @@ public partial class Compiler
                     eachStatement.KeyIdentifier.Line,
                     eachStatement.KeyIdentifier.Column
                 );
+                
+                Chunk.DebugDatabase.SetLocalName(
+                    keyLocal,
+                    eachStatement.KeyIdentifier.Name,
+                    false
+                );
             }
             catch (DuplicateSymbolException dse)
             {
@@ -54,6 +60,12 @@ public partial class Compiler
                         false,
                         eachStatement.ValueIdentifier.Line,
                         eachStatement.ValueIdentifier.Column
+                    );
+                    
+                    Chunk.DebugDatabase.SetLocalName(
+                        valueLocal, 
+                        eachStatement.ValueIdentifier.Name, 
+                        false
                     );
                 }
                 catch (DuplicateSymbolException dse)
@@ -96,7 +108,16 @@ public partial class Compiler
                 Chunk.CodeGenerator.Emit(OpCode.JUMP, Loop.StartLabel);
                 
                 Chunk.UpdateLabel(Loop.EndLabel, Chunk.CodeGenerator.IP);
-                Chunk.CodeGenerator.Emit(OpCode.EEND);
+                var previousLine = Line;
+                try
+                {
+                    Line = eachStatement.Line;
+                    Chunk.CodeGenerator.Emit(OpCode.EEND);
+                }
+                finally
+                {
+                    Line = previousLine;
+                }
             }, false);
         });
     }

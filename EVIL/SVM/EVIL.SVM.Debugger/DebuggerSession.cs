@@ -334,6 +334,31 @@ public sealed class DebuggerSession : IDebuggerSession
         OnExceptionThrown?.Invoke(fiber, exception);
     }
 
+    public void PauseOnException(Fiber fiber, Exception exception)
+    {
+        ActiveFiber = fiber;
+        _stepMode = StepMode.None;
+        
+        var wasAllFibersFrozen = IsAllFibersFrozen;
+        IsAllFibersFrozen = true;
+
+        _isPaused = true;
+        _resumeEvent.Reset();
+
+        try
+        {
+            NotifyException(fiber, exception);
+            _resumeEvent.Wait();
+        }
+        finally
+        {
+            _isPaused = false;
+            IsAllFibersFrozen = wasAllFibersFrozen;
+            
+            OnResumed?.Invoke(fiber);
+        }
+    }
+
     public IReadOnlyList<Fiber> GetFibers()
         => VirtualMachine.Scheduler.Fibers.ToArray();
 
@@ -348,6 +373,11 @@ public sealed class DebuggerSession : IDebuggerSession
 
         for (var i = 0; i < frame.Locals.Length; i++)
         {
+            if (frame.Chunk.DebugDatabase.IsLocalHidden(i))
+            {
+                continue;
+            }
+
             var name = frame.Chunk.DebugDatabase.TryGetLocalName(i, out var n) ? n : $"local_{i}";
             result[name] = frame.Locals[i];
         }
@@ -378,7 +408,11 @@ public sealed class DebuggerSession : IDebuggerSession
         => frame.Upvalues ?? [];
 
     public DynamicValue EvaluateInFrame(ScriptStackFrame frame, string expression)
+        => EvaluateInFrame(frame, expression, out _);
+
+    public DynamicValue EvaluateInFrame(ScriptStackFrame frame, string expression, out Exception? evaluationException)
     {
+        evaluationException = null;
         var paramNames = new List<string>();
         var paramValues = new List<DynamicValue>();
 
@@ -427,63 +461,126 @@ public sealed class DebuggerSession : IDebuggerSession
             evalSource = $"ret ({expression.TrimEnd(';')});";
         }
 
+        Fiber? tempFiber = null;
+        Exception? tempFiberException = null;
+
         try
         {
             var compiler = new Compiler();
             var chunk = compiler.Compile(evalSource, "<eval>");
 
-            var tempFiber = VirtualMachine.Scheduler.CreateFiber(immunized: true);
-            tempFiber.Schedule(chunk, [..paramValues]);
+            tempFiber = VirtualMachine.Scheduler.CreateFiber(
+                immunized: true,
+                crashHandler: (_, exception) => tempFiberException = exception
+            );
+            tempFiber.SuppressDebuggerExceptionBreak = true;
+            
+            VirtualMachine.Scheduler.RemoveFiber(tempFiber);
+            tempFiber.Schedule(
+                chunk,
+                resumeImmediately: false, 
+                [..paramValues]
+            );
+            
+            tempFiber.Resume(enqueueForExecution: false);
 
             while (tempFiber.State == FiberState.Running)
             {
                 tempFiber.Step();
             }
 
+            if (tempFiberException != null)
+            {
+                evaluationException = tempFiberException;
+                return CreateEvaluationError(tempFiberException);
+            }
+
             var result = tempFiber.EvaluationStack.Count > 0 
                 ? tempFiber.EvaluationStack.Pop()
                 : DynamicValue.Nil;
 
-            VirtualMachine.Scheduler.Fibers.Remove(tempFiber.GetHashCode());
             return result;
         }
         catch (Exception ex)
         {
-            return new DynamicValue($"<Evaluation error: {ex.Message}>");
+            evaluationException = ex;
+            return CreateEvaluationError(ex);
+        }
+        finally
+        {
+            if (tempFiber != null)
+            {
+                VirtualMachine.Scheduler.RemoveFiber(tempFiber);
+            }
         }
     }
 
+    private static DynamicValue CreateEvaluationError(Exception exception)
+        => new($"<Evaluation error: {exception.GetType().Name}: {exception.Message}>");
+
     public void SetFrameLocal(ScriptStackFrame frame, string variableName, DynamicValue value)
     {
-        if (frame.Locals != null)
+        if (TrySetFrameLocal(frame, variableName, value)
+            || TrySetFrameArgument(frame, variableName, value))
         {
-            for (var i = 0; i < frame.Locals.Length; i++)
-            {
-                if (frame.Chunk.DebugDatabase.TryGetLocalName(i, out var name) 
-                    && name == variableName)
-                {
-                    frame.Locals[i] = value;
-                    return;
-                }
-            }
-        }
-
-        for (var i = 0; i < frame.Arguments.Length; i++)
-        {
-            if (frame.Chunk.DebugDatabase.TryGetParameterName(i, out var name) 
-                && name == variableName)
-            {
-                frame.Arguments[i] = value;
-                return;
-            }
-        }
-
-        if (variableName == "self" && frame.Chunk.IsSelfAware && frame.Arguments.Length > 0)
-        {
-            frame.Arguments[0] = value;
             return;
         }
 
         VirtualMachine.Global[variableName] = value;
+    }
+
+    public bool TrySetFrameLocal(ScriptStackFrame frame, string variableName, DynamicValue value)
+    {
+        if (frame.Locals == null)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < frame.Locals.Length; i++)
+        {
+            if (frame.Chunk.DebugDatabase.IsLocalHidden(i))
+            {
+                continue;
+            }
+
+            var name = frame.Chunk.DebugDatabase.TryGetLocalName(i, out var localName)
+                ? localName
+                : $"local_{i}";
+
+            if (name == variableName)
+            {
+                frame.Locals[i] = value;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public bool TrySetFrameArgument(ScriptStackFrame frame, string variableName, DynamicValue value)
+    {
+        if (frame.Chunk.IsSelfAware
+            && frame.Arguments.Length > 0
+            && variableName == "self")
+        {
+            frame.Arguments[0] = value;
+            return true;
+        }
+
+        var startIndex = frame.Chunk.IsSelfAware ? 1 : 0;
+        for (var i = startIndex; i < frame.Arguments.Length; i++)
+        {
+            var name = frame.Chunk.DebugDatabase.TryGetParameterName(i, out var parameterName)
+                ? parameterName
+                : $"arg_{i}";
+
+            if (name == variableName)
+            {
+                frame.Arguments[i] = value;
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -61,6 +61,8 @@ public interface IDebuggerSession
         StopReason reason
     );
 
+    void PauseOnException(Fiber fiber, Exception exception);
+
     IReadOnlyList<Fiber> GetFibers();
     CallStack GetCallStack(Fiber fiber);
     IReadOnlyDictionary<string, DynamicValue> GetFrameLocals(ScriptStackFrame frame);

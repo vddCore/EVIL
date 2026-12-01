@@ -18,6 +18,7 @@ using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly.Rendering;
 using EVIL.SVM.ExecutionEngine.TypeSystem;
 using EVIL.SVM.FE.Debugger;
+using EVIL.SVM.FE.LanguageServer;
 using EVIL.SVM.FE.REPL;
 using EVIL.SVM.FE.Utilities;
 using EVIL.SVM.Runtime;
@@ -49,6 +50,7 @@ public partial class EvmFrontEnd
     private static bool _replMode;
     private static bool _debugMode;
     private static bool _dapMode;
+    private static bool _languageServerMode;
     private static string _outputFileName = "a.evx";
     private static string _diagnosticsFormat = "standard";
     private static bool _warnAsError;
@@ -74,6 +76,7 @@ public partial class EvmFrontEnd
         { "repl", "start an interactive EVIL REPL.", (r) => _replMode = r != null },
         { "debug", "start script in interactive CLI debugger (evdb).", (b) => _debugMode = b != null },
         { "dap", "start Debug Adapter Protocol (DAP) server over stdio.", (p) => _dapMode = p != null },
+        { "lsp", "start Language Server Protocol (LSP) server over stdio.", (p) => _languageServerMode = p != null },
         { "f|diagnostics-format=", "diagnostics formatting style: standard, rich, or json (default: standard).", f => _diagnosticsFormat = f },
         { "w|warn-as-error:", "treat warnings as errors (optionally comma-separated error codes, e.g. EV8003).", w =>
         {
@@ -150,6 +153,12 @@ public partial class EvmFrontEnd
         {
             var server = new DapServer(Console.OpenStandardInput(), Console.OpenStandardOutput());
             await server.RunAsync();
+            return;
+        }
+
+        if (_languageServerMode)
+        {
+            await EvilLanguageServer.RunAsync();
             return;
         }
 
@@ -331,7 +340,6 @@ public partial class EvmFrontEnd
         }
 
         RegisterAllModules();
-        SetStandardGlobals(scriptPath);
 
         try
         {
@@ -346,6 +354,16 @@ public partial class EvmFrontEnd
                 msg += $"{ce.Message}\n{ce.Log}";
             }
 
+            Diagnostics.Terminate(msg);
+        }
+
+        try
+        {
+            _runtime.RegisterBuiltInGlobals(scriptPath);
+        }
+        catch (EvilRuntimeException e)
+        {
+            var msg = $"Internal error: {e.Message}";
             Diagnostics.Terminate(msg);
         }
 
@@ -464,46 +482,6 @@ public partial class EvmFrontEnd
         }
 
         return ret;
-    }
-
-    private static void SetStandardGlobals(string scriptPath)
-    {
-        _vm.Global["_G"] = _vm.Global;
-            
-        _vm.Global["__SCRIPT_HOME"] = (
-            Path.GetDirectoryName(scriptPath) ?? string.Empty
-        ).Replace('\\', '/');
-            
-        _vm.Global["__SCRIPT_FILE"] = Path.GetFileName(scriptPath);
-
-        var importConfigPath = Path.Combine(
-            AppContext.BaseDirectory,
-            "config", 
-            "default.imports"
-        );
-
-        var evilHomeDir = AppContext.BaseDirectory
-            .Replace('\\', '/')
-            .TrimEnd('/');
-
-        var appDataDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
-            .Replace('\\', '/')
-            .TrimEnd('/');
-            
-        if (File.Exists(importConfigPath))
-        {
-            var lines = File.ReadAllLines(importConfigPath);
-            var array = new EvilArray(lines.Length);
-
-            for (var i = 0; i < lines.Length; i++)
-            {
-                array[i] = lines[i]
-                    .Replace("$EVILHOME", evilHomeDir)
-                    .Replace("$APPDATA", appDataDir);
-            }
-
-            _vm.Global["__IMPORT_PATHS"] = array;
-        }
     }
         
     private static void CrashHandler(Fiber fiber, Exception exception)

@@ -56,6 +56,101 @@ public class SteppingTests
     }
 
     [Test]
+    public async Task Debugger_StepOver_DoesNotStopOnUnexecutedElseBranch()
+    {
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
+        var session = new DebuggerSession(vm);
+        var source = """
+            val a = 0;
+            if (a == 0) {
+                io.println("blehh.");
+            } else {
+                io.println("???");
+            }
+            """;
+        var chunk = compiler.Compile(source, "test_if_else_step_over.vil");
+        var stoppedLines = new List<int>();
+
+        session.AddBreakpoint("test_if_else_step_over.vil", 2);
+        session.OnStopped += (_, frame, _) =>
+        {
+            stoppedLines.Add(frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP));
+            if (stoppedLines.Count < 8)
+            {
+                session.StepOver();
+            }
+            else
+            {
+                session.Continue();
+            }
+        };
+
+        vm.Run();
+        vm.MainFiber.Schedule(chunk);
+        await vm.MainFiber.BlockUntilFinishedAsync();
+        vm.Stop();
+
+        stoppedLines.ShouldBe([2, 3]);
+    }
+
+    [Test]
+    public async Task Debugger_StepOver_DoesNotStopOnSkippedWhileBody()
+    {
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
+        var session = new DebuggerSession(vm);
+        var source = """
+            while (false) {
+                io.println("unreachable");
+            }
+            """;
+        var chunk = compiler.Compile(source, "test_while_step_over.vil");
+        var stoppedLines = new List<int>();
+
+        session.AddBreakpoint("test_while_step_over.vil", 1);
+        session.OnStopped += (_, frame, _) =>
+        {
+            stoppedLines.Add(frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP));
+            session.StepOver();
+        };
+
+        vm.Run();
+        vm.MainFiber.Schedule(chunk);
+        await vm.MainFiber.BlockUntilFinishedAsync();
+        vm.Stop();
+
+        stoppedLines.ShouldBe([1]);
+    }
+
+    [Test]
+    public async Task Debugger_StepOver_DoesNotStopOnSkippedEachBody()
+    {
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
+        var session = new DebuggerSession(vm);
+        var source = """
+            val data = [];
+            each (rw val i, v : data) {
+                io.println("unreachable");
+            }
+            """;
+        var chunk = compiler.Compile(source, "test_each_step_over.vil");
+        var stoppedLines = new List<int>();
+
+        session.AddBreakpoint("test_each_step_over.vil", 2);
+        session.OnStopped += (_, frame, _) =>
+        {
+            stoppedLines.Add(frame.Chunk.DebugDatabase.GetLineForIP((int)frame.IP));
+            session.StepOver();
+        };
+
+        vm.Run();
+        vm.MainFiber.Schedule(chunk);
+        await vm.MainFiber.BlockUntilFinishedAsync();
+        vm.Stop();
+
+        stoppedLines.ShouldBe([2]);
+    }
+
+    [Test]
     public async Task Debugger_StepInstruction_CrossesSchedulerSliceBoundary()
     {
         const int instructionStepCount = 40;

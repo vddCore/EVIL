@@ -74,6 +74,7 @@ public class BytecodeOptimizerTests : EvilTest
         chunk.UpdateLabel(label, chunk.CodeGenerator.IP);
         chunk.CodeGenerator.Emit(OpCode.RET);
         var stringId = (int)chunk.StringPool.FetchOrAdd("constant_pool_value");
+        chunk.DebugDatabase.AddDebugRecord(11, 0);
         chunk.DebugDatabase.AddStatementRecord(7, 12, 3, 12, 9);
 
         new BytecodeOptimizerPipeline([new RemoveLeadingNoopOptimizer()]).Optimize(chunk);
@@ -86,6 +87,7 @@ public class BytecodeOptimizerTests : EvilTest
             ));
             Assert.That(instructions[0].TargetOffset, Is.EqualTo(6));
             Assert.That(chunk.Labels[label], Is.EqualTo(6));
+            Assert.That(chunk.DebugDatabase.GetLineForIP(0), Is.EqualTo(-1));
             Assert.That(chunk.DebugDatabase.TryGetStatementAtIP(6, out var statement), Is.True);
             Assert.That(statement.IP, Is.EqualTo(6));
             Assert.That(statement.Line, Is.EqualTo(12));
@@ -138,7 +140,8 @@ public class BytecodeOptimizerTests : EvilTest
         chunk.CodeGenerator.Emit(OpCode.DIV);
         chunk.CodeGenerator.Emit(OpCode.RET);
 
-        new BytecodeOptimizerPipeline([new ConstantFoldingOptimizer()]).Optimize(chunk);
+        new BytecodeOptimizerPipeline([new ConstantFoldingOptimizer()])
+            .Optimize(chunk);
 
         Assert.That(
             InstructionDecoder.Decode(chunk).Instructions.Select(instruction => instruction.OpCode),
@@ -204,7 +207,9 @@ public class BytecodeOptimizerTests : EvilTest
         ]).Optimize(chunk);
 
         Assert.That(
-            InstructionDecoder.Decode(chunk).Instructions.Select(instruction => instruction.OpCode),
+            InstructionDecoder.Decode(chunk)
+                              .Instructions
+                              .Select(instruction => instruction.OpCode),
             Is.EqualTo(new[] { OpCode.LDZERO, OpCode.RET })
         );
     }

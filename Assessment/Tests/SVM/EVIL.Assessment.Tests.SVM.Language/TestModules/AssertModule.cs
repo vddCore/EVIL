@@ -18,7 +18,7 @@ public class AssertModule : RuntimeModule
         var compiler = new Compiler();
         var rootChunk = compiler.Compile("fn __invk(t, expr) -> t.is_true(expr);");
 
-        this["throws"] = DynamicValue.FromExtension(compiler.Compile(
+        this["throws"] = FromExtension(compiler.Compile(
             "fn throws(func) {\n" +
             "  if (func !is Function) throw error('This function can only test Functions.');\n" +
             "\n" +
@@ -36,7 +36,7 @@ public class AssertModule : RuntimeModule
             "}"
         )["throws"]!);
         
-        this["does_not_throw"] = DynamicValue.FromExtension(compiler.Compile(
+        this["does_not_throw"] = FromExtension(compiler.Compile(
             "fn does_not_throw(func) {\n" +
             "  if (func !is Function) throw error('This function can only test Functions.');\n" +
             "\n" +
@@ -56,7 +56,7 @@ public class AssertModule : RuntimeModule
             
         MetaTable ??= new Table
         {
-            { InvokeMetaKey, DynamicValue.FromExtension(rootChunk.SubChunks[0]) }
+            { InvokeMetaKey, FromExtension(rootChunk.SubChunks[0]) }
         };
     }
 

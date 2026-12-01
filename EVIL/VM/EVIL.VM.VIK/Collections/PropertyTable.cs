@@ -13,6 +13,9 @@ public class PropertyTable : Table
     private readonly Dictionary<DynamicValue, TableGetter> _getters = new();
     private readonly Dictionary<DynamicValue, TableSetter> _setters = new();
 
+    public IEnumerable<DynamicValue> GetterKeys => _getters.Keys;
+    public IEnumerable<DynamicValue> SetterKeys => _setters.Keys;
+
     public PropertyTable()
     {
     }
@@ -93,6 +96,25 @@ public class PropertyTable : Table
         
     public virtual bool ContainsSetter(DynamicValue key)
         => _setters.ContainsKey(key);
+
+    public virtual string? GetGetterMethodName(DynamicValue key)
+        => _getters.TryGetValue(key, out var getter)
+            ? GetFullyQualifiedMethodName(getter)
+            : null;
+
+    public virtual string? GetSetterMethodName(DynamicValue key)
+        => _setters.TryGetValue(key, out var setter)
+            ? GetFullyQualifiedMethodName(setter)
+            : null;
+
+    private static string GetFullyQualifiedMethodName(Delegate accessor)
+    {
+        var method = accessor.Method;
+        
+        return method.DeclaringType?.FullName is { Length: > 0 } typeName
+            ? $"{typeName}.{method.Name}"
+            : method.Name;
+    }
 
     public virtual bool ContainsValue(DynamicValue key)
         => base.OnContains(key);

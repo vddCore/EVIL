@@ -313,6 +313,14 @@ public sealed class FiberScheduler(
         
         return fiber;
     }
+
+    public bool RemoveFiber(Fiber fiber)
+    {
+        ArgumentNullException.ThrowIfNull(fiber);
+
+        var id = fiber.RegistryId;
+        return Fibers.Contains(id, fiber) && Fibers.Remove(id);
+    }
     
     public void RemoveCrashedFibers()
     {

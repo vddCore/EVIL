@@ -111,6 +111,7 @@ public sealed class BytecodeOptimizationContext
         using var outputStream = new MemoryStream();
         var outputOffsets = new int[output.Count];
         var offsetMap = new Dictionary<int, int>();
+        var debugOffsetMap = new Dictionary<int, int>();
         
         for (var i = 0; i < output.Count; i++)
         {
@@ -118,6 +119,7 @@ public sealed class BytecodeOptimizationContext
             foreach (var sourceOffset in output[i].SourceOffsets)
             {
                 offsetMap[sourceOffset] = outputOffsets[i];
+                debugOffsetMap[sourceOffset] = outputOffsets[i];
             }
 
             outputStream.Write(output[i].Bytes);
@@ -141,6 +143,6 @@ public sealed class BytecodeOptimizationContext
                 : outputOffsets[nextOutputIndex];
         }
 
-        Chunk.RewriteCode(outputCode, offsetMap);
+        Chunk.RewriteCode(outputCode, offsetMap, debugOffsetMap);
     }
 }

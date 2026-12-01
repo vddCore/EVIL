@@ -39,7 +39,6 @@ public partial class Compiler
             Visit(invocationExpression.Callee);
             Chunk.CodeGenerator.Emit(OpCode.DUP);
             Chunk.CodeGenerator.Emit(OpCode.VJMP, callLabel);
-            // Callee is nil: DUP left nil on stack. Jump directly to end!
             Chunk.CodeGenerator.Emit(OpCode.JUMP, endLabel);
 
             Chunk.UpdateLabel(callLabel, Chunk.CodeGenerator.IP);
@@ -48,6 +47,10 @@ public partial class Compiler
             Visit(invocationExpression.ArgumentList);
             Chunk.CodeGenerator.Emit(OpCode.GETLOCAL, tempCallee);
 
+            /* for debugger break on invocation. */
+            Line = invocationExpression.Line;
+            Column = invocationExpression.Column;
+            
             Chunk.CodeGenerator.Emit(
                 OpCode.INVOKE,
                 invocationExpression.ArgumentList.Arguments.Count
@@ -70,11 +73,20 @@ public partial class Compiler
                 && varRef.Identifier == Chunk.Name
                 && !invocationExpression.ArgumentList.IsVariadic)
             {
+                /* for debugger break on invocation. */
+                Line = invocationExpression.Line;
+                Column = invocationExpression.Column;
+                
                 Chunk.CodeGenerator.Emit(OpCode.TAILINVOKE);
             }
             else
             {
                 Visit(invocationExpression.Callee);
+                
+                /* for debugger break on invocation. */
+                Line = invocationExpression.Line;
+                Column = invocationExpression.Column;
+                
                 Chunk.CodeGenerator.Emit(
                     OpCode.INVOKE,
                     invocationExpression.ArgumentList.Arguments.Count

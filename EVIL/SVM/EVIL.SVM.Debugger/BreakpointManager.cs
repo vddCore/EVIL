@@ -14,7 +14,9 @@ public sealed class BreakpointManager
     private int _nextBreakpointId = 1;
     
     private readonly Dictionary<int, Breakpoint> _breakpoints = [];
-    private readonly Dictionary<(Chunk, int), List<Breakpoint>> _boundBreakpoints = [];
+    private readonly Dictionary<(DebugDatabase Database, int IP), List<Breakpoint>> _boundBreakpoints = new(
+        new DebugLocationComparer()
+    );
     private readonly HashSet<Chunk> _registeredChunks = [];
 
     public event Action<Breakpoint>? OnBreakpointBound;
@@ -39,12 +41,8 @@ public sealed class BreakpointManager
         };
 
         _breakpoints[bp.Id] = bp;
-
-        foreach (var chunk in _registeredChunks)
-        {
-            TryBindBreakpoint(bp, chunk);
-        }
-
+        
+        BindBreakpoint(bp);
         return bp;
     }
 
@@ -54,8 +52,13 @@ public sealed class BreakpointManager
         string? condition = null,
         string? hitCondition = null)
     {
-        var line = chunk.HasDebugInfo ? chunk.DebugDatabase.GetLineForIP(ip) : 0;
-        var file = chunk.HasDebugInfo ? chunk.DebugDatabase.DefinedInFile : string.Empty;
+        var line = chunk.HasDebugInfo
+            ? chunk.DebugDatabase.GetLineForIP(ip)
+            : 0;
+
+        var file = chunk.HasDebugInfo
+            ? chunk.DebugDatabase.DefinedInFile
+            : string.Empty;
 
         var bp = new Breakpoint
         {
@@ -73,7 +76,7 @@ public sealed class BreakpointManager
 
         _breakpoints[bp.Id] = bp;
 
-        var key = (chunk, ip);
+        var key = (chunk.DebugDatabase, ip);
         if (!_boundBreakpoints.TryGetValue(key, out var list))
         {
             list = [];
@@ -93,18 +96,15 @@ public sealed class BreakpointManager
     {
         if (_breakpoints.Remove(id, out var bp))
         {
-            if (bp.BoundChunk != null && bp.BoundIP >= 0)
+            foreach (var (key, list) in _boundBreakpoints.ToArray())
             {
-                var key = (bp.BoundChunk, bp.BoundIP);
-                if (_boundBreakpoints.TryGetValue(key, out var list))
+                list.Remove(bp);
+                if (list.Count == 0)
                 {
-                    list.Remove(bp);
-                    if (list.Count == 0)
-                    {
-                        _boundBreakpoints.Remove(key);
-                    }
+                    _boundBreakpoints.Remove(key);
                 }
             }
+
             return true;
         }
 
@@ -141,58 +141,108 @@ public sealed class BreakpointManager
 
     public void BindBreakpoints(Chunk rootChunk)
     {
-        RegisterAndBindChunkTree(rootChunk);
+        RegisterChunkTree(rootChunk);
+
+        foreach (var breakpoint in _breakpoints.Values)
+        {
+            if (!breakpoint.IsVerified)
+            {
+                BindBreakpoint(breakpoint);
+            }
+        }
     }
 
-    private void RegisterAndBindChunkTree(Chunk chunk)
+    private void RegisterChunkTree(Chunk chunk)
     {
         _registeredChunks.Add(chunk);
 
-        foreach (var bp in _breakpoints.Values)
+        for (var i = 0; i < chunk.SubChunkCount; i++)
         {
-            if (!bp.IsVerified)
+            RegisterChunkTree(chunk.SubChunks[i]);
+        }
+    }
+
+    private bool BindBreakpoint(Breakpoint breakpoint)
+    {
+        var isBound = false;
+        var matchingDepth = -1;
+        
+        foreach (var chunk in _registeredChunks.OrderByDescending(GetChunkDepth))
+        {
+            var chunkDepth = GetChunkDepth(chunk);
+            if (matchingDepth >= 0 && chunkDepth < matchingDepth)
             {
-                TryBindBreakpoint(bp, chunk);
+                break;
+            }
+
+            if (TryBindBreakpoint(breakpoint, chunk))
+            {
+                isBound = true;
+                matchingDepth = chunkDepth;
             }
         }
 
-        for (var i = 0; i < chunk.SubChunkCount; i++)
+        return isBound;
+    }
+
+    private static int GetChunkDepth(Chunk chunk)
+    {
+        var depth = 0;
+        
+        while (chunk.Parent != null)
         {
-            RegisterAndBindChunkTree(chunk.SubChunks[i]);
+            depth++;
+            chunk = chunk.Parent;
         }
+
+        return depth;
     }
 
     private bool TryBindBreakpoint(Breakpoint bp, Chunk chunk)
     {
         var chunkFile = NormalizePath(chunk.DebugDatabase.DefinedInFile);
+        
         if (string.IsNullOrEmpty(chunkFile) || !IsFileMatch(chunkFile, bp.FilePath))
         {
             return false;
         }
 
         var targetIP = chunk.DebugDatabase.GetFirstIPForLine(bp.Line);
+        
         if (targetIP < 0)
         {
             return false;
         }
 
-        bp.BoundChunk = chunk;
-        bp.BoundIP = targetIP;
-        bp.IsVerified = true;
+        var isNewlyVerified = !bp.IsVerified;
+        
+        if (isNewlyVerified)
+        {
+            bp.BoundChunk = chunk;
+            bp.BoundIP = targetIP;
+            bp.IsVerified = true;
+        }
 
-        var key = (chunk, targetIP);
+        var key = (chunk.DebugDatabase, targetIP);
+        
         if (!_boundBreakpoints.TryGetValue(key, out var list))
         {
             list = [];
             _boundBreakpoints[key] = list;
         }
 
-        if (!list.Contains(bp))
+        if (list.Contains(bp))
         {
-            list.Add(bp);
+            return true;
         }
 
-        OnBreakpointBound?.Invoke(bp);
+        list.Add(bp);
+        
+        if (isNewlyVerified)
+        {
+            OnBreakpointBound?.Invoke(bp);
+        }
+
         return true;
     }
 
@@ -206,7 +256,7 @@ public sealed class BreakpointManager
     {
         hitBreakpoint = null;
 
-        if (!_boundBreakpoints.TryGetValue((chunk, ip), out var list) || list.Count == 0)
+        if (!_boundBreakpoints.TryGetValue((chunk.DebugDatabase, ip), out var list) || list.Count == 0)
         {
             return false;
         }

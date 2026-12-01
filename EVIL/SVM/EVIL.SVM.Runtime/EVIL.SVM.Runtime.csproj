@@ -5,7 +5,7 @@
 
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-    <Version>0.19.1</Version>
+    <Version>0.20.0</Version>
 
     <IsPackable>false</IsPackable>
 

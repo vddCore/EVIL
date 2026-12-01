@@ -2,6 +2,7 @@ namespace EVIL.SVM.ExecutionEngine.TypeSystem;
 
 using System;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.VM.VIK;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
 using Array = EVIL.VM.VIK.Collections.Array;
@@ -11,7 +12,11 @@ public static partial class DynamicValueOperations
     private const double LongRangeUpperExclusive = 9223372036854775808d;
     private const double LongRangeLowerInclusive = -9223372036854775808d;
     
-    public static DynamicValue Contains(this DynamicValue a, DynamicValue b)
+    public static DynamicValue Contains(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (a.Type == DynamicValueType.String)
         {
@@ -40,11 +45,13 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to check if a {a.Type} contains a {b.Type}."
+            $"Attempt to check if a {Describe(a, aOrigin)} contains a {Describe(b, bOrigin)}."
         );
     }
 
-    public static DynamicValue GetLength(this DynamicValue a)
+    public static DynamicValue GetLength(
+        this DynamicValue a,
+        string? origin = null)
     {
         if (a.Type == DynamicValueType.String)
         {
@@ -67,11 +74,15 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to get length of a {a.Type}."
+            $"Attempt to get length of a {Describe(a, origin)}."
         );
     }
 
-    public static DynamicValue Index(this DynamicValue a, DynamicValue key)
+    public static DynamicValue Index(
+        this DynamicValue a,
+        DynamicValue key,
+        string? aOrigin = null,
+        string? keyOrigin = null)
     {
         switch (a.Type)
         {
@@ -83,20 +94,30 @@ public static partial class DynamicValueOperations
 
             case DynamicValueType.Array when key.Type != DynamicValueType.Number:
                 throw new UnsupportedDynamicValueOperationException(
-                    $"Attempt to index an {a.Type} using a {key.Type}."
+                    $"Attempt to index an {Describe(a, aOrigin)} using a {Describe(key, keyOrigin)}."
                 );
 
             case DynamicValueType.Array:
-                return a.Array![(int)key.Number];
+                try
+                {
+                    return a.Array![(int)key.Number];
+                }
+                catch (ArrayException exception) when (aOrigin != null || keyOrigin != null)
+                {
+                    throw new ArrayException(
+                        $"{exception.Message} (target {Describe(a, aOrigin)}, index {Describe(key, keyOrigin)}).",
+                        exception
+                    );
+                }
 
             case DynamicValueType.String when key.Type != DynamicValueType.Number:
                 throw new UnsupportedDynamicValueOperationException(
-                    $"Attempt to index a {a.Type} using a {key.Type}."
+                    $"Attempt to index a {Describe(a, aOrigin)} using a {Describe(key, keyOrigin)}."
                 );
 
             case DynamicValueType.String when key.Number % 1 != 0:
                 throw new UnsupportedDynamicValueOperationException(
-                    $"Attempt to index a {a.Type} using a fractional number."
+                    $"Attempt to index a {Describe(a, aOrigin)} using a fractional number{FormatOrigin(keyOrigin)}."
                 );
 
             case DynamicValueType.String when key.Number < 0 || key.Number >= a.String!.Length:
@@ -107,7 +128,9 @@ public static partial class DynamicValueOperations
 
             case DynamicValueType.Chunk when key.Type != DynamicValueType.String:
                 throw new UnsupportedDynamicValueOperationException(
-                    "Chunks may only be indexed using a String."
+                    keyOrigin == null
+                        ? "Chunks may only be indexed using a String."
+                        : $"Chunks may only be indexed using a String, not a {Describe(key, keyOrigin)}."
                 );
 
             case DynamicValueType.Chunk:
@@ -121,7 +144,8 @@ public static partial class DynamicValueOperations
                 
             default:
                 throw new UnsupportedDynamicValueOperationException(
-                    $"Attempt to index a non-indexable {a.Type} value."
+                    $"Attempt to index a non-indexable {Describe(a, aOrigin)} value" +
+                    (keyOrigin == null ? "." : $" using a {Describe(key, keyOrigin)}.")
                 );
         }
     }
@@ -130,7 +154,10 @@ public static partial class DynamicValueOperations
         this DynamicValue value,
         DynamicValue? startValue,
         DynamicValue? endValue,
-        SliceFlags flags)
+        SliceFlags flags,
+        string? valueOrigin = null,
+        string? startOrigin = null,
+        string? endOrigin = null)
     {
         const SliceFlags knownFlags = SliceFlags.StartPresent
                                       | SliceFlags.EndPresent
@@ -152,13 +179,14 @@ public static partial class DynamicValueOperations
         if (value.Type is not (DynamicValueType.Array or DynamicValueType.String))
         {
             throw new UnsupportedDynamicValueOperationException(
-                $"Attempt to slice a non-sliceable {value.Type} value."
+                $"Attempt to slice a non-sliceable {Describe(value, valueOrigin)} value."
             );
         }
 
         var length = value.Type == DynamicValueType.Array
             ? value.Array!.Length
             : value.String!.Length;
+        
         var isScalar = flags.HasFlag(SliceFlags.ScalarResult);
 
         if (isScalar && (!flags.HasFlag(SliceFlags.StartPresent) || flags.HasFlag(SliceFlags.EndPresent)))
@@ -169,11 +197,11 @@ public static partial class DynamicValueOperations
         }
 
         var start = flags.HasFlag(SliceFlags.StartPresent)
-            ? ResolveSliceBound(startValue!.Value, flags.HasFlag(SliceFlags.StartFromEnd), length)
+            ? ResolveSliceBound(startValue!.Value, flags.HasFlag(SliceFlags.StartFromEnd), length, startOrigin)
             : 0L;
         
         var end = flags.HasFlag(SliceFlags.EndPresent)
-            ? ResolveSliceBound(endValue!.Value, flags.HasFlag(SliceFlags.EndFromEnd), length)
+            ? ResolveSliceBound(endValue!.Value, flags.HasFlag(SliceFlags.EndFromEnd), length, endOrigin)
             : length;
 
         if (isScalar)
@@ -181,7 +209,10 @@ public static partial class DynamicValueOperations
             if (start < 0 || start >= length)
             {
                 throw new UnsupportedDynamicValueOperationException(
-                    $"Index {start} was out of bounds for a collection of length {length}."
+                    $"Index {start} was out of bounds for a collection of length {length}" +
+                    (valueOrigin == null && startOrigin == null
+                        ? "."
+                        : $" (collection {Describe(value, valueOrigin)}, index {Describe(startValue!.Value, startOrigin)}).")
                 );
             }
 
@@ -193,7 +224,10 @@ public static partial class DynamicValueOperations
         if (start < 0 || end < 0 || start > end || end > length)
         {
             throw new UnsupportedDynamicValueOperationException(
-                $"Slice bounds [{start}..{end}] are invalid for a collection of length {length}."
+                $"Slice bounds [{start}..{end}] are invalid for a collection of length {length}" +
+                (valueOrigin == null && startOrigin == null && endOrigin == null
+                    ? "."
+                    : $" (collection {Describe(value, valueOrigin)}, start {FormatSliceBound(startValue, startOrigin)}, end {FormatSliceBound(endValue, endOrigin)}).")
             );
         }
 
@@ -212,30 +246,38 @@ public static partial class DynamicValueOperations
         return new DynamicValue(new Array(items));
     }
 
-    private static long ResolveSliceBound(DynamicValue value, bool fromEnd, int length)
+    private static long ResolveSliceBound(
+        DynamicValue value,
+        bool fromEnd, 
+        int length,
+        string? origin)
     {
         if (value.Type != DynamicValueType.Number)
         {
             throw new UnsupportedDynamicValueOperationException(
-                $"A slice bound must be a Number, not a {value.Type}."
+                $"A slice bound must be a Number, not a {Describe(value, origin)}."
             );
         }
 
         var number = value.Number;
         if (!double.IsFinite(number))
         {
-            throw new UnsupportedDynamicValueOperationException("Slice bounds must be finite numbers.");
+            throw new UnsupportedDynamicValueOperationException(
+                $"Slice bounds must be finite numbers{FormatOrigin(origin)}."
+            );
         }
 
         if (number % 1 != 0)
         {
-            throw new UnsupportedDynamicValueOperationException("Slice bounds must be integral numbers.");
+            throw new UnsupportedDynamicValueOperationException(
+                $"Slice bounds must be integral numbers{FormatOrigin(origin)}."
+            );
         }
         
         if (number < LongRangeLowerInclusive || number >= LongRangeUpperExclusive)
         {
             throw new UnsupportedDynamicValueOperationException(
-                "Slice bound is outside the range of representable indices."
+                $"Slice bound is outside the range of representable indices{FormatOrigin(origin)}."
             );
         }
 
@@ -252,17 +294,27 @@ public static partial class DynamicValueOperations
         catch (OverflowException)
         {
             throw new UnsupportedDynamicValueOperationException(
-                "Resolved from-end slice bound is outside the range of representable indices."
+                $"Resolved from-end slice bound is outside the range of representable indices{FormatOrigin(origin)}."
             );
         }
     }
 
-    public static DynamicValue ShiftLeft(this DynamicValue a, DynamicValue b)
+    private static string FormatSliceBound(DynamicValue? value, string? origin)
+        => value.HasValue ? Describe(value.Value, origin) : "<omitted>";
+
+    private static string FormatOrigin(string? origin)
+        => origin == null ? string.Empty : $" ({origin})";
+
+    public static DynamicValue ShiftLeft(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (b.Type != DynamicValueType.Number)
         {
             throw new UnsupportedDynamicValueOperationException(
-                $"Attempt to left-shift a {a.Type} by a {b.Type}."
+                $"Attempt to left-shift a {Describe(a, aOrigin)} by a {Describe(b, bOrigin)}."
             );
         }
 
@@ -285,16 +337,20 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to left-shift a {a.Type}."
+            $"Attempt to left-shift a {Describe(a, aOrigin)}."
         );
     }
 
-    public static DynamicValue ShiftRight(this DynamicValue a, DynamicValue b)
+    public static DynamicValue ShiftRight(
+        this DynamicValue a,
+        DynamicValue b,
+        string? aOrigin = null,
+        string? bOrigin = null)
     {
         if (b.Type != DynamicValueType.Number)
         {
             throw new UnsupportedDynamicValueOperationException(
-                $"Attempt to right-shift a {a.Type} by a {b.Type}."
+                $"Attempt to right-shift a {Describe(a, aOrigin)} by a {Describe(b, bOrigin)}."
             );
         }
 
@@ -317,7 +373,7 @@ public static partial class DynamicValueOperations
         }
 
         throw new UnsupportedDynamicValueOperationException(
-            $"Attempt to right-shift a {a.Type}."
+            $"Attempt to right-shift a {Describe(a, aOrigin)}."
         );
     }
 }

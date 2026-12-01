@@ -1,11 +1,19 @@
 namespace EVIL.Assessment.Tests.SVM.Debugger;
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.SVM.Debugger.Utilities;
 using EVIL.SVM.Debugger;
+using EVIL.SVM.ExecutionEngine;
+using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
+using EVIL.SVM.Runtime;
+using EVIL.SVM.TranslationEngine;
+using EVIL.VM.VIK.Concurrency;
 using NUnit.Framework;
 using Shouldly;
 
@@ -13,11 +21,89 @@ using Shouldly;
 public class BreakpointTests
 {
     [Test]
+    public async Task Debugger_UnhandledExceptionPausesAtThrowSiteWithLocals()
+    {
+        const string source = """
+            fn fail() {
+                val marker = 42;
+                throw error("failure");
+            }
+
+            fail();
+            """;
+        
+        var vm = new VirtualMachine(static (_, _) => { });
+        var runtime = new EvilRuntime(vm);
+        runtime.RegisterBuiltInModules();
+        runtime.RegisterBuiltInFunctions();
+        
+        var compiler = new Compiler();
+        var chunk = compiler.Compile(source, "exception_break.vil");
+        
+        var session = new DebuggerSession(vm);
+        
+        var exceptionThrown = new TaskCompletionSource<UserUnhandledExceptionException>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        
+        session.OnExceptionThrown += (_, exception) =>
+        {
+            if (exception is UserUnhandledExceptionException userException)
+            {
+                exceptionThrown.TrySetResult(userException);
+            }
+        };
+
+        vm.MainFiber.Schedule(chunk);
+        vm.Run();
+
+        try
+        {
+            var exception = await exceptionThrown.Task.WaitAsync(
+                TimeSpan.FromSeconds(10)
+            );
+            
+            session.IsPaused.ShouldBeTrue();
+            
+            vm.MainFiber
+              .State
+              .ShouldBe(FiberState.Running);
+            
+            exception.EvilExceptionObject
+                     .ToString()
+                     .ShouldContain("failure");
+
+            var frame = session.ActiveFiber!
+                               .CallStack
+                               .Peek()
+                               .As<ScriptStackFrame>();
+            
+            frame.ShouldNotBeNull();
+            
+            frame.Chunk
+                 .DebugDatabase
+                 .GetLineForIP((int)frame.PreviousOpCodeIP)
+                 .ShouldBe(3);
+            
+            session.GetFrameLocals(frame)["marker"]
+                   .Number
+                   .ShouldBe(42);
+        }
+        finally
+        {
+            session.Continue();
+        }
+
+        await vm.MainFiber
+                .BlockUntilFinishedAsync()
+                .WaitAsync(TimeSpan.FromSeconds(10));
+        
+        vm.Stop();
+    }
+
+    [Test]
     public async Task Debugger_BreakOnLine_PausesExecutionAtTargetLine()
     {
-        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
-        var session = new DebuggerSession(vm);
-
         var source = """
 
                      val a = 1;
@@ -26,6 +112,11 @@ public class BreakpointTests
                      val d = a + b + c;
 
                      """;
+
+        
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
+        var session = new DebuggerSession(vm);
+
 
         var chunk = compiler.Compile(source, "test_break.vil");
 
@@ -50,11 +141,258 @@ public class BreakpointTests
     }
 
     [Test]
-    public async Task Debugger_ConditionalBreakpoint_BreaksOnlyWhenConditionIsTrue()
+    public async Task Debugger_BreakpointInAnonymousClosureBody_BindsToClosureInstruction()
     {
+        const string fileName = "closure_break.vil";
+        const int breakpointLine = 3;
+        
+        var source = """
+                     fn main() {
+                         val callback = fn() {
+                             val closureMarker = 42;
+                             io.println(closureMarker);
+                         };
+                         callback();
+                     }
+                     main();
+                     """;
+        
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
+        var session = new DebuggerSession(vm);
+        
+        var chunk = compiler.Compile(source, fileName);
+        Chunk? stoppedChunk = null;
+        var stoppedLine = -1;
+        var stoppedIp = -1;
+
+        var breakpointId = session.AddBreakpoint(
+            fileName,
+            breakpointLine
+        );
+        
+        session.OnStopped += (_, frame, _) =>
+        {
+            stoppedChunk = frame.Chunk;
+            
+            stoppedLine = frame.Chunk.DebugDatabase.GetLineForIP(
+                (int)frame.IP
+            );
+            
+            stoppedIp = (int)frame.IP;
+            session.Continue();
+        };
+
+        vm.Run();
+        vm.MainFiber.Schedule(chunk);
+        await vm.MainFiber.BlockUntilFinishedAsync();
+        vm.Stop();
+
+        var breakpoint = session.GetBreakpoints()
+                                .Single(bp => bp.Id == breakpointId);
+        
+        breakpoint.IsVerified
+                  .ShouldBeTrue();
+        
+        breakpoint.BoundChunk
+                  .ShouldBe(stoppedChunk);
+        
+        breakpoint.BoundIP
+                  .ShouldBe(stoppedIp);
+        
+        stoppedChunk.ShouldNotBe(chunk);
+        stoppedLine.ShouldBe(breakpointLine);
+    }
+
+    [Test]
+    public async Task Debugger_BreakpointInInvokedClosureInitializer_BindsBeforeReturn()
+    {
+        const string fileName = "invoked_closure_break.vil";
+        const int breakpointLine = 5;
+        
+        var source = """
+                     fn test(a, b) {
+                         val x = nil;
+
+                         val z = fn(c, v) {
+                             ret x + a * b;
+                         }();
+                     }
+
+                     test(1, 2);
+                     """;
+        
+        var vm = new VirtualMachine(static (_, _) => { });
+        
+        var runtime = new EvilRuntime(vm);
+        runtime.RegisterBuiltInModules();
+        runtime.RegisterBuiltInFunctions();
+        
+        var compiler = new Compiler();
+        var session = new DebuggerSession(vm);
+        
+        var chunk = compiler.Compile(source, fileName);
+        Chunk? stoppedChunk = null;
+        
+        var stoppedLine = -1;
+        var stoppedIp = -1;
+        var breakpointStopCount = 0;
+        var breakpointId = session.AddBreakpoint(fileName, breakpointLine);
+        var breakpoint = session.GetBreakpoints().Single(bp => bp.Id == breakpointId);
+        
+        session.OnExceptionThrown += (_, _) => session.Continue();
+        session.OnStopped += (_, frame, reason) =>
+        {
+            if (reason == StopReason.Breakpoint)
+            {
+                stoppedChunk = frame.Chunk;
+                
+                stoppedLine = frame.Chunk.DebugDatabase.GetLineForIP(
+                    (int)frame.IP
+                );
+                
+                stoppedIp = (int)frame.IP;
+                breakpointStopCount++;
+            }
+
+            session.Detach();
+        };
+
+        vm.Run();
+        vm.MainFiber.Schedule(chunk);
+        await vm.MainFiber.BlockUntilFinishedAsync();
+        vm.Stop();
+
+        breakpoint.IsVerified
+                  .ShouldBeTrue();
+        
+        breakpointStopCount.ShouldBe(1);
+        
+        breakpoint.BoundChunk
+                  .ShouldNotBeNull();
+        
+        stoppedChunk.ShouldNotBeNull();
+        
+        ReferenceEquals(
+            stoppedChunk,
+            breakpoint.BoundChunk
+        ).ShouldBeFalse();
+        
+        breakpoint.BoundIP
+                  .ShouldBe(stoppedIp);
+        
+        stoppedChunk.ShouldNotBe(chunk);
+        stoppedLine.ShouldBe(breakpointLine);
+    }
+
+    [Test]
+    public async Task Debugger_BreakpointOnInvokedClosureCallSite_BindsToInvocationInstruction()
+    {
+        const string fileName = "invoked_closure_callsite_break.vil";
+        const int breakpointLine = 6;
+        
+        var source = """
+                     fn test(a, b) {
+                         val x = nil;
+
+                         val z = fn(c, v) {
+                             ret x + a * b;
+                         }();
+                     }
+
+                     test(1, 2);
+                     """;
+        
+        var vm = new VirtualMachine(static (_, _) => { });
+        
+        var runtime = new EvilRuntime(vm);
+        runtime.RegisterBuiltInModules();
+        runtime.RegisterBuiltInFunctions();
+        
+        var compiler = new Compiler();
+        var session = new DebuggerSession(vm);
+
+        var chunk = compiler.Compile(source, fileName);
+        var stoppedLine = -1;
+        var breakpointStopCount = 0;
+        var breakpointId = session.AddBreakpoint(fileName, breakpointLine);
+        var breakpoint = session.GetBreakpoints()
+                                .Single(bp => bp.Id == breakpointId);
+        
+        session.OnExceptionThrown += (_, _) => session.Continue();
+        session.OnStopped += (_, frame, reason) =>
+        {
+            if (reason == StopReason.Breakpoint)
+            {
+                stoppedLine = frame.Chunk.DebugDatabase.GetLineForIP(
+                    (int)frame.IP
+                );
+                
+                breakpointStopCount++;
+                session.Continue();
+            }
+            else
+            {
+                session.Detach();
+            }
+        };
+
+        vm.Run();
+        vm.MainFiber.Schedule(chunk);
+        await vm.MainFiber.BlockUntilFinishedAsync();
+        vm.Stop();
+
+        breakpoint.IsVerified.ShouldBeTrue();
+        breakpointStopCount.ShouldBe(1);
+        stoppedLine.ShouldBe(breakpointLine);
+    }
+
+    [Test]
+    public async Task Debugger_BreakpointOnSharedClosureLine_BindsEveryMatchingClosure()
+    {
+        const string fileName = "shared_closure_break.vil";
+        const int breakpointLine = 3;
+        
+        var source = """
+                     fn main() {
+                         val first = fn() { val firstMarker = 1; }; 
+                         val second = fn() { val secondMarker = 2; }; 
+                         
+                         second();
+                     }
+                     main();
+                     """;
+        
         var (vm, _, compiler) = DebuggerTestEnvironment.Create();
         var session = new DebuggerSession(vm);
 
+        var chunk = compiler.Compile(source, fileName);
+        var stoppedLine = -1;
+        var stoppedChunks = new List<Chunk>();
+
+        session.AddBreakpoint(fileName, breakpointLine);
+        session.OnStopped += (_, frame, _) =>
+        {
+            stoppedChunks.Add(frame.Chunk);
+            
+            stoppedLine = frame.Chunk.DebugDatabase.GetLineForIP(
+                (int)frame.IP
+            );
+            
+            session.Continue();
+        };
+
+        vm.Run();
+        vm.MainFiber.Schedule(chunk);
+        await vm.MainFiber.BlockUntilFinishedAsync();
+        vm.Stop();
+
+        stoppedLine.ShouldBe(breakpointLine);
+        stoppedChunks.ShouldContain(chunk["main"]!.SubChunks[1]);
+    }
+
+    [Test]
+    public async Task Debugger_ConditionalBreakpoint_BreaksOnlyWhenConditionIsTrue()
+    {
         var source = """
 
                      for (rw val i = 0; i < 10; i++) {
@@ -62,6 +400,9 @@ public class BreakpointTests
                      }
 
                      """;
+        
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
+        var session = new DebuggerSession(vm);
 
         var chunk = compiler.Compile(source, "test_cond.vil");
         var hitValues = new List<double>();
@@ -86,9 +427,6 @@ public class BreakpointTests
     [Test]
     public async Task Debugger_HitCondition_Modulo_BreaksOnEveryNthHit()
     {
-        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
-        var session = new DebuggerSession(vm);
-
         var source = """
 
                      for (rw val i = 0; i < 9; i++) {
@@ -96,6 +434,9 @@ public class BreakpointTests
                      }
 
                      """;
+        
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
+        var session = new DebuggerSession(vm);
 
         var chunk = compiler.Compile(source, "test_hit_cond.vil");
         var hits = 0;
@@ -172,7 +513,10 @@ public class BreakpointTests
         var chunk = compiler.Compile(source, "test_addr_cond.vil");
         var disasm = chunk.Disassemble();
 
-        var loopInstr = disasm.Instructions.FirstOrDefault(i => i.Line == 4);
+        var loopInstr = disasm.Instructions.FirstOrDefault(
+            i => i.Line == 4
+        );
+        
         loopInstr.ShouldNotBeNull();
 
         var hitValues = new List<double>();

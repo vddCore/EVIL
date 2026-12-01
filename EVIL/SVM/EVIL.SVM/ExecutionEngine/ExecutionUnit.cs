@@ -85,7 +85,7 @@ internal class ExecutionUnit
 
                 case OpCode.DUP:
                 {
-                    PushValue(PeekValue());
+                    PushValue(PeekValue(out var origin), origin);
                     break;
                 }
 
@@ -174,8 +174,8 @@ internal class ExecutionUnit
 
                 case OpCode.ADD:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -195,14 +195,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.Add(b));
+                    PushValue(a.Add(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.SUB:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -222,14 +222,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.Subtract(b));
+                    PushValue(a.Subtract(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.MUL:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -249,14 +249,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.Multiply(b));
+                    PushValue(a.Multiply(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.DIV:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -276,14 +276,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.DivideBy(b));
+                    PushValue(a.DivideBy(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.MOD:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -303,14 +303,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.Modulo(b));
+                    PushValue(a.Modulo(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.SHL:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -330,14 +330,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.ShiftLeft(b));
+                    PushValue(a.ShiftLeft(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.SHR:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -357,7 +357,7 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.ShiftRight(b));
+                    PushValue(a.ShiftRight(b, aOrigin, bOrigin));
                     break;
                 }
 
@@ -369,7 +369,7 @@ internal class ExecutionUnit
 
                 case OpCode.ANEG:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -380,7 +380,7 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.ArithmeticallyNegate());
+                    PushValue(a.ArithmeticallyNegate(origin));
                     break;
                 }
 
@@ -457,8 +457,8 @@ internal class ExecutionUnit
 
                 case OpCode.BOR:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -478,14 +478,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.BitwiseOr(b));
+                    PushValue(a.BitwiseOr(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.BXOR:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -505,14 +505,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.BitwiseXor(b));
+                    PushValue(a.BitwiseXor(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.BAND:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -532,13 +532,13 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.BitwiseAnd(b));
+                    PushValue(a.BitwiseAnd(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.BNOT:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -549,14 +549,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.BitwiseNegate());
+                    PushValue(a.BitwiseNegate(origin));
                     break;
                 }
 
                 case OpCode.DEQ:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -576,14 +576,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.IsDeeplyEqualTo(b));
+                    PushValue(a.IsDeeplyEqualTo(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.DNE:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -603,14 +603,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.IsDeeplyNotEqualTo(b));
+                    PushValue(a.IsDeeplyNotEqualTo(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.CEQ:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -630,14 +630,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.IsEqualTo(b));
+                    PushValue(a.IsEqualTo(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.CNE:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -657,14 +657,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.IsNotEqualTo(b));
+                    PushValue(a.IsNotEqualTo(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.CGT:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -684,14 +684,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.IsGreaterThan(b));
+                    PushValue(a.IsGreaterThan(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.CGE:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -711,14 +711,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.IsGreaterThanOrEqualTo(b));
+                    PushValue(a.IsGreaterThanOrEqualTo(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.CLT:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -738,14 +738,14 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.IsLessThan(b));
+                    PushValue(a.IsLessThan(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.CLE:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var bOrigin);
+                    a = PopValue(out var aOrigin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -765,13 +765,13 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.IsLessThanOrEqualTo(b));
+                    PushValue(a.IsLessThanOrEqualTo(b, aOrigin, bOrigin));
                     break;
                 }
 
                 case OpCode.INVOKE:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     var argumentCount = frame.FetchInt32();
                     var isVariadic = frame.FetchByte() == 1;
@@ -833,7 +833,7 @@ internal class ExecutionUnit
                     }
 
                     throw new UnsupportedDynamicValueOperationException(
-                        $"Attempt to invoke a {a.Type} value."
+                        $"Attempt to invoke a {a.Type} value{(origin == null ? string.Empty : $" ({origin})")}."
                     );
                 }
 
@@ -870,7 +870,11 @@ internal class ExecutionUnit
 
                 case OpCode.GETGLOBAL:
                 {
-                    PushValue(_global[PopValue()]);
+                    var globalName = PopValue();
+                    PushValue(
+                        _global[globalName],
+                        globalName.Type == DynamicValueType.String ? $"global {globalName.String}" : null
+                    );
                     break;
                 }
 
@@ -894,23 +898,29 @@ internal class ExecutionUnit
                     break;
 
                 case OpCode.GETLOCAL_0:
-                    PushValue(frame.Locals![0]);
+                    PushValue(frame.Locals![0], GetLocalOrigin(frame, 0));
                     break;
                 case OpCode.GETLOCAL_1:
-                    PushValue(frame.Locals![1]);
+                    PushValue(frame.Locals![1], GetLocalOrigin(frame, 1));
                     break;
                 case OpCode.GETLOCAL_2:
-                    PushValue(frame.Locals![2]);
+                    PushValue(frame.Locals![2], GetLocalOrigin(frame, 2));
                     break;
                 case OpCode.GETLOCAL_3:
-                    PushValue(frame.Locals![3]);
+                    PushValue(frame.Locals![3], GetLocalOrigin(frame, 3));
                     break;
                 case OpCode.GETLOCAL_B:
-                    PushValue(frame.Locals![frame.FetchByte()]);
+                {
+                    var index = frame.FetchByte();
+                    PushValue(frame.Locals![index], GetLocalOrigin(frame, index));
                     break;
+                }
                 case OpCode.GETLOCAL:
-                    PushValue(frame.Locals![frame.FetchInt32()]);
+                {
+                    var index = frame.FetchInt32();
+                    PushValue(frame.Locals![index], GetLocalOrigin(frame, index));
                     break;
+                }
 
                 case OpCode.SETARG_0:
                     SetArg(frame, 0, PopValue());
@@ -932,23 +942,29 @@ internal class ExecutionUnit
                     break;
 
                 case OpCode.GETARG_0:
-                    PushValue(frame.Arguments[0]);
+                    PushValue(frame.Arguments[0], GetParameterOrigin(frame, 0));
                     break;
                 case OpCode.GETARG_1:
-                    PushValue(frame.Arguments[1]);
+                    PushValue(frame.Arguments[1], GetParameterOrigin(frame, 1));
                     break;
                 case OpCode.GETARG_2:
-                    PushValue(frame.Arguments[2]);
+                    PushValue(frame.Arguments[2], GetParameterOrigin(frame, 2));
                     break;
                 case OpCode.GETARG_3:
-                    PushValue(frame.Arguments[3]);
+                    PushValue(frame.Arguments[3], GetParameterOrigin(frame, 3));
                     break;
                 case OpCode.GETARG_B:
-                    PushValue(frame.Arguments[frame.FetchByte()]);
+                {
+                    var index = frame.FetchByte();
+                    PushValue(frame.Arguments[index], GetParameterOrigin(frame, index));
                     break;
+                }
                 case OpCode.GETARG:
-                    PushValue(frame.Arguments[frame.FetchInt32()]);
+                {
+                    var index = frame.FetchInt32();
+                    PushValue(frame.Arguments[index], GetParameterOrigin(frame, index));
                     break;
+                }
 
                 case OpCode.SETCLOSURE_0:
                     frame.Upvalues![0].Set(PopValue());
@@ -970,27 +986,33 @@ internal class ExecutionUnit
                     break;
 
                 case OpCode.GETCLOSURE_0:
-                    PushValue(frame.Upvalues![0].Get());
+                    PushValue(frame.Upvalues![0].Get(), GetUpvalueOrigin(frame, 0));
                     break;
                 case OpCode.GETCLOSURE_1:
-                    PushValue(frame.Upvalues![1].Get());
+                    PushValue(frame.Upvalues![1].Get(), GetUpvalueOrigin(frame, 1));
                     break;
                 case OpCode.GETCLOSURE_2:
-                    PushValue(frame.Upvalues![2].Get());
+                    PushValue(frame.Upvalues![2].Get(), GetUpvalueOrigin(frame, 2));
                     break;
                 case OpCode.GETCLOSURE_3:
-                    PushValue(frame.Upvalues![3].Get());
+                    PushValue(frame.Upvalues![3].Get(), GetUpvalueOrigin(frame, 3));
                     break;
                 case OpCode.GETCLOSURE_B:
-                    PushValue(frame.Upvalues![frame.FetchByte()].Get());
+                {
+                    var index = frame.FetchByte();
+                    PushValue(frame.Upvalues![index].Get(), GetUpvalueOrigin(frame, index));
                     break;
+                }
                 case OpCode.GETCLOSURE:
-                    PushValue(frame.Upvalues![frame.FetchInt32()].Get());
+                {
+                    var index = frame.FetchInt32();
+                    PushValue(frame.Upvalues![index].Get(), GetUpvalueOrigin(frame, index));
                     break;
+                }
 
                 case OpCode.LENGTH:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -1001,13 +1023,13 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.GetLength());
+                    PushValue(a.GetLength(origin));
                     break;
                 }
 
                 case OpCode.TOSTRING:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -1018,13 +1040,13 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.ConvertToString());
+                    PushValue(a.ConvertToString(origin));
                     break;
                 }
 
                 case OpCode.TONUMBER:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -1035,7 +1057,7 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.ConvertToNumber());
+                    PushValue(a.ConvertToNumber(origin));
                     break;
                 }
 
@@ -1138,8 +1160,8 @@ internal class ExecutionUnit
 
                 case OpCode.EXISTS:
                 {
-                    b = PopValue();
-                    a = PopValue();
+                    b = PopValue(out var containerOrigin);
+                    a = PopValue(out var itemOrigin);
 
                     if (b.Type == DynamicValueType.Table)
                     {
@@ -1150,7 +1172,7 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(b.Contains(a));
+                    PushValue(b.Contains(a, containerOrigin, itemOrigin));
                     break;
                 }
 
@@ -1164,7 +1186,7 @@ internal class ExecutionUnit
 
                 case OpCode.INC:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -1175,13 +1197,13 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.Increment());
+                    PushValue(a.Increment(origin));
                     break;
                 }
 
                 case OpCode.DEC:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type == DynamicValueType.Table)
                     {
@@ -1192,7 +1214,7 @@ internal class ExecutionUnit
                         }
                     }
 
-                    PushValue(a.Decrement());
+                    PushValue(a.Decrement(origin));
                     break;
                 }
 
@@ -1204,24 +1226,39 @@ internal class ExecutionUnit
 
                 case OpCode.ARRNEW:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type != DynamicValueType.Number)
                     {
-                        throw new UnsupportedDynamicValueOperationException("Array size must be a Number.");
+                        throw new UnsupportedDynamicValueOperationException(
+                            origin == null
+                                ? "Array size must be a Number."
+                                : $"Array size must be a Number, but received a {DescribeOperand(a, origin)}."
+                        );
                     }
 
-                    PushValue(new VM.VIK.Collections.Array((int)a.Number));
+                    try
+                    {
+                        PushValue(new VM.VIK.Collections.Array((int)a.Number));
+                    }
+                    catch (ArrayException exception) when (origin != null)
+                    {
+                        throw new ArrayException(
+                            $"{exception.Message} (size {DescribeOperand(a, origin)}).",
+                            exception
+                        );
+                    }
+
                     break;
                 }
 
                 case OpCode.ELINIT:
                 {
-                    b = PopValue();
-                    a = PopValue();
-                    c = PeekValue();
+                    b = PopValue(out var keyOrigin);
+                    a = PopValue(out var valueOrigin);
+                    c = PeekValue(out var targetOrigin);
 
-                    c.SetEntry(b, a);
+                    c.SetEntry(b, a, targetOrigin, keyOrigin, valueOrigin);
                     break;
                 }
 
@@ -1236,7 +1273,7 @@ internal class ExecutionUnit
                 case OpCode.ARRDEC:
                 {
                     var count = frame.FetchInt32();
-                    var source = PopValue();
+                    var source = PopValue(out var origin);
 
                     if (count < 0)
                     {
@@ -1248,7 +1285,7 @@ internal class ExecutionUnit
                     if (source.Type != DynamicValueType.Array)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Array deconstruction requires an Array, but received a {source.Type}."
+                            $"Array deconstruction requires an Array, but received a {DescribeOperand(source, origin)}."
                         );
                     }
 
@@ -1256,7 +1293,7 @@ internal class ExecutionUnit
                     if (array.Length < count)
                     {
                         throw new ArrayException(
-                            $"Array deconstruction requires at least {count} elements, but the array contains {array.Length}."
+                            $"Array deconstruction requires at least {count} elements, but the {DescribeOperand(source, origin)} contains {array.Length}."
                         );
                     }
 
@@ -1289,11 +1326,13 @@ internal class ExecutionUnit
                 case OpCode.STRCAT:
                 {
                     var count = frame.FetchInt32();
-                    var parts = PopArguments(count);
+                    var parts = PopArguments(count, out var origins);
                     var strings = new string[count];
                     for (var i = 0; i < count; i++)
                     {
-                        strings[i] = parts[i].Type == DynamicValueType.String ? parts[i].String! : parts[i].ConvertToString().String ?? string.Empty;
+                        strings[i] = parts[i].Type == DynamicValueType.String
+                            ? parts[i].String!
+                            : parts[i].ConvertToString(origins[i]).String ?? string.Empty;
                     }
 
                     PushValue(string.Concat(strings));
@@ -1302,9 +1341,9 @@ internal class ExecutionUnit
 
                 case OpCode.ELSET:
                 {
-                    b = PopValue(); // Key
-                    c = PopValue(); // Table
-                    a = PopValue(); // Value
+                    b = PopValue(out var keyOrigin); // Key
+                    c = PopValue(out var targetOrigin); // Table
+                    a = PopValue(out var valueOrigin); // Value
 
                     if (c.Type == DynamicValueType.Table)
                     {
@@ -1315,14 +1354,15 @@ internal class ExecutionUnit
                         }
                     }
 
-                    c.SetEntry(b, a);
+                    c.SetEntry(b, a, targetOrigin, keyOrigin, valueOrigin);
                     break;
                 }
 
                 case OpCode.INDEX:
                 {
-                    a = PopValue(); // Key
-                    c = PopValue(); // Table
+                    a = PopValue(out var keyOrigin); // Key
+                    c = PopValue(out var targetOrigin); // Table
+                    var target = c;
 
                     switch (c.Type)
                     {
@@ -1333,7 +1373,7 @@ internal class ExecutionUnit
                             if (c.Type != DynamicValueType.Table)
                             {
                                 throw new UnsupportedDynamicValueOperationException(
-                                    "Attempt to index a String using a String, but no `str' support table found."
+                                    $"Attempt to index a {DescribeOperand(target, targetOrigin)} using a {DescribeOperand(a, keyOrigin)}, but no `str' support table found."
                                 );
                             }
 
@@ -1347,7 +1387,7 @@ internal class ExecutionUnit
                             if (c.Type != DynamicValueType.Table)
                             {
                                 throw new UnsupportedDynamicValueOperationException(
-                                    "Attempt to index an Array using a String, but no `arr' support table found."
+                                    $"Attempt to index an {DescribeOperand(target, targetOrigin)} using a {DescribeOperand(a, keyOrigin)}, but no `arr' support table found."
                                 );
                             }
 
@@ -1361,7 +1401,7 @@ internal class ExecutionUnit
                         break;
                     }
 
-                    PushValue(c.Index(a));
+                    PushValue(c.Index(a, targetOrigin, keyOrigin));
                     break;
                 }
 
@@ -1370,12 +1410,12 @@ internal class ExecutionUnit
                     var key = frame.Chunk.StringPool.GetDynamicValue(
                         frame.FetchInt32()
                     );
-                    var source = PopValue();
+                    var source = PopValue(out var origin);
 
                     if (source.Type != DynamicValueType.Table)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Table deconstruction requires a Table, but received a {source.Type}."
+                            $"Table deconstruction requires a Table, but received a {DescribeOperand(source, origin)}."
                         );
                     }
 
@@ -1388,19 +1428,21 @@ internal class ExecutionUnit
                     var flags = (SliceFlags)frame.FetchByte();
                     DynamicValue? end = null;
                     DynamicValue? start = null;
+                    string? endOrigin = null;
+                    string? startOrigin = null;
                     
                     if (flags.HasFlag(SliceFlags.EndPresent))
                     {
-                        end = PopValue();
+                        end = PopValue(out endOrigin);
                     }
                     
                     if (flags.HasFlag(SliceFlags.StartPresent))
                     {
-                        start = PopValue();
+                        start = PopValue(out startOrigin);
                     }
 
-                    c = PopValue();
-                    PushValue(c.Slice(start, end, flags));
+                    c = PopValue(out var valueOrigin);
+                    PushValue(c.Slice(start, end, flags, valueOrigin, startOrigin, endOrigin));
                     break;
                 }
 
@@ -1413,7 +1455,8 @@ internal class ExecutionUnit
                         : frame.FetchInt32();
                     
                     var key = frame.Chunk.StringPool.GetDynamicValue(strId);
-                    c = PopValue(); // target
+                    c = PopValue(out var targetOrigin); // target
+                    var target = c;
 
                     switch (c.Type)
                     {
@@ -1424,7 +1467,7 @@ internal class ExecutionUnit
                             if (c.Type != DynamicValueType.Table)
                             {
                                 throw new UnsupportedDynamicValueOperationException(
-                                    "Attempt to index a String using a String, but no `str' support table found."
+                                    $"Attempt to index a {DescribeOperand(target, targetOrigin)} using a {DescribeOperand(key, null)}, but no `str' support table found."
                                 );
                             }
 
@@ -1438,7 +1481,7 @@ internal class ExecutionUnit
                             if (c.Type != DynamicValueType.Table)
                             {
                                 throw new UnsupportedDynamicValueOperationException(
-                                    "Attempt to index an Array using a String, but no `arr' support table found."
+                                    $"Attempt to index an {DescribeOperand(target, targetOrigin)} using a {DescribeOperand(key, null)}, but no `arr' support table found."
                                 );
                             }
 
@@ -1516,7 +1559,7 @@ internal class ExecutionUnit
                         break;
                     }
 
-                    PushValue(c.Index(key));
+                    PushValue(c.Index(key, targetOrigin));
                     break;
                 }
 
@@ -1529,8 +1572,8 @@ internal class ExecutionUnit
                         : frame.FetchInt32();
                     
                     var key = frame.Chunk.StringPool.GetDynamicValue(strId);
-                    c = PopValue(); // table
-                    a = PopValue(); // value
+                    c = PopValue(out var targetOrigin); // table
+                    a = PopValue(out var valueOrigin); // value
 
                     if (c.Type == DynamicValueType.Table)
                     {
@@ -1583,7 +1626,7 @@ internal class ExecutionUnit
                         break;
                     }
 
-                    c.SetEntry(key, a);
+                    c.SetEntry(key, a, targetOrigin, null, valueOrigin);
                     break;
                 }
 
@@ -1595,10 +1638,11 @@ internal class ExecutionUnit
 
                     var callArgs = new DynamicValue[argumentCount + 1];
                     _evaluationStack.PopTo(callArgs.AsSpan(1));
-                    var receiver = PopValue();
+                    
+                    var receiver = PopValue(out var receiverOrigin);
                     callArgs[0] = receiver;
 
-                    var method = receiver.Index(key);
+                    var method = receiver.Index(key, receiverOrigin);
                     if (method.Type == DynamicValueType.Chunk)
                     {
                         InvokeChunk(method.GetExtensionValue<Chunk>()!, callArgs);
@@ -1634,19 +1678,21 @@ internal class ExecutionUnit
                     }
 
                     throw new UnsupportedDynamicValueOperationException(
-                        $"Attempt to invoke method '{key.String}', but member is not a function."
+                        receiverOrigin == null
+                            ? $"Attempt to invoke method '{key.String}', but member is not a function."
+                            : $"Attempt to invoke method '{key.String}' on a {DescribeOperand(receiver, receiverOrigin)}, but member is not a function."
                     );
                 }
 
                 case OpCode.INOCT:
                 {
                     a = PopValue(); // key
-                    c = PopValue(); // table
+                    c = PopValue(out var targetOrigin); // table
 
                     if (c.Type != DynamicValueType.Table)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Attempt to index or create a table on an unsupported type '{c.Type}'"
+                            $"Attempt to index or create a table on an unsupported type '{DescribeOperand(c, targetOrigin)}'."
                         );
                     }
 
@@ -1665,12 +1711,12 @@ internal class ExecutionUnit
                 case OpCode.TABCLN:
                 {
                     var isDeepClone = frame.FetchByte() > 0;
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type != DynamicValueType.Table)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Attempt to clone a {a.Type} value."
+                            $"Attempt to clone a {DescribeOperand(a, origin)} value."
                         );
                     }
 
@@ -1685,13 +1731,13 @@ internal class ExecutionUnit
                 case OpCode.TABSPRD:
                 {
                     var isNilTolerant = frame.FetchByte() > 0;
-                    a = PopValue();
-                    c = PeekValue();
+                    a = PopValue(out var sourceOrigin);
+                    c = PeekValue(out var targetOrigin);
 
                     if (c.Type != DynamicValueType.Table)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Attempt to spread into a {c.Type} value."
+                            $"Attempt to spread into a {DescribeOperand(c, targetOrigin)} value."
                         );
                     }
 
@@ -1700,7 +1746,7 @@ internal class ExecutionUnit
                         if (!isNilTolerant)
                         {
                             throw new UnsupportedDynamicValueOperationException(
-                                "Attempt to spread a Nil value."
+                                $"Attempt to spread a {DescribeOperand(a, sourceOrigin)} value."
                             );
                         }
 
@@ -1710,7 +1756,7 @@ internal class ExecutionUnit
                     if (a.Type != DynamicValueType.Table)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Attempt to spread a {a.Type} value."
+                            $"Attempt to spread a {DescribeOperand(a, sourceOrigin)} value."
                         );
                     }
 
@@ -1729,13 +1775,13 @@ internal class ExecutionUnit
                 {
                     var argumentCount = frame.FetchInt32();
 
-                    a = PopValue(); // chunk
+                    a = PopValue(out var origin); // chunk
                     var args = PopArguments(argumentCount);
 
                     if (a.Type != DynamicValueType.Chunk)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Attempt to yield to a {a.Type} value."
+                            $"Attempt to yield to a {DescribeOperand(a, origin)} value."
                         );
                     }
 
@@ -1754,12 +1800,12 @@ internal class ExecutionUnit
 
                 case OpCode.YRET:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type != DynamicValueType.Fiber)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Attempt to resume from a {a.Type} value. " +
+                            $"Attempt to resume from a {DescribeOperand(a, origin)} value. " +
                             $"Messing with code generation now, are we?"
                         );
                     }
@@ -1789,7 +1835,7 @@ internal class ExecutionUnit
 
                 case OpCode.EACH:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type == DynamicValueType.String)
                     {
@@ -1813,7 +1859,7 @@ internal class ExecutionUnit
                         default:
                         {
                             throw new UnsupportedDynamicValueOperationException(
-                                $"Attempt to iterate over a {a.Type} value."
+                                $"Attempt to iterate over a {DescribeOperand(a, origin)} value."
                             );
                         }
                     }
@@ -1884,12 +1930,12 @@ internal class ExecutionUnit
 
                 case OpCode.ERRNEW:
                 {
-                    a = PopValue();
+                    a = PopValue(out var origin);
 
                     if (a.Type != DynamicValueType.Table)
                     {
                         throw new UnsupportedDynamicValueOperationException(
-                            $"Attempt to create an Error out of a value type '{a.Type}'."
+                            $"Attempt to create an Error out of a value type '{DescribeOperand(a, origin)}'."
                         );
                     }
 
@@ -2055,9 +2101,21 @@ internal class ExecutionUnit
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private DynamicValue PopValue(out string? origin)
+    {
+        return _evaluationStack.Pop(out origin);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private DynamicValue PeekValue()
     {
         return _evaluationStack.Peek();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private DynamicValue PeekValue(out string? origin)
+    {
+        return _evaluationStack.Peek(out origin);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2067,9 +2125,43 @@ internal class ExecutionUnit
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void PushValue(DynamicValue value, string? origin)
+    {
+        _evaluationStack.Push(value, origin);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static string? GetLocalOrigin(ScriptStackFrame frame, int index)
+        => frame.Chunk.DebugDatabase.TryGetLocalDisplayName(index, out var name) ? name : null;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static string? GetParameterOrigin(ScriptStackFrame frame, int index)
+        => frame.Chunk.DebugDatabase.TryGetParameterDisplayName(index, out var name) ? name : null;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static string? GetUpvalueOrigin(ScriptStackFrame frame, int index)
+        => frame.Chunk.TryGetUpvalueName(index, out var name) ? $"upvalue {name}" : null;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static string DescribeOperand(DynamicValue value, string? origin)
+        => origin == null ? value.Type.ToString() : $"{value.Type} ({origin})";
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private DynamicValue[] PopArguments(int count)
     {
         return _evaluationStack.PopArguments(count);
+    }
+
+    private DynamicValue[] PopArguments(int count, out string?[] origins)
+    {
+        var arguments = new DynamicValue[count];
+        origins = new string?[count];
+        for (var i = count - 1; i >= 0; i--)
+        {
+            arguments[i] = PopValue(out origins[i]);
+        }
+
+        return arguments;
     }
 
     private static bool IsClosureOwner(Chunk chunk, ClosureInfo closure)

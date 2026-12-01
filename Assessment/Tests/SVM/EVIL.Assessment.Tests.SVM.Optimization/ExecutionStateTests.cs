@@ -21,6 +21,137 @@ public class ExecutionStateTests : EvilTest
         : StackFrame;
 
     [Test]
+    public void Arithmetic_AddFailure_ReportsLocalAndParameterNames()
+    {
+        var exception = Assert.Throws<Exception>(() => EvilTestResult("""
+            fn test(b) {
+                rw val a = b;
+                ret a + b;
+            }
+            """, DynamicValue.Nil));
+
+        var runtimeException = (UserUnhandledExceptionException)exception!.InnerException!;
+        var runtimeError = runtimeException.EvilExceptionObject.GetExtensionValue<Error>()!;
+        Assert.That(
+            runtimeError.Message,
+            Is.EqualTo("Attempt to add a Nil (local a) to a Nil (parameter b).")
+        );
+    }
+
+    [Test]
+    public void Arithmetic_AddFailure_ReportsCapturedUpvalueName()
+    {
+        var exception = Assert.Throws<Exception>(() => EvilTestResult("""
+            fn outer() {
+                val captured = nil;
+                val inner = fn() -> captured + 1;
+                ret inner();
+            }
+            outer();
+            """));
+
+        var runtimeException = (UserUnhandledExceptionException)exception!.InnerException!;
+        var runtimeError = runtimeException.EvilExceptionObject.GetExtensionValue<Error>()!;
+        Assert.That(
+            runtimeError.Message,
+            Is.EqualTo("Attempt to add a Nil (upvalue captured) to a Number.")
+        );
+    }
+
+    [Test]
+    public void Invocation_NonCallableGlobal_ReportsGlobalName()
+    {
+        var message = GetRuntimeErrorMessage("""
+            fn test(a, b) {
+                val x = 2;
+
+                ret fn(c, v) {
+                    ret fn(h, k) {
+                        ret x + c * b + k;
+                    }(1, 2);
+                }(3, 4);
+            }
+
+            test = test(1, 2);
+            test();
+            """);
+
+        Assert.That(message, Is.EqualTo("Attempt to invoke a Number value (global test)."));
+    }
+
+    [Test]
+    public void Index_InvalidOperands_ReportParameterNames()
+    {
+        var message = GetRuntimeErrorMessage("""
+            fn test(source, index) -> source[index];
+            test(nil, "key");
+            """);
+
+        Assert.That(
+            message,
+            Is.EqualTo("Attempt to index a non-indexable Nil (parameter source) value using a String (parameter index).")
+        );
+    }
+
+    [Test]
+    public void ArrayIndex_OutOfBounds_ReportsArrayAndIndexNames()
+    {
+        var message = GetRuntimeErrorMessage("""
+            fn test(index) {
+                val arr = [1];
+                ret arr[index];
+            }
+            test(2);
+            """);
+
+        Assert.That(
+            message,
+            Is.EqualTo("Index 2 was out of bounds for this array. (target Array (local arr), index Number (parameter index)).")
+        );
+    }
+
+    [Test]
+    public void EntryAssignment_InvalidTarget_ReportsTargetName()
+    {
+        var message = GetRuntimeErrorMessage("""
+            fn test(target, key) {
+                target[key] = 1;
+            }
+            test(nil, "key");
+            """);
+
+        Assert.That(
+            message,
+            Is.EqualTo("Attempt to set an entry of a Nil (parameter target) which is not an Array, a Table, nor a writeable object.")
+        );
+    }
+
+    [Test]
+    public void Shift_InvalidOperands_ReportParameterNames()
+    {
+        var message = GetRuntimeErrorMessage("""
+            fn test(value) -> value << 1;
+            test(nil);
+            """);
+
+        Assert.That(message, Is.EqualTo("Attempt to left-shift a Nil (parameter value)."));
+    }
+
+    [Test]
+    public void DivisionByZero_ReportsAvailableOperandNames()
+    {
+        var message = GetRuntimeErrorMessage("""
+            fn test(numerator, denominator) -> numerator / denominator;
+            test(1, 0);
+            """);
+
+        Assert.That(
+            message,
+            Is.EqualTo("Attempt to divide by zero (numerator: Number (parameter numerator), denominator: Number (parameter denominator)).")
+        );
+    }
+
+    [Test]
     public void Closure_HighIterationLoop_PreservesCorrectnessAndState()
     {
         var script = """
@@ -896,5 +1027,13 @@ public class ExecutionStateTests : EvilTest
         GC.WaitForPendingFinalizers();
         GC.Collect();
         return GC.GetTotalMemory(true);
+    }
+
+    private string GetRuntimeErrorMessage(string source)
+    {
+        var exception = Assert.Throws<Exception>(() => EvilTestResult(source));
+        var runtimeException = (UserUnhandledExceptionException)exception!.InnerException!;
+        var runtimeError = runtimeException.EvilExceptionObject.GetExtensionValue<Error>()!;
+        return runtimeError.Message!;
     }
 }

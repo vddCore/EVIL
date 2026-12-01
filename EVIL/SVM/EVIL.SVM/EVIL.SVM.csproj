@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
     
-    <Version>16.0.0</Version>
+    <Version>17.0.0</Version>
     
     <IsPackable>false</IsPackable>
   </PropertyGroup>
