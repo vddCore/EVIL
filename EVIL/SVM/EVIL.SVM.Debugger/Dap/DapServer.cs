@@ -51,6 +51,15 @@ public sealed class DapServer
     private int _nextChunkId = 1;
 
     private readonly ConcurrentDictionary<int, VariableContainer> _variableReferenceLookup = new();
+    private readonly Lock _variableReferenceCacheLock = new();
+    private readonly Dictionary<ScriptStackFrame, Dictionary<ScopeReferenceKind, int>> _scopeReferenceCache = new(
+        ReferenceEqualityComparer.Instance
+    );
+    private readonly Dictionary<IDynamicValueCollection, List<(VariableContainer Container, int Reference)>>
+        _collectionReferenceCache = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<DapExceptionDetails, int> _exceptionReferenceCache = new(
+        ReferenceEqualityComparer.Instance
+    );
     private readonly ConcurrentDictionary<int, DapExceptionContext> _exceptionByThreadId = new();
     
     private int _nextFrameId = 1;
@@ -58,6 +67,14 @@ public sealed class DapServer
     private TaskCompletionSource _mainFiberExceptionHandled = new(
         TaskCreationOptions.RunContinuationsAsynchronously
     );
+
+    private enum ScopeReferenceKind
+    {
+        Locals,
+        Arguments,
+        Upvalues,
+        Globals
+    }
 
     public DapServer(Stream input, Stream output)
     {
@@ -294,6 +311,7 @@ public sealed class DapServer
 
         try
         {
+            ResetChunkIndexes();
             InvalidateInspectionState();
             _exceptionByThreadId.Clear();
             _mainFiberExceptionHandled = new TaskCompletionSource(
@@ -668,7 +686,9 @@ public sealed class DapServer
                 {
                     var upvalues = session.GetFrameUpvalues(ssf);
 
-                    var localsRef = RegisterVariableReference(
+                    var localsRef = RegisterScopeReference(
+                        ssf,
+                        ScopeReferenceKind.Locals,
                         VariableContainer.ForScope(
                             () => [..session.GetFrameLocals(ssf)],
                             (name, value) => session.TrySetFrameLocal(
@@ -680,7 +700,9 @@ public sealed class DapServer
                         )
                     );
                     
-                    var argsRef = RegisterVariableReference(
+                    var argsRef = RegisterScopeReference(
+                        ssf,
+                        ScopeReferenceKind.Arguments,
                         VariableContainer.ForScope(
                             () => [..session.GetFrameArguments(ssf)],
                             (name, value) => session.TrySetFrameArgument(
@@ -708,7 +730,9 @@ public sealed class DapServer
 
                     if (upvalues.Count > 0)
                     {
-                        var upvaluesRef = RegisterVariableReference(
+                        var upvaluesRef = RegisterScopeReference(
+                            ssf,
+                            ScopeReferenceKind.Upvalues,
                             VariableContainer.ForScope(
                                 () => GetFrameUpvalueVariables(
                                     ssf,
@@ -733,7 +757,9 @@ public sealed class DapServer
                     }
 
                     var globals = session.VirtualMachine.Global;
-                    var globalsRef = RegisterVariableReference(
+                    var globalsRef = RegisterScopeReference(
+                        ssf,
+                        ScopeReferenceKind.Globals,
                         VariableContainer.ForScope(
                             () => GetGlobalVariables(globals),
                             (name, value) => TrySetGlobalVariable(
@@ -1308,7 +1334,15 @@ public sealed class DapServer
     }
 
     private void ClearVariableReferences()
-        => _variableReferenceLookup.Clear();
+    {
+        lock (_variableReferenceCacheLock)
+        {
+            _variableReferenceLookup.Clear();
+            _scopeReferenceCache.Clear();
+            _collectionReferenceCache.Clear();
+            _exceptionReferenceCache.Clear();
+        }
+    }
 
     private void SetVariable(DapRequest request, int variableReference, string name, string expression)
     {
@@ -1410,6 +1444,81 @@ public sealed class DapServer
 
     private int RegisterVariableReference(VariableContainer container)
     {
+        lock (_variableReferenceCacheLock)
+        {
+            if (container.ExceptionDetails is { } details)
+            {
+                if (_exceptionReferenceCache.TryGetValue(details, out var existingReference))
+                {
+                    return existingReference;
+                }
+
+                var exceptionReference = RegisterVariableReferenceCore(container);
+                _exceptionReferenceCache[details] = exceptionReference;
+                return exceptionReference;
+            }
+
+            return RegisterVariableReferenceCore(container);
+        }
+    }
+
+    private int RegisterScopeReference(
+        ScriptStackFrame frame,
+        ScopeReferenceKind scopeKind,
+        VariableContainer container)
+    {
+        lock (_variableReferenceCacheLock)
+        {
+            if (!_scopeReferenceCache.TryGetValue(frame, out var references))
+            {
+                references = new Dictionary<ScopeReferenceKind, int>();
+                _scopeReferenceCache[frame] = references;
+            }
+
+            if (references.TryGetValue(scopeKind, out var existingReference))
+            {
+                return existingReference;
+            }
+
+            var reference = RegisterVariableReferenceCore(container);
+            references[scopeKind] = reference;
+            return reference;
+        }
+    }
+
+    private int RegisterCollectionReference(VariableContainer container)
+    {
+        if (container.Collection is not { } collection)
+        {
+            return 0;
+        }
+
+        lock (_variableReferenceCacheLock)
+        {
+            if (!_collectionReferenceCache.TryGetValue(collection, out var contexts))
+            {
+                contexts = [];
+                _collectionReferenceCache[collection] = contexts;
+            }
+            else
+            {
+                foreach (var (registeredContainer, reference) in contexts)
+                {
+                    if (registeredContainer.HasSameCollectionInspectionContext(container))
+                    {
+                        return reference;
+                    }
+                }
+            }
+
+            var newReference = RegisterVariableReferenceCore(container);
+            contexts.Add((container, newReference));
+            return newReference;
+        }
+    }
+
+    private int RegisterVariableReferenceCore(VariableContainer container)
+    {
         var reference = Interlocked.Increment(ref _nextVarRef) - 1;
         _variableReferenceLookup[reference] = container;
         return reference;
@@ -1421,7 +1530,7 @@ public sealed class DapServer
         
         return collection == null
             ? 0
-            : RegisterVariableReference(
+            : RegisterCollectionReference(
                   VariableContainer.ForCollection(
                       collection,
                       [],
@@ -1469,7 +1578,7 @@ public sealed class DapServer
 
             var variablesReference = collection == null || isCycle
                 ? 0
-                : RegisterVariableReference(VariableContainer.ForCollection(
+                : RegisterCollectionReference(VariableContainer.ForCollection(
                     collection,
                     container.GetAncestorsForChild(),
                     container.EvaluationFrame));
@@ -1807,6 +1916,13 @@ public sealed class DapServer
                 RegisterSubchunks(sub);
             }
         }
+    }
+
+    private void ResetChunkIndexes()
+    {
+        _chunkById.Clear();
+        _idByChunk.Clear();
+        _nextChunkId = 1;
     }
 
     private void RegisterChunkTree(Chunk root)

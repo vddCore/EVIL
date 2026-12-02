@@ -136,15 +136,20 @@ public class DapServerTests
         return results;
     }
 
-    private static async Task<JsonElement> WaitForDapEventAsync(MemoryStream stream, string eventName)
+    private static async Task<JsonElement> WaitForDapEventAsync(
+        MemoryStream stream,
+        string eventName,
+        int occurrence = 1)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         while (!timeout.IsCancellationRequested)
         {
             var snapshot = new MemoryStream(stream.ToArray());
             var message = ReadAllDapMessages(snapshot)
-                .FirstOrDefault(candidate => candidate.TryGetProperty("event", out var eventValue)
-                    && eventValue.GetString() == eventName);
+                .Where(candidate => candidate.TryGetProperty("event", out var eventValue)
+                    && eventValue.GetString() == eventName)
+                .Skip(occurrence - 1)
+                .FirstOrDefault();
             
             if (message.ValueKind != JsonValueKind.Undefined)
             {
@@ -243,6 +248,109 @@ public class DapServerTests
             .ShouldBe(1);
         events.Count(message => message.GetProperty("event").GetString() == "continued")
             .ShouldBe(1);
+    }
+
+    [Test]
+    public async Task DapServer_SequentialLaunchesReplaceChunkIndexes()
+    {
+        var firstProgramPath = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"dap_chunk_indexes_first_{Guid.NewGuid():N}.vil");
+        var secondProgramPath = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"dap_chunk_indexes_second_{Guid.NewGuid():N}.vil");
+        await File.WriteAllTextAsync(
+            firstProgramPath,
+            "fn oldFunction() { val oldValue = 1; } oldFunction();");
+        await File.WriteAllTextAsync(
+            secondProgramPath,
+            "fn newFunction() { val newValue = 2; } newFunction();");
+
+        using var inStream = new MemoryStream();
+        using var outStream = new MemoryStream();
+        var server = new DapServer(inStream, outStream);
+
+        try
+        {
+            await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "initialize",
+                new { adapterID = "evil-debug" },
+                1);
+            await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "launch",
+                new { program = firstProgramPath },
+                2);
+            await SendDapRequestAsync(server, inStream, outStream, "configurationDone", new { }, 3);
+            await WaitForDapEventAsync(outStream, "terminated");
+
+            var oldChunk = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "disassemble",
+                new { memoryReference = "oldFunction", instructionCount = 10 },
+                4);
+            oldChunk.GetProperty("success").GetBoolean().ShouldBeTrue();
+            var oldChunkAddress = oldChunk.GetProperty("body")
+                .GetProperty("instructions")[0]
+                .GetProperty("address")
+                .GetString();
+            (Convert.ToUInt64(oldChunkAddress![2..], 16) >> 32).ShouldBe(1UL);
+
+            await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "launch",
+                new { program = secondProgramPath },
+                5);
+            await SendDapRequestAsync(server, inStream, outStream, "configurationDone", new { }, 6);
+            await WaitForDapEventAsync(outStream, "terminated", occurrence: 2);
+
+            var staleChunk = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "disassemble",
+                new { memoryReference = "oldFunction", instructionCount = 10 },
+                7);
+            staleChunk.GetProperty("success").GetBoolean().ShouldBeFalse();
+
+            var currentChunk = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "disassemble",
+                new { memoryReference = "newFunction", instructionCount = 10 },
+                8);
+            currentChunk.GetProperty("success").GetBoolean().ShouldBeTrue();
+            var currentChunkAddress = currentChunk.GetProperty("body")
+                .GetProperty("instructions")[0]
+                .GetProperty("address")
+                .GetString();
+            (Convert.ToUInt64(currentChunkAddress![2..], 16) >> 32).ShouldBe(1UL);
+
+            var currentRoot = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "disassemble",
+                new { memoryReference = "0:0", instructionCount = 1 },
+                9);
+            currentRoot.GetProperty("success").GetBoolean().ShouldBeTrue();
+        }
+        finally
+        {
+            await SendDapRequestAsync(server, inStream, outStream, "disconnect", new { }, 10);
+            File.Delete(firstProgramPath);
+            File.Delete(secondProgramPath);
+        }
     }
 
     [Test]
@@ -1247,6 +1355,16 @@ val c = a + b;
         globalsRef.ShouldBeGreaterThan(0);
         var localsRef = FindVariable(scopes, "Locals").GetProperty("variablesReference").GetInt32();
         var argumentsRef = FindVariable(scopes, "Arguments").GetProperty("variablesReference").GetInt32();
+        var repeatedScopes = (await SendDapRequestAsync(
+            server,
+            inStream,
+            outStream,
+            "scopes",
+            new { frameId },
+            46)).GetProperty("body").GetProperty("scopes");
+        FindVariable(repeatedScopes, "Globals").GetProperty("variablesReference").GetInt32().ShouldBe(globalsRef);
+        FindVariable(repeatedScopes, "Locals").GetProperty("variablesReference").GetInt32().ShouldBe(localsRef);
+        FindVariable(repeatedScopes, "Arguments").GetProperty("variablesReference").GetInt32().ShouldBe(argumentsRef);
         var initialGlobalsResponse = await SendDapRequestAsync(server, inStream, outStream, "variables", new { variablesReference = globalsRef }, 32);
         var initialGlobals = initialGlobalsResponse.GetProperty("body").GetProperty("variables");
         var accessorTableRef = FindVariable(initialGlobals, "accessorTable").GetProperty("variablesReference").GetInt32();
@@ -1324,6 +1442,7 @@ val c = a + b;
         (FindVariable(globalTableResponse.GetProperty("body").GetProperty("variables"), "[\"child\"]").GetProperty("value").GetString() ?? string.Empty).ShouldContain("global child");
         var accessorTableVariable = FindVariable(globals, "accessorTable");
         accessorTableVariable.GetProperty("value").GetString().ShouldBe("Table (3)");
+        accessorTableVariable.GetProperty("variablesReference").GetInt32().ShouldBe(accessorTableRef);
         accessorTableRef = accessorTableVariable.GetProperty("variablesReference").GetInt32();
         var accessorTableResponse = await SendDapRequestAsync(server, inStream, outStream, "variables", new { variablesReference = accessorTableRef }, 32);
         var accessorVariables = accessorTableResponse.GetProperty("body").GetProperty("variables");
@@ -1347,6 +1466,8 @@ val c = a + b;
         var cyclicTable = FindVariable(locals, "cyclicTable");
         var localArrayRef = localArray.GetProperty("variablesReference").GetInt32();
         var localTableRef = localTable.GetProperty("variablesReference").GetInt32();
+        localArrayRef.ShouldBe(localArrayReference);
+        localTableRef.ShouldBe(localTableReference);
         localArrayRef.ShouldBeGreaterThan(0);
         localTableRef.ShouldBeGreaterThan(0);
         emptyArray.GetProperty("variablesReference").GetInt32().ShouldBeGreaterThan(0);
@@ -1384,6 +1505,14 @@ val c = a + b;
         (FindVariable(arrayVariables, "0").GetProperty("value").GetString() ?? string.Empty).ShouldContain("12");
         var nestedArrayRef = FindVariable(arrayVariables, "1").GetProperty("variablesReference").GetInt32();
         nestedArrayRef.ShouldBeGreaterThan(0);
+        var repeatedArrayVariables = (await SendDapRequestAsync(
+            server,
+            inStream,
+            outStream,
+            "variables",
+            new { variablesReference = localArrayRef },
+            47)).GetProperty("body").GetProperty("variables");
+        FindVariable(repeatedArrayVariables, "1").GetProperty("variablesReference").GetInt32().ShouldBe(nestedArrayRef);
 
         var nestedArrayResponse = await SendDapRequestAsync(server, inStream, outStream, "variables", new { variablesReference = nestedArrayRef, start = 1, count = 1 }, 6);
         var nestedArrayVariables = nestedArrayResponse.GetProperty("body").GetProperty("variables");

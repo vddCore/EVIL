@@ -10,6 +10,9 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 internal sealed class DocumentDiagnosticsService
 {
     private readonly ConcurrentDictionary<string, DocumentState> _documents = new(StringComparer.Ordinal);
+    private readonly Lock _documentsLock = new();
+
+    internal int TrackedDocumentCount => _documents.Count;
 
     public Task OpenAsync(
         string uri,
@@ -18,8 +21,14 @@ internal sealed class DocumentDiagnosticsService
         Func<IReadOnlyList<Diagnostic>, Task> publish,
         CancellationToken cancellationToken = default)
     {
-        var state = _documents.GetOrAdd(uri, _ => new DocumentState());
-        var generation = state.Open(version);
+        DocumentState state;
+        long generation;
+
+        lock (_documentsLock)
+        {
+            state = _documents.GetOrAdd(uri, _ => new DocumentState());
+            generation = state.Open(version);
+        }
         
         return AnalyzeAndPublishAsync(
             uri,
@@ -39,13 +48,20 @@ internal sealed class DocumentDiagnosticsService
         Func<IReadOnlyList<Diagnostic>, Task> publish,
         CancellationToken cancellationToken = default)
     {
-        if (!_documents.TryGetValue(uri, out var state))
+        DocumentState state;
+        long generation;
+
+        lock (_documentsLock)
         {
-            return Task.CompletedTask;
+            if (!_documents.TryGetValue(uri, out var currentState))
+            {
+                return Task.CompletedTask;
+            }
+
+            state = currentState;
+            generation = state.Change(version);
         }
 
-        var generation = state.Change(version);
-        
         return generation < 0
             ? Task.CompletedTask
             : AnalyzeAndPublishAsync(
@@ -64,23 +80,38 @@ internal sealed class DocumentDiagnosticsService
         Func<IReadOnlyList<Diagnostic>, Task> publish,
         CancellationToken cancellationToken = default)
     {
-        var state = _documents.GetOrAdd(
-            uri,
-            _ => new DocumentState()
-        );
-        
-        var generation = state.Close();
+        DocumentState state;
+        long generation;
 
-        await state.PublishLock.WaitAsync(
-            cancellationToken
-        );
-        
+        lock (_documentsLock)
+        {
+            state = _documents.GetOrAdd(
+                uri,
+                _ => new DocumentState()
+            );
+            generation = state.Close();
+        }
+
         try
         {
-            if (state.IsClosed(generation))
+            await state.PublishLock.WaitAsync(cancellationToken);
+
+            try
             {
-                await publish([]);
-                
+                if (state.IsClosed(generation))
+                {
+                    await publish([]);
+                }
+            }
+            finally
+            {
+                state.PublishLock.Release();
+            }
+        }
+        finally
+        {
+            lock (_documentsLock)
+            {
                 if (state.IsClosed(generation))
                 {
                     _documents.TryRemove(
@@ -91,10 +122,6 @@ internal sealed class DocumentDiagnosticsService
                     );
                 }
             }
-        }
-        finally
-        {
-            state.PublishLock.Release();
         }
     }
 

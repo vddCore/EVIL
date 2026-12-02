@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.Runtime;
 using EVIL.SVM.TranslationEngine;
+using EVIL.VM.VIK.Concurrency;
 using NUnit.Framework;
 using Shouldly;
 
@@ -72,6 +73,40 @@ public class VirtualMachineLifecycleTests
         vm.Stop();
         await restartedTask.WaitAsync(TestTimeout);
         Assert.That(vm.IsRunning, Is.False);
+    }
+
+    [Test]
+    public async Task Scheduler_RemovesRepeatedlyFinishedNonImmuneFibers()
+    {
+        const int fiberCount = 256;
+        var vm = new VirtualMachine();
+        var chunk = new Compiler().Compile("fn work() { }", "fiber_churn.vil")["work"]!;
+        var initialFiberCount = vm.Scheduler.Fibers.Count;
+        var schedulerTask = Task.Run(vm.Scheduler.Run);
+
+        try
+        {
+            for (var i = 0; i < fiberCount; i++)
+            {
+                var fiber = vm.Scheduler.CreateFiber(false);
+                var completion = fiber.BlockUntilFinishedAsync();
+                fiber.Schedule(chunk);
+
+                await completion.WaitAsync(TestTimeout);
+
+                Assert.That(
+                    SpinWait.SpinUntil(() => vm.Scheduler.Fibers.Count == initialFiberCount, TestTimeout),
+                    Is.True,
+                    $"Fiber {i} was retained after completion."
+                );
+                Assert.That(fiber.State, Is.EqualTo(FiberState.Finished));
+            }
+        }
+        finally
+        {
+            vm.Scheduler.Stop();
+            await schedulerTask.WaitAsync(TestTimeout);
+        }
     }
     
     [Test]

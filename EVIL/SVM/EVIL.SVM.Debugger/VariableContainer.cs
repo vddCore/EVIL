@@ -75,6 +75,26 @@ internal sealed class VariableContainer
         => ReferenceEquals(Collection, collection)
            || Ancestors.Any(ancestor => ReferenceEquals(ancestor, collection));
 
+    public bool HasSameCollectionInspectionContext(VariableContainer other)
+    {
+        if (!ReferenceEquals(Collection, other.Collection)
+            || !ReferenceEquals(EvaluationFrame, other.EvaluationFrame)
+            || Ancestors.Count != other.Ancestors.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < Ancestors.Count; i++)
+        {
+            if (!ReferenceEquals(Ancestors[i], other.Ancestors[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public IReadOnlyList<IDynamicValueCollection> GetAncestorsForChild()
         => Collection == null
             ? Ancestors

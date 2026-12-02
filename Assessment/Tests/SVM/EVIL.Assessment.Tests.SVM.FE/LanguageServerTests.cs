@@ -181,4 +181,71 @@ public class LanguageServerTests
         published.Count.ShouldBe(2);
         published[^1].ShouldBeEmpty();
     }
+
+    [Test]
+    public async Task DocumentDiagnosticsService_CancelledCloseRemovesDocumentState()
+    {
+        const string uri = "file:///cancelled-close.vil";
+        var service = new DocumentDiagnosticsService();
+        var publishStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePublish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        async Task PublishOpen(IReadOnlyList<LspDiagnostic> _)
+        {
+            publishStarted.SetResult();
+            await releasePublish.Task;
+        }
+
+        var openTask = service.OpenAsync(uri, 1, "val x = 1;", PublishOpen);
+        await publishStarted.Task;
+
+        using var cancellation = new CancellationTokenSource();
+        var closeTask = service.CloseAsync(uri, _ => Task.CompletedTask, cancellation.Token);
+        cancellation.Cancel();
+
+        Assert.ThrowsAsync<OperationCanceledException>(async () => await closeTask);
+        service.TrackedDocumentCount.ShouldBe(0);
+
+        releasePublish.SetResult();
+        await openTask;
+    }
+
+    [Test]
+    public async Task DocumentDiagnosticsService_PublishFailureRemovesClosedDocumentState()
+    {
+        const string uri = "file:///failed-close.vil";
+        var service = new DocumentDiagnosticsService();
+        await service.OpenAsync(uri, 1, "val x = 1;", _ => Task.CompletedTask);
+
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await service.CloseAsync(
+            uri,
+            _ => Task.FromException(new InvalidOperationException("Publication failed."))
+        ));
+
+        service.TrackedDocumentCount.ShouldBe(0);
+    }
+
+    [Test]
+    public async Task DocumentDiagnosticsService_CloseDoesNotRemoveReopenedGeneration()
+    {
+        const string uri = "file:///reopened-during-close.vil";
+        var service = new DocumentDiagnosticsService();
+        var closePublishStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseClosePublish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        async Task PublishClose(IReadOnlyList<LspDiagnostic> _)
+        {
+            closePublishStarted.SetResult();
+            await releaseClosePublish.Task;
+        }
+
+        var closeTask = service.CloseAsync(uri, PublishClose);
+        await closePublishStarted.Task;
+        var openTask = service.OpenAsync(uri, 1, "val x = 1;", _ => Task.CompletedTask);
+
+        releaseClosePublish.SetResult();
+        await Task.WhenAll(closeTask, openTask);
+
+        service.TrackedDocumentCount.ShouldBe(1);
+    }
 }
