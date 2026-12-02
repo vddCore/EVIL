@@ -178,6 +178,7 @@ public class DapServerTests
 
         WriteDapRequest(inStream, "initialize", new { adapterID = "evil-debug" });
         WriteDapRequest(inStream, "launch", new { program = programPath, stopOnEntry = true }, seq: 2);
+        WriteDapRequest(inStream, "configurationDone", new { }, seq: 3);
         inStream.Position = 0;
 
         var server = new DapServer(inStream, outStream);
@@ -188,6 +189,7 @@ public class DapServerTests
             await server.RunAsync();
 
             var stopped = await WaitForDapEventAsync(outStream, "stopped");
+            stopped.GetProperty("body").GetProperty("reason").GetString().ShouldBe("entry");
             threadId = stopped.GetProperty("body").GetProperty("threadId").GetInt32();
 
             var stackTrace = await SendDapRequestAsync(
@@ -196,8 +198,11 @@ public class DapServerTests
                 outStream,
                 "stackTrace",
                 new { threadId },
-                3);
-            var frameId = stackTrace.GetProperty("body").GetProperty("stackFrames")[0]
+                4);
+            var topFrame = stackTrace.GetProperty("body").GetProperty("stackFrames")[0];
+            topFrame.GetProperty("source").GetProperty("path").GetString().ShouldBe(programPath);
+            topFrame.GetProperty("line").GetInt32().ShouldBe(1);
+            var frameId = topFrame
                 .GetProperty("id")
                 .GetInt32();
 
@@ -207,7 +212,7 @@ public class DapServerTests
                 outStream,
                 "evaluate",
                 new { expression = "_G", frameId, context = "repl" },
-                4);
+                5);
 
             evaluate.GetProperty("success").GetBoolean().ShouldBeTrue();
             evaluate.GetProperty("body").GetProperty("type").GetString().ShouldBe("Table");
@@ -223,8 +228,359 @@ public class DapServerTests
                     outStream,
                     "continue",
                     new { threadId },
-                    5);
+                    6);
+                await WaitForDapEventAsync(outStream, "continued");
                 await WaitForDapEventAsync(outStream, "terminated");
+            }
+
+            File.Delete(programPath);
+        }
+
+        var events = ReadAllDapMessages(outStream)
+            .Where(message => message.TryGetProperty("event", out _))
+            .ToArray();
+        events.Count(message => message.GetProperty("event").GetString() == "stopped")
+            .ShouldBe(1);
+        events.Count(message => message.GetProperty("event").GetString() == "continued")
+            .ShouldBe(1);
+    }
+
+    [Test]
+    public async Task DapServer_LaunchWaitsForConfigurationAndBindsBreakpointsBeforeExecution()
+    {
+        var programPath = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"dap_configuration_gate_{Guid.NewGuid():N}.vil");
+        await File.WriteAllTextAsync(programPath, "io.println(\"dap_before_configuration\");");
+
+        using var inStream = new MemoryStream();
+        using var outStream = new MemoryStream();
+        var server = new DapServer(inStream, outStream);
+        var threadId = 0;
+        var continued = false;
+
+        try
+        {
+            var initialize = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "initialize",
+                new { adapterID = "evil-debug" },
+                1);
+            initialize.GetProperty("success").GetBoolean().ShouldBeTrue();
+            ReadAllDapMessages(outStream).Any(message =>
+                message.TryGetProperty("event", out var eventName)
+                && eventName.GetString() == "initialized").ShouldBeFalse();
+
+            var launch = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "launch",
+                new { program = programPath, stopOnEntry = false },
+                2);
+            launch.GetProperty("success").GetBoolean().ShouldBeTrue();
+
+            await Task.Delay(50);
+            var messagesBeforeConfiguration = ReadAllDapMessages(outStream);
+            var launchResponseIndex = messagesBeforeConfiguration.FindIndex(message =>
+                message.TryGetProperty("command", out var command)
+                && command.GetString() == "launch");
+            var initializedEventIndex = messagesBeforeConfiguration.FindIndex(message =>
+                message.TryGetProperty("event", out var eventName)
+                && eventName.GetString() == "initialized");
+            initializedEventIndex.ShouldBeGreaterThan(launchResponseIndex);
+            messagesBeforeConfiguration.Any(message =>
+                message.TryGetProperty("event", out var eventName)
+                && eventName.GetString() is "stopped" or "terminated" or "output").ShouldBeFalse();
+
+            var breakpointResponse = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "setBreakpoints",
+                new
+                {
+                    source = new { name = Path.GetFileName(programPath), path = programPath },
+                    breakpoints = new[] { new { line = 1 } }
+                },
+                3);
+            var breakpoint = breakpointResponse.GetProperty("body").GetProperty("breakpoints")[0];
+            breakpoint.GetProperty("verified").GetBoolean().ShouldBeTrue();
+
+            await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "configurationDone",
+                new { },
+                4);
+
+            var stopped = await WaitForDapEventAsync(outStream, "stopped");
+            stopped.GetProperty("body").GetProperty("reason").GetString().ShouldBe("breakpoint");
+            threadId = stopped.GetProperty("body").GetProperty("threadId").GetInt32();
+
+            var stackTrace = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "stackTrace",
+                new { threadId },
+                5);
+            var topFrame = stackTrace.GetProperty("body").GetProperty("stackFrames")[0];
+            topFrame.GetProperty("source").GetProperty("path").GetString().ShouldBe(programPath);
+            topFrame.GetProperty("line").GetInt32().ShouldBe(1);
+
+            ReadAllDapMessages(outStream).Any(message =>
+                message.TryGetProperty("event", out var eventName)
+                && eventName.GetString() == "output"
+                && message.GetProperty("body").GetProperty("output").GetString()!
+                    .Contains("dap_before_configuration", StringComparison.Ordinal)).ShouldBeFalse();
+
+            await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "continue",
+                new { threadId },
+                6);
+            continued = true;
+            await WaitForDapEventAsync(outStream, "continued");
+            await WaitForDapEventAsync(outStream, "terminated");
+
+            var events = ReadAllDapMessages(outStream)
+                .Where(message => message.TryGetProperty("event", out _))
+                .ToArray();
+            events.Count(message => message.GetProperty("event").GetString() == "stopped")
+                .ShouldBe(1);
+            events.Count(message => message.GetProperty("event").GetString() == "continued")
+                .ShouldBe(1);
+        }
+        finally
+        {
+            if (!continued)
+            {
+                await SendDapRequestAsync(
+                    server,
+                    inStream,
+                    outStream,
+                    "disconnect",
+                    new { },
+                    7);
+            }
+
+            File.Delete(programPath);
+        }
+    }
+
+    [Test]
+    public async Task DapServer_DisconnectBeforeConfigurationReleasesLaunchTask()
+    {
+        var originalConsoleOut = Console.Out;
+        var originalConsoleError = Console.Error;
+        var programPath = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"dap_disconnect_before_configuration_{Guid.NewGuid():N}.vil");
+        await File.WriteAllTextAsync(programPath, "io.println(\"should_not_run\");");
+
+        using var inStream = new MemoryStream();
+        using var outStream = new MemoryStream();
+        var server = new DapServer(inStream, outStream);
+        var disconnected = false;
+
+        try
+        {
+            WriteDapRequest(inStream, "initialize", new { adapterID = "evil-debug" });
+            WriteDapRequest(inStream, "launch", new { program = programPath }, seq: 2);
+            inStream.Position = 0;
+            await server.RunAsync();
+
+            Console.Out.ShouldBeSameAs(originalConsoleOut);
+            Console.Error.ShouldBeSameAs(originalConsoleError);
+
+            var disconnect = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "disconnect",
+                new { },
+                3);
+            disconnect.GetProperty("success").GetBoolean().ShouldBeTrue();
+            disconnected = true;
+
+            ReadAllDapMessages(outStream).Any(message =>
+                message.TryGetProperty("event", out var eventName)
+                && eventName.GetString() is "stopped" or "terminated" or "output").ShouldBeFalse();
+            Console.Out.ShouldBeSameAs(originalConsoleOut);
+            Console.Error.ShouldBeSameAs(originalConsoleError);
+        }
+        finally
+        {
+            if (!disconnected)
+            {
+                await SendDapRequestAsync(
+                    server,
+                    inStream,
+                    outStream,
+                    "disconnect",
+                    new { },
+                    4);
+            }
+
+            File.Delete(programPath);
+        }
+    }
+
+    [Test]
+    public async Task DapServer_InvalidLaunchDoesNotEmitInitializedOrRedirectConsole()
+    {
+        var originalConsoleOut = Console.Out;
+        var originalConsoleError = Console.Error;
+        var missingProgramPath = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"missing_dap_program_{Guid.NewGuid():N}.vil");
+        using var inStream = new MemoryStream();
+        using var outStream = new MemoryStream();
+
+        WriteDapRequest(inStream, "initialize", new { adapterID = "evil-debug" });
+        WriteDapRequest(inStream, "launch", new { program = missingProgramPath }, seq: 2);
+        inStream.Position = 0;
+
+        var server = new DapServer(inStream, outStream);
+        await server.RunAsync();
+
+        var launchResponse = ReadAllDapMessages(outStream).Single(message =>
+            message.TryGetProperty("request_seq", out var requestSeq)
+            && requestSeq.GetInt32() == 2);
+        launchResponse.GetProperty("success").GetBoolean().ShouldBeFalse();
+        ReadAllDapMessages(outStream).Any(message =>
+            message.TryGetProperty("event", out var eventName)
+            && eventName.GetString() == "initialized").ShouldBeFalse();
+        Console.Out.ShouldBeSameAs(originalConsoleOut);
+        Console.Error.ShouldBeSameAs(originalConsoleError);
+    }
+
+    [Test]
+    public async Task DapServer_PauseWhileRunningStopsAndContinuesToTermination()
+    {
+        var programPath = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"dap_pause_while_running_{Guid.NewGuid():N}.vil");
+        await File.WriteAllTextAsync(
+            programPath,
+            "io.println(\"dap_running_marker\"); rw val i = 0; while (i < 100000000) { i += 1; } io.println(\"dap_finished_marker\");");
+
+        using var inStream = new MemoryStream();
+        using var outStream = new MemoryStream();
+        var server = new DapServer(inStream, outStream);
+        var terminated = false;
+
+        try
+        {
+            WriteDapRequest(inStream, "initialize", new { adapterID = "evil-debug" });
+            WriteDapRequest(inStream, "launch", new { program = programPath }, seq: 2);
+            WriteDapRequest(inStream, "configurationDone", new { }, seq: 3);
+            inStream.Position = 0;
+            await server.RunAsync();
+
+            var runningOutput = await WaitForDapEventAsync(outStream, "output");
+            (runningOutput.GetProperty("body").GetProperty("output").GetString() ?? string.Empty)
+                .ShouldContain("dap_running_marker");
+
+            var threads = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "threads",
+                new { },
+                4);
+            var threadId = threads.GetProperty("body").GetProperty("threads")[0]
+                .GetProperty("id")
+                .GetInt32();
+
+            var pauseResponse = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "pause",
+                new { threadId },
+                5);
+            pauseResponse.GetProperty("success").GetBoolean().ShouldBeTrue();
+
+            var stopped = await WaitForDapEventAsync(outStream, "stopped");
+            stopped.GetProperty("body").GetProperty("reason").GetString().ShouldBe("pause");
+            stopped.GetProperty("body").GetProperty("threadId").GetInt32().ShouldBe(threadId);
+
+            var stackTrace = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "stackTrace",
+                new { threadId },
+                6);
+            var topFrame = stackTrace.GetProperty("body").GetProperty("stackFrames")[0];
+            topFrame.GetProperty("source").GetProperty("path").GetString().ShouldBe(programPath);
+            topFrame.GetProperty("line").GetInt32().ShouldBe(1);
+            var frameId = topFrame
+                .GetProperty("id")
+                .GetInt32();
+            var scopes = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "scopes",
+                new { frameId },
+                7);
+            var localsReference = scopes.GetProperty("body").GetProperty("scopes")
+                .EnumerateArray()
+                .Single(scope => scope.GetProperty("name").GetString() == "Locals")
+                .GetProperty("variablesReference")
+                .GetInt32();
+            var setCounter = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "setVariable",
+                new { variablesReference = localsReference, name = "i", value = "100000000" },
+                8);
+            setCounter.GetProperty("success").GetBoolean().ShouldBeTrue();
+
+            var continueResponse = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "continue",
+                new { threadId },
+                9);
+            continueResponse.GetProperty("success").GetBoolean().ShouldBeTrue();
+
+            await WaitForDapEventAsync(outStream, "terminated");
+            terminated = true;
+            await WaitForDapEventAsync(outStream, "exited");
+
+            var events = ReadAllDapMessages(outStream)
+                .Where(message => message.TryGetProperty("event", out _))
+                .ToArray();
+            events.Count(message => message.GetProperty("event").GetString() == "stopped")
+                .ShouldBe(1);
+            events.Count(message => message.GetProperty("event").GetString() == "continued")
+                .ShouldBe(1);
+            events.Any(message => message.GetProperty("event").GetString() == "output"
+                && message.GetProperty("body").GetProperty("output").GetString()!
+                    .Contains("dap_finished_marker", StringComparison.Ordinal)).ShouldBeTrue();
+        }
+        finally
+        {
+            if (!terminated)
+            {
+                await SendDapRequestAsync(
+                    server,
+                    inStream,
+                    outStream,
+                    "disconnect",
+                    new { },
+                    10);
             }
 
             File.Delete(programPath);
@@ -246,6 +602,7 @@ public class DapServerTests
 
         WriteDapRequest(inStream, "initialize", new { adapterID = "evil-debug" });
         WriteDapRequest(inStream, "launch", new { program = programPath, stopOnEntry = true }, seq: 2);
+        WriteDapRequest(inStream, "configurationDone", new { }, seq: 3);
         inStream.Position = 0;
 
         var server = new DapServer(inStream, outStream);
@@ -265,7 +622,7 @@ public class DapServerTests
 
             var requestStart = inStream.Length;
             inStream.Position = requestStart;
-            WriteDapRequest(inStream, "continue", new { threadId }, seq: 3);
+            WriteDapRequest(inStream, "continue", new { threadId }, seq: 4);
             inStream.Position = requestStart;
             await server.RunAsync();
             resumed = true;
@@ -295,7 +652,7 @@ public class DapServerTests
             {
                 var requestStart = inStream.Length;
                 inStream.Position = requestStart;
-                WriteDapRequest(inStream, "continue", new { threadId }, seq: 4);
+                WriteDapRequest(inStream, "continue", new { threadId }, seq: 5);
                 inStream.Position = requestStart;
                 await server.RunAsync();
                 resumed = true;
@@ -404,6 +761,13 @@ public class DapServerTests
             new { program = programPath },
             seq: 2
         );
+
+        WriteDapRequest(
+            inStream,
+            "configurationDone",
+            new { },
+            seq: 3
+        );
         
         inStream.Position = 0;
 
@@ -422,7 +786,7 @@ public class DapServerTests
                 outStream,
                 "exceptionInfo",
                 new { threadId },
-                3);
+                4);
 
             response.GetProperty("success").GetBoolean().ShouldBeTrue();
             var details = response.GetProperty("body").GetProperty("details");
@@ -445,7 +809,7 @@ public class DapServerTests
                 outStream,
                 "stackTrace",
                 new { threadId },
-                4);
+                5);
             var stackFrames = stackTraceResponse.GetProperty("body").GetProperty("stackFrames");
             var frameNames = stackFrames.EnumerateArray()
                 .Select(frame => frame.GetProperty("name").GetString() ?? string.Empty)
@@ -462,7 +826,7 @@ public class DapServerTests
                 outStream,
                 "scopes",
                 new { frameId = stackFrames[0].GetProperty("id").GetInt32() },
-                5
+                6
             );
             
             var localsReference = scopesResponse.GetProperty("body").GetProperty("scopes")
@@ -477,7 +841,7 @@ public class DapServerTests
                 outStream,
                 "variables",
                 new { variablesReference = localsReference },
-                6
+                7
             );
             
             (FindVariable(localsResponse.GetProperty("body").GetProperty("variables"), "marker")
@@ -490,7 +854,7 @@ public class DapServerTests
                 outStream,
                 "evaluate",
                 new { expression = "fail()", frameId = stackFrames[0].GetProperty("id").GetInt32(), context = "hover" },
-                8
+                9
             );
             
             var evaluateBody = evaluateResponse.GetProperty("body");

@@ -42,6 +42,8 @@ public sealed class DapServer
     private EvilRuntime? _runtime;
     private DebuggerSession? _session;
     private Chunk? _rootChunk;
+    private TaskCompletionSource<bool>? _configurationDone;
+    private Task? _executionTask;
 
     private readonly ConcurrentDictionary<int, ScriptStackFrame> _frameLookup = new();
     private readonly ConcurrentDictionary<int, Chunk> _chunkById = new();
@@ -267,6 +269,166 @@ public sealed class DapServer
         });
     }
 
+    private async Task HandleLaunchAsync(DapRequest req)
+    {
+        var args = req.Arguments;
+        var program = args.HasValue
+                   && args.Value.TryGetProperty("program", out var progProp)
+            ? progProp.GetString()
+            : null;
+        
+        var stopOnEntry = args.HasValue
+                       && args.Value.TryGetProperty("stopOnEntry", out var soeProp)
+                       && soeProp.GetBoolean();
+
+        if (string.IsNullOrEmpty(program) || !File.Exists(program))
+        {
+            SendErrorResponse(
+                req.Seq,
+                req.Command,
+                $"Script file '{program}' does not exist."
+            );
+            
+            return;
+        }
+
+        try
+        {
+            InvalidateInspectionState();
+            _exceptionByThreadId.Clear();
+            _mainFiberExceptionHandled = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+
+            _vm = new VirtualMachine(HandleFiberCrash);
+            _runtime = new EvilRuntime(_vm);
+            _runtime.RegisterBuiltInModules();
+            _runtime.RegisterBuiltInFunctions();
+            _runtime.RegisterBuiltInGlobals(program);
+
+            _session = new DebuggerSession(_vm);
+            TrackInspectionState(_session);
+
+            _session.OnStopped += (fiber, _, reason) =>
+            {
+                InvalidateInspectionState();
+
+                SendMessage(
+                    new DapEvent(
+                        "stopped",
+                        new
+                        {
+                            reason = reason switch
+                            {
+                                StopReason.Breakpoint => "breakpoint",
+                                StopReason.Step => "step",
+                                StopReason.Pause => "pause",
+                                StopReason.Exception => "exception",
+                                _ => "entry"
+                            },
+                            threadId = fiber.GetHashCode(),
+                            allThreadsStopped = true
+                        }
+                    )
+                );
+            };
+
+            _session.OnResumed += fiber =>
+            {
+                InvalidateInspectionState();
+
+                SendMessage(
+                    new DapEvent(
+                        "continued",
+                        new
+                        {
+                            threadId = fiber.GetHashCode(),
+                            allThreadsContinued = true
+                        }
+                    )
+                );
+            };
+
+            var source = await File.ReadAllTextAsync(program);
+            var compiler = new Compiler();
+            _rootChunk = compiler.Compile(source, program);
+            RegisterChunkTree(_rootChunk);
+
+            var vm = _vm;
+            var rootChunk = _rootChunk;
+            var configurationDone = new TaskCompletionSource<bool>(
+                TaskCreationOptions.RunContinuationsAsynchronously
+            );
+            _configurationDone = configurationDone;
+
+            if (stopOnEntry)
+            {
+                _session.PauseOnEntry();
+            }
+
+            SendSuccessResponse(req);
+            SendMessage(
+                new DapEvent(
+                    "initialized"
+                )
+            );
+
+            _executionTask = Task.Run(async () =>
+            {
+                try
+                {
+                    if (!await configurationDone.Task.ConfigureAwait(false))
+                    {
+                        return;
+                    }
+
+                    RedirectConsoleOutput();
+                    vm.MainFiber.Schedule(rootChunk);
+                    vm.Run();
+                    await vm.MainFiber.BlockUntilFinishedAsync();
+
+                    if (vm.MainFiber.State == FiberState.Crashed)
+                    {
+                        await _mainFiberExceptionHandled.Task;
+                    }
+
+                    vm.Stop();
+                    RestoreConsoleOutput();
+
+                    InvalidateInspectionState();
+                    SendMessage(new DapEvent("terminated"));
+                    SendMessage(new DapEvent("exited", new { exitCode = 0 }));
+                }
+                finally
+                {
+                    RestoreConsoleOutput();
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            var canceledBeforeConfiguration = _configurationDone?.TrySetResult(false) == true;
+            _session?.Detach();
+            _vm?.Stop();
+            RestoreConsoleOutput();
+            InvalidateInspectionState();
+
+            if (canceledBeforeConfiguration && _executionTask != null)
+            {
+                await _executionTask;
+            }
+
+            _configurationDone = null;
+            _executionTask = null;
+            _session = null;
+            _rootChunk = null;
+            _runtime = null;
+            _vm = null;
+
+            SendErrorResponse(req.Seq, req.Command, ex.Message);
+        }
+    }
+
     private async Task HandleRequestAsync(DapRequest req)
     {
         switch (req.Command)
@@ -286,130 +448,12 @@ public sealed class DapServer
                     supportsExceptionInfoRequest = true
                 });
 
-                SendMessage(new DapEvent("initialized"));
                 break;
             }
 
             case "launch":
             {
-                var args = req.Arguments;
-                
-                var program = args.HasValue 
-                           && args.Value.TryGetProperty("program", out var progProp) 
-                    ? progProp.GetString() 
-                    : null;
-                
-                var stopOnEntry = args.HasValue
-                               && args.Value.TryGetProperty("stopOnEntry", out var soeProp) 
-                               && soeProp.GetBoolean();
-
-                if (string.IsNullOrEmpty(program) || !File.Exists(program))
-                {
-                    SendErrorResponse(req.Seq, req.Command, $"Script file '{program}' does not exist.");
-                    return;
-                }
-
-                InvalidateInspectionState();
-                
-                _exceptionByThreadId.Clear();
-                _mainFiberExceptionHandled = new TaskCompletionSource(
-                    TaskCreationOptions.RunContinuationsAsynchronously
-                );
-                
-                _vm = new VirtualMachine(HandleFiberCrash);
-                _runtime = new EvilRuntime(_vm);
-                _runtime.RegisterBuiltInModules();
-                _runtime.RegisterBuiltInFunctions();
-                _runtime.RegisterBuiltInGlobals(program);
-
-                _session = new DebuggerSession(_vm);
-                
-                TrackInspectionState(_session);
-                
-                _session.OnStopped += (fiber, _, reason) =>
-                {
-                    InvalidateInspectionState();
-
-                    SendMessage(
-                        new DapEvent(
-                            "stopped",
-                            new
-                            {
-                                reason = reason switch
-                                {
-                                    StopReason.Breakpoint => "breakpoint",
-                                    StopReason.Step => "step",
-                                    StopReason.Pause => "pause",
-                                    StopReason.Exception => "exception",
-                                    _ => "entry"
-                                },
-                                threadId = fiber.GetHashCode(),
-                                allThreadsStopped = true
-                            }
-                        )
-                    );
-                };
-
-                _session.OnResumed += fiber =>
-                {
-                    InvalidateInspectionState();
-                    
-                    SendMessage(
-                        new DapEvent(
-                            "continued",
-                            new
-                            {
-                                threadId = fiber.GetHashCode(),
-                                allThreadsContinued = true
-                            }
-                        )
-                    );
-                };
-
-                var source = await File.ReadAllTextAsync(program);
-                var compiler = new Compiler();
-                _rootChunk = compiler.Compile(source, program);
-                
-                RegisterChunkTree(_rootChunk);
-                
-                var vm = _vm;
-                var rootChunk = _rootChunk;
-
-                SendSuccessResponse(req);
-
-                if (stopOnEntry)
-                {
-                    _session.Pause();
-                }
-
-                RedirectConsoleOutput();
-
-                _ = Task.Run(async () =>
-                {
-                    try
-                    {
-                        vm.MainFiber.Schedule(rootChunk);
-                        vm.Run();
-                        await vm.MainFiber.BlockUntilFinishedAsync();
-
-                        if (vm.MainFiber.State == FiberState.Crashed)
-                        {
-                            await _mainFiberExceptionHandled.Task;
-                        }
-
-                        vm.Stop();
-                        RestoreConsoleOutput();
-
-                        InvalidateInspectionState();
-                        SendMessage(new DapEvent("terminated"));
-                        SendMessage(new DapEvent("exited", new { exitCode = 0 }));
-                    }
-                    finally
-                    {
-                        RestoreConsoleOutput();
-                    }
-                });
-
+                await HandleLaunchAsync(req);
                 break;
             }
 
@@ -482,6 +526,7 @@ public sealed class DapServer
             case "configurationDone":
             {
                 SendSuccessResponse(req);
+                _configurationDone?.TrySetResult(true);
                 break;
             }
 
@@ -1172,6 +1217,7 @@ public sealed class DapServer
 
             case "disconnect":
             {
+                var canceledBeforeConfiguration = _configurationDone?.TrySetResult(false) == true;
                 InvalidateInspectionState();
                 _session?.Detach();
                 _vm?.Stop();
@@ -1179,6 +1225,12 @@ public sealed class DapServer
                 _running = false;
                 
                 SendSuccessResponse(req);
+
+                if (canceledBeforeConfiguration && _executionTask != null)
+                {
+                    await _executionTask;
+                }
+
                 break;
             }
 

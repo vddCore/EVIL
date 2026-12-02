@@ -23,6 +23,7 @@ public sealed class DebuggerSession : IDebuggerSession
     private Fiber? _stepTargetFiber;
     private volatile Fiber? _activeFiber;
     private volatile bool _pauseRequested;
+    private int _pauseReason = (int)StopReason.Pause;
     private volatile bool _isPaused;
     private volatile bool _isAllFibersFrozen = true;
     
@@ -208,6 +209,17 @@ public sealed class DebuggerSession : IDebuggerSession
 
     public void Pause()
     {
+        RequestPause(StopReason.Pause);
+    }
+
+    public void PauseOnEntry()
+    {
+        RequestPause(StopReason.Entry);
+    }
+
+    private void RequestPause(StopReason reason)
+    {
+        Volatile.Write(ref _pauseReason, (int)reason);
         _pauseRequested = true;
     }
 
@@ -250,7 +262,7 @@ public sealed class DebuggerSession : IDebuggerSession
         if (_pauseRequested)
         {
             _pauseRequested = false;
-            reason = StopReason.Pause;
+            reason = (StopReason)Volatile.Read(ref _pauseReason);
             return true;
         }
 
