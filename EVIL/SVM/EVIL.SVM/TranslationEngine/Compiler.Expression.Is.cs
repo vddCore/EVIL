@@ -12,14 +12,38 @@ public partial class Compiler
         if (isExpression.IsManagedTypeCheck)
         {
             Chunk.CodeGenerator.Emit(OpCode.NTYPE);
-            Visit(isExpression.ManagedTypeName!);
+
+            if (isExpression.ManagedTypeName is not null)
+            {
+                Visit(isExpression.ManagedTypeName);
+            }
+            else
+            {
+                var name = isExpression.ExtensionTypeReference!.Name;
+                
+                var stringId = Chunk.StringPool.FetchOrAdd(
+                    name
+                );
+                
+                Chunk.CodeGenerator.Emit(
+                    OpCode.LDSTR,
+                    (int)stringId
+                );
+            }
         }
         else
         {
             Chunk.CodeGenerator.Emit(OpCode.TYPE);
-            Chunk.CodeGenerator.Emit(OpCode.LDTYPE, (byte)isExpression.Type.Value);
+            Chunk.CodeGenerator.Emit(
+                OpCode.LDTYPE,
+                (byte)isExpression.Type.Value
+            );
         }
         
-        Chunk.CodeGenerator.Emit(isExpression.Invert ? OpCode.CNE : OpCode.CEQ);
+        Chunk.CodeGenerator.Emit(
+            isExpression.Invert 
+                ? OpCode.CNE 
+                : OpCode.CEQ
+        );
     }
 }

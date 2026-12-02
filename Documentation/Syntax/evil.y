@@ -15,7 +15,8 @@ void yyerror(const char *s);
 %define parse.error verbose
 %locations
 %glr-parser
-%expect 13
+/* Extension<Name> shares '<' with relational expressions, adding two expected shifts. */
+%expect 15
 %expect-rr 31
 
 /* Keywords */
@@ -67,6 +68,7 @@ void yyerror(const char *s);
 %token TYPE_TYPE "Type"
 %token TYPE_NATIVE_FUNCTION "NativeFunction"
 %token TYPE_NATIVE_OBJECT "NativeObject"
+%token TYPE_EXTENSION "Extension"
 
 /* Multi-character operators and symbols */
 %token TOKEN_ASSIGN_ADD "+="
@@ -522,8 +524,8 @@ relational_expression
     | relational_expression TOKEN_GREATER_EQUAL shift_expression
     | relational_expression TOKEN_IN shift_expression
     | relational_expression TOKEN_NOT_IN shift_expression
-    | relational_expression TOKEN_IS type_code is_native_opt
-    | relational_expression TOKEN_IS_NOT type_code is_native_opt
+    | relational_expression TOKEN_IS type_check
+    | relational_expression TOKEN_IS_NOT type_check
     ;
 
 left_arrow_shift_expression
@@ -550,12 +552,30 @@ left_arrow_pattern_expression
     | left_arrow_pattern_expression TOKEN_WITH table_expression
     ;
 
-is_native_opt
+type_check
+    : simple_type_code
+    | TYPE_NATIVE_OBJECT native_object_type_name_opt
+    | TYPE_EXTENSION extension_type_name_opt
+    ;
+
+native_object_type_name_opt
     : /* empty */
     | string_literal
     ;
 
+extension_type_name_opt
+    : /* empty */
+    /* The parser validates letter-first alphanumeric extension names. */
+    | '<' IDENTIFIER '>'
+    ;
+
 type_code
+    : simple_type_code
+    | TYPE_NATIVE_OBJECT
+    | TYPE_EXTENSION
+    ;
+
+simple_type_code
     : TYPE_NIL
     | TYPE_NUMBER
     | TYPE_STRING
@@ -567,7 +587,6 @@ type_code
     | TYPE_ERROR
     | TYPE_TYPE
     | TYPE_NATIVE_FUNCTION
-    | TYPE_NATIVE_OBJECT
     ;
 
 /* Level 11: Shift */
@@ -767,8 +786,13 @@ error_expression
     ;
 
 typeof_expression
-    : TOKEN_TYPEOF '(' assignment_expression ')'
+    : TOKEN_TYPEOF '(' extension_type_reference ')'
+    | TOKEN_TYPEOF '(' assignment_expression ')'
     | TOKEN_TYPEOF '!' '(' assignment_expression ')'
+    ;
+
+extension_type_reference
+    : TYPE_EXTENSION '<' IDENTIFIER '>'
     ;
 
 yield_expression

@@ -122,5 +122,6 @@ public abstract class AstVisitor
     protected virtual void Visit(DiagnosticNode diagnosticNode) { }
     protected virtual void Visit(ParameterNode parameterNode) { }
     protected virtual void Visit(KeyValuePairExpression keyValuePairExpression) { }
+    protected virtual void Visit(ExtensionTypeReferenceExpression extensionTypeReferenceExpression) { }
     protected virtual void Visit(ByArmNode byArmNode) { }
 }

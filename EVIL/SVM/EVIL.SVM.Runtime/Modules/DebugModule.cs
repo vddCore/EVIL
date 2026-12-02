@@ -2,6 +2,7 @@
 
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.SVM.Runtime.Extensions;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;

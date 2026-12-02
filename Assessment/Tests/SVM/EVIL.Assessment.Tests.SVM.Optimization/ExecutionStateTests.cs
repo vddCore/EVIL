@@ -11,6 +11,7 @@ using EVIL.Assessment.Tests.Base;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.Concurrency;

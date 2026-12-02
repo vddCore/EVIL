@@ -7,6 +7,7 @@ using System.Linq;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
 

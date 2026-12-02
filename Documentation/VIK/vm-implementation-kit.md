@@ -1,41 +1,28 @@
 # EVIL VM Implementation Kit (VIK)
-
 `EVIL.VM.VIK` is a reusable runtime library for authors building virtual machines for the EVIL language or compatible runtimes. It provides shared dynamic values, collections, stack primitives, and VM-neutral fiber support so each VM does not need to recreate those mechanisms.
 
 This guide covers how to reference VIK, work with its value and collection APIs, define VM-specific values, and connect VIK primitives to a VM runtime.
 
 ## What VIK provides
-
-- `DynamicValue` and the shared `DynamicValueType` tags.
+- `DynamicValue`, the shared `DynamicValueType` tags along with dynamic value extension framework, codec and serializer contracts.
 - Mutable `Table` and `Array` collections, collection interfaces, and `ValueStack`.
 - Fiber lifecycle contracts, a concurrent registry, and a stable ready queue.
-- Extension-value, extension-codec, and serializer-provider contracts.
 
-VIK does not provide a compiler, bytecode interpreter, complete fiber scheduler, or debugger. A VM owns its execution model and debugger, and supplies the adapters and serialization behavior that fit that VM. See the [VM Implementation Kit RFC](../RFCs/RFC-00001-VM-Implementation-Kit.md) for the architecture and extraction decisions.
+VIK does not provide a compiler, bytecode interpreter, complete fiber scheduler, or a debugger. A VM owns its execution model and debugger, and supplies the adapters and serialization behavior that fit that VM.
 
 ## Add VIK to a project
-
-VIK currently targets `net9.0`. The project metadata declares package ID `EVIL.VM.VIK` and version `0.1.0`. Once the package is published to a feed available to your project, reference it with:
-
-```xml
-<ItemGroup>
-  <PackageReference Include="EVIL.VM.VIK" Version="0.1.0" />
-</ItemGroup>
-```
-
-If the package is not yet available from your feed, reference `EVIL/VM/EVIL.VM.VIK/EVIL.VM.VIK.csproj` from a project in this repository instead. VIK is designed to be consumed independently and does not require the bytecode VM, compiler, or debugger.
+Reference `EVIL/VM/EVIL.VM.VIK/EVIL.VM.VIK.csproj` from a project in this repository instead. VIK is designed to be consumed independently and does not require any of the SVM-provided types.
 
 The main namespaces are:
 
 | Namespace | Purpose |
 | --- | --- |
-| `EVIL.VM.VIK.TypeSystem` | `DynamicValue`, `DynamicValueType`, and value-extension contracts |
+| `EVIL.VM.VIK.TypeSystem` | `DynamicValue`, `DynamicValueType`, and  dynamic value extension contracts |
 | `EVIL.VM.VIK.Collections` | `Table`, `Array`, collection interfaces, and `ValueStack` |
 | `EVIL.VM.VIK.Concurrency` | Fiber contracts, registry, state, and ready queue |
 | `EVIL.VM.VIK.Serialization` | Serializer and extension-codec contracts and registries |
 
-## Work with dynamic values
-
+## Working with dynamic values
 `DynamicValue` is a readonly value container. It represents the built-in values `Nil`, `Number`, `String`, `Boolean`, `Table`, `Array`, and `TypeCode`, and can also hold an implementation-defined extension or a native object.
 
 ```csharp
@@ -57,7 +44,7 @@ if (label.Type == DynamicValueType.String)
 }
 ```
 
-The type-specific properties (`Number`, `Boolean`, `String`, `Table`, and `Array`) correspond to the value's `Type`; check `Type` before reading them. The type-code constructor wraps a `DynamicValueType` as a value whose type is `DynamicValueType.TypeCode`:
+The type-specific properties (`Number`, `Boolean`, `String`, `Table`, and `Array`) correspond to the value's `Type` - check `Type` before reading them. The type code constructor wraps a `DynamicValueType` as a value whose type is `DynamicValueType.TypeCode`:
 
 ```csharp
 DynamicValue typeCode = DynamicValueType.Array;
@@ -71,7 +58,6 @@ The implicit conversions are convenient for literals, but conversions from a `Dy
 For explicit collection comparisons, `DynamicValueEquality.AreEqual` compares value semantics and `DynamicValueEquality.AreDeeplyEqual` also recursively compares nested tables and arrays. Deep comparison does not imply that extension payloads are recursively inspected; their own extension equality contract applies.
 
 ## Use arrays, tables, and stacks
-
 VIK's `Array` is a resizable, indexed collection of `DynamicValue`. It is named `Array`, so use an alias when `System.Array` is also in scope:
 
 ```csharp
@@ -89,7 +75,7 @@ DynamicValue first = values[0];
 
 The integer indexer checks bounds and throws `ArrayException` for an invalid index. `Resize`, `Push`, `Insert`, `Delete`, `LeftShift`, and `RightShift` provide basic resizing and queue-like operations. The `DynamicValue` indexer requires a numeric index.
 
-`Table` is a dynamic-value keyed collection. Its indexer accepts `DynamicValue` keys and values, so common strings and numbers can be used directly through implicit conversions:
+`Table` is a dynamic value keyed collection. Its indexer accepts `DynamicValue` keys and values, so common strings and numbers can be used directly through implicit conversions:
 
 ```csharp
 using EVIL.VM.VIK.Collections;
@@ -125,6 +111,8 @@ DynamicValue result = stack.Pop();
 
 Use an extension value when a VM needs a value that does not belong to VIK's built-in model—for example, a register reference, a VM-specific callable, or a domain object. Do not make VIK depend on the VM's concrete value class. Wrap that class in an `IDynamicValueExtension` implementation or use the provided `DynamicValueExtension<T>` helper.
 
+For a complete application-hosting walkthrough—including passing a custom value into EVIL code and retrieving it from a .NET host—see [Add custom `DynamicValue` extension types from a .NET host](dynamic-value-extension-types.md).
+
 The following example adds a strongly typed unit identifier using the generic extension tag:
 
 ```csharp
@@ -145,7 +133,7 @@ public sealed record UnitId(Guid Value);
 
 public static class UnitIdValue
 {
-    public const string Id = "com.example.vm.unit-id";
+    public const string Id = "ExampleVmUnitIdV1";
 
     public static IDynamicValueExtension Wrap(UnitId value)
         => new DynamicValueExtension<UnitId>(
@@ -162,7 +150,7 @@ public static class UnitIdValue
 `IDynamicValueExtension` defines the contract each extension must fulfill:
 
 - `ValueType` identifies the dynamic-value tag. Use `DynamicValueType.Extension` for new VM-specific kinds unless your value intentionally has the semantics of an existing tag.
-- `ExtensionId` is the stable identifier for this extension's representation. Give independently defined extensions unique IDs; include a format/version component if incompatible serialized forms may coexist.
+- `ExtensionId` is a stable identifier beginning with an ASCII letter and containing only ASCII letters and digits. Give independently defined extensions unique IDs; include a format/version component if incompatible serialized forms may coexist.
 - `Value` exposes the underlying CLR value to VM code that understands the extension.
 - `IsEqualTo` and `GetValueHashCode` define equality and hashing. Equal extension values must have equal hashes. Keep equality and hash behavior stable while a value is used as a table key; mutable key state can make lookups unreliable.
 - `ToDisplayString` and `ToValueString` provide VM-friendly display text. Choose formats intentionally; display output is not a serialization format.
@@ -170,7 +158,6 @@ public static class UnitIdValue
 `DynamicValueExtension<T>` is useful when a comparer and formatters are sufficient. It considers two wrappers equal when they use the same `T`, `ValueType`, and `ExtensionId`, and their values compare equal using the supplied comparer. Implement `IDynamicValueExtension` directly when a different equality policy or representation is needed.
 
 ### Register a factory for a CLR type
-
 You can register an extension factory to let `DynamicValue.FromObject` (or the `DynamicValue(object?)` constructor) wrap instances of a CLR type automatically:
 
 ```csharp
@@ -186,10 +173,11 @@ Factories are looked up by the exact runtime CLR type; a factory for a base clas
 The `DynamicValueType` enum already includes tags used by the existing bytecode VM, such as `Chunk`, `Error`, and `NativeFunction`. Use one of those tags only when your value has the same meaning and your VM correctly supplies all required behaviors. For independent value kinds, prefer the `Extension` tag and a stable extension identifier; do not reorder, reuse, or casually change existing tag values.
 
 ## Serialize extension values
-
 VIK defines serializer contracts but does not choose a wire format or install a default serializer on its own. Each VM must provide an `IDynamicValueSerializer` for its built-in and VM-specific values. `DynamicValue.Serialize(stream, serializer)` and `DynamicValue.Deserialize(stream, serializer)` let a caller select a serializer explicitly. The convenience overloads without a serializer use `DynamicValueSerializerRegistry`, which holds one process-wide default provider; registering a second default throws.
 
 For formats that use VIK's extension-codec convention, implement `IDynamicValueExtensionCodec` and register it with `DynamicValueExtensionCodecRegistry`. A codec is identified by its `ExtensionId` and serializes only the extension payload; the VM's serializer is responsible for handling the overall value format.
+
+Codec registration enforces the letter-first alphanumeric identifier rule. Existing registrations and serialized values with punctuation-bearing IDs must be migrated by the caller; VIK does not rewrite legacy identifiers automatically.
 
 ```csharp
 using System.IO;
@@ -211,23 +199,42 @@ public sealed class UnitIdCodec : IDynamicValueExtensionCodec
     {
         if (extension.Value is not UnitId unitId)
         {
-            throw new InvalidDataException("Unexpected payload for UnitId extension.");
+            throw new InvalidDataException(
+                "Unexpected payload for UnitId extension."
+            );
         }
 
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
-        writer.Write(unitId.Value.ToByteArray());
+        using var writer = new BinaryWriter(
+            stream,
+            Encoding.UTF8,
+            leaveOpen: true
+        );
+
+        writer.Write(
+            unitId.Value.ToByteArray()
+        );
     }
 
     public IDynamicValueExtension Deserialize(Stream stream)
     {
-        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        using var reader = new BinaryReader(
+            stream,
+            Encoding.UTF8,
+            leaveOpen: true
+        );
+
         byte[] bytes = reader.ReadBytes(16);
+        
         if (bytes.Length != 16)
         {
             throw new EndOfStreamException("Truncated UnitId extension payload.");
         }
 
-        return UnitIdValue.Wrap(new UnitId(new Guid(bytes)));
+        return UnitIdValue.Wrap(
+            new UnitId(
+                new Guid(bytes)
+            )
+        );
     }
 }
 ```
@@ -237,7 +244,6 @@ The codec must return an extension with the same `ExtensionId` and `ValueType` e
 An extension is not automatically serializable just because it implements `IDynamicValueExtension`. If the selected VM serializer has no codec/provider for it, serialization should fail clearly rather than silently reinterpret it as a built-in value. `NativeObject` is also not a portable substitute for an extension: its serialization behavior is entirely VM-specific.
 
 ## Connect fiber support to a VM
-
 VIK provides small VM-neutral primitives rather than a complete scheduler. `IFiberRuntime` supplies the state, registration ID, and collection-immunity properties needed by the registry. The VM owns the fiber object, state transitions, wait/resume rules, and the code that actually executes it.
 
 ```csharp
@@ -296,15 +302,19 @@ public static class VmScheduling
 }
 ```
 
-`FiberState` defines `Fresh`, `Running`, `Awaiting`, `Paused`, `Crashed`, and `Finished`; VIK does not enforce transitions between them. `RemoveFinished` removes only `Finished` or `Crashed` fibers that are not immune to collection. `FiberRegistry<TFiber>` uses a `ConcurrentDictionary`; `FiberReadyQueue<TFiber>` is a priority queue ordered by its turn and registration ID and is not thread-safe. Call `AdvanceTurn` at the point your scheduler considers a scheduling turn complete. The queue does not execute fibers, requeue them, handle wait dependencies, or cancel entries—those policies belong to the VM's scheduler.
+`FiberState` defines `Fresh`, `Running`, `Awaiting`, `Paused`, `Crashed`, and `Finished` - VIK does not enforce transitions between them. `RemoveFinished` removes only `Finished` or `Crashed` fibers that are not immune to collection. `FiberRegistry<TFiber>` uses a `ConcurrentDictionary`; `FiberReadyQueue<TFiber>` is a priority queue ordered by its turn and registration ID and is not thread-safe. Call `AdvanceTurn` at the point your scheduler considers a scheduling turn complete. The queue does not execute fibers, requeue them, handle wait dependencies, or cancel entries—those policies belong to the VM's scheduler.
 
 ## Design and integration guidance
-
 - Keep interpreter, compiler, instruction or register representation, VM exception behavior, and debugger inspection in your VM project.
-- Have the VM's execution adapter translate its own execution model into calls around VIK's fiber primitives; do not add VM-specific references to VIK.
-- Use explicit extension contracts for VM-defined values instead of relying on arbitrary CLR objects for equality, hashing, display, or persistence.
-- Treat built-in value tags and any persisted bytes as compatibility contracts. Add new VM-defined kinds with stable extension IDs rather than changing existing tags.
-- Register global factories, codecs, and a default serializer once at process startup. If one process hosts multiple VM formats, prefer explicit `IDynamicValueSerializer` parameters rather than assuming a single global default can serve them all.
-- Keep the VIK package boundary independent: consumers should need only `EVIL.VM.VIK` and the target framework, not the bytecode VM or unpublished EVIL solution projects.
 
-For the complete API and migration rationale, see the [VIK RFC](../RFCs/RFC-00001-VM-Implementation-Kit.md) and the [VIK project package readme](../../EVIL/VM/EVIL.VM.VIK/README.md).
+- Have the VM's execution adapter translate its own execution model into calls around VIK's fiber primitives; do not add VM-specific references to VIK.
+
+- Use explicit extension contracts for VM-defined values instead of relying on arbitrary CLR objects for equality, hashing, display, or persistence.
+
+- Treat built-in value tags and any persisted bytes as compatibility contracts. Add new VM-defined kinds with stable extension IDs rather than changing existing tags.
+
+- Register global factories, codecs, and a default serializer once at process startup. If one process hosts multiple VM formats, prefer explicit `IDynamicValueSerializer` parameters rather than assuming a single global default can serve them all.
+
+- Keep the VIK package boundary independent: consumers should need only `EVIL.VM.VIK` and the target framework, not the SVM or unpublished EVIL solution projects.
+
+For the complete API and migration rationale, see the [VIK project package readme](../../EVIL/VM/EVIL.VM.VIK/README.md).

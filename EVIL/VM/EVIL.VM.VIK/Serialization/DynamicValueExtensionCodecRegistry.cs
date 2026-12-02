@@ -2,6 +2,7 @@ namespace EVIL.VM.VIK.Serialization;
 
 using System;
 using System.Collections.Concurrent;
+using EVIL.VM.VIK.TypeSystem;
 
 public static class DynamicValueExtensionCodecRegistry
 {
@@ -12,7 +13,11 @@ public static class DynamicValueExtensionCodecRegistry
     public static void Register(IDynamicValueExtensionCodec codec)
     {
         ArgumentNullException.ThrowIfNull(codec);
-        ArgumentException.ThrowIfNullOrWhiteSpace(codec.ExtensionId);
+        
+        DynamicValueExtensionIdValidator.Validate(
+            codec.ExtensionId,
+            nameof(codec)
+        );
 
         if (!Codecs.TryAdd(codec.ExtensionId, codec))
         {
@@ -26,9 +31,11 @@ public static class DynamicValueExtensionCodecRegistry
         => Codecs.TryGetValue(extensionId, out codec);
 
     public static IDynamicValueExtensionCodec GetRequired(string extensionId)
-        => TryGet(extensionId, out var codec)
+    {
+        return TryGet(extensionId, out var codec)
             ? codec!
             : throw new InvalidOperationException(
                 $"No dynamic value codec is registered for extension '{extensionId}'."
             );
+    }
 }

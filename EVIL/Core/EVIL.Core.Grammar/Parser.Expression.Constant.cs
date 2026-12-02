@@ -315,6 +315,19 @@ public partial class Parser
                     token
                 );
             }
+
+            case TokenType.ExtensionTypeCode:
+            {
+                var location = Match(Token.ExtensionTypeCode);
+
+                return WithSourceRange(
+                    new TypeCodeConstant(
+                        DynamicValueTypeCode.Extension
+                    ) { Location = location },
+                    token,
+                    token
+                );
+            }
             
             default:
             {

@@ -2,6 +2,7 @@ namespace EVIL.SVM.ExecutionEngine.TypeSystem;
 
 using System;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.VM.VIK;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;

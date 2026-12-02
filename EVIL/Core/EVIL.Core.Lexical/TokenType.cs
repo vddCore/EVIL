@@ -129,6 +129,7 @@ public enum TokenType
     TypeCodeTypeCode,
     NativeFunctionTypeCode,
     NativeObjectTypeCode,
+    ExtensionTypeCode,
 
     EOF
 }

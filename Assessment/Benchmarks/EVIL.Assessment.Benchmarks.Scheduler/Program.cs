@@ -12,6 +12,7 @@ using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Concurrency;
 

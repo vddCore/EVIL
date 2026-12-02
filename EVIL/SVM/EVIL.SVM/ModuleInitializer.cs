@@ -3,6 +3,9 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
+using EVIL.VM.VIK.TypeSystem;
 
 internal static class ModuleInitializer
 {
@@ -16,10 +19,14 @@ internal static class ModuleInitializer
     [ModuleInitializer]
     public static void Initialize()
     {           
+        DynamicValueExtensionRegistry.Register<NativeFunctionDelegate>(
+            function => new NativeFunction(function)
+        );
+        
         if (OperatingSystem.IsWindows())
         {
             ulong res = 0;
             NtSetTimerResolution(1, true, ref res);
-        }    
+        }
     }
 }

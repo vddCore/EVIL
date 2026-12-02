@@ -33,7 +33,19 @@ interpolated_string
 type_code
     = "Nil" | "Number" | "String" | "Boolean" | "Table" | "Array"
     | "Fiber" | "Function" | "Fn" | "Error" | "Type"
-    | "NativeFunction" | "NativeObject" ;
+    | "NativeFunction" | "NativeObject" | "Extension" ;
+
+simple_type_code
+    = "Nil" | "Number" | "String" | "Boolean" | "Table" | "Array"
+    | "Fiber" | "Function" | "Fn" | "Error" | "Type" | "NativeFunction" ;
+
+type_check
+    = simple_type_code
+    | "NativeObject", [ plain_string | interpolated_string ]
+    | "Extension", [ "<", extension_identifier, ">" ] ;
+
+extension_identifier
+    = letter, { letter | digit } ;
 
 program
     = { statement } ;
@@ -212,7 +224,7 @@ relational_expression
     = shift_expression,
       { relational_operator, shift_expression
       | "<-", left_arrow_shift_expression }
-    | shift_expression, ( "is" | "!is" ), type_code, [ plain_string | interpolated_string ] ;
+    | shift_expression, ( "is" | "!is" ), type_check ;
 
 left_arrow_shift_expression
     = left_arrow_additive_expression, { ( "<<" | ">>" ), additive_expression } ;
@@ -331,7 +343,11 @@ error_expression
     | "error", table_expression ;
 
 typeof_expression
-    = "typeof", [ "!" ], "(", assignment_expression, ")" ;
+    = "typeof", "(", ( extension_type_reference | assignment_expression ), ")"
+    | "typeof", "!", "(", assignment_expression, ")" ;
+
+extension_type_reference
+    = "Extension", "<", extension_identifier, ">" ;
 
 yield_expression
     = "yield", postfix_expression ;

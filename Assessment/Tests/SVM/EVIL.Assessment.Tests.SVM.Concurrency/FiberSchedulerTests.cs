@@ -299,7 +299,7 @@ public class FiberSchedulerTests
     {
         var vm = new VirtualMachine();
         var invocationOrder = new ConcurrentQueue<Fiber>();
-        vm.Global["record"] = new DynamicValue((NativeFunction)((fiber, _) =>
+        vm.Global["record"] = new DynamicValue((NativeFunctionDelegate)((fiber, _) =>
         {
             invocationOrder.Enqueue(fiber);
             return DynamicValue.Nil;
@@ -345,7 +345,7 @@ public class FiberSchedulerTests
         var activeInvocations = 0;
         var maximumActiveInvocations = 0;
         var invocationCount = 0;
-        vm.Global["block"] = new DynamicValue((NativeFunction)((_, _) =>
+        vm.Global["block"] = new DynamicValue((NativeFunctionDelegate)((_, _) =>
         {
             var active = Interlocked.Increment(ref activeInvocations);
             while (true)

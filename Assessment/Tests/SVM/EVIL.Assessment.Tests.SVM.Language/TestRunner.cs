@@ -11,6 +11,7 @@ using EVIL.Assessment.Tests.SVM.Language.TestModules;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.SVM.ExecutionEngine.TypeSystem;
 using EVIL.SVM.Runtime;
 using EVIL.SVM.TranslationEngine;
@@ -142,23 +143,33 @@ public class TestRunner
 
             VM.Global.Clear();
             VM.Global.Set("__native_func", DynamicValue.FromExtension(
-                new NativeFunctionExtension((_, args) => args[3])
+                new NativeFunction((_, args) => args[3])
             ));
 
             VM.Global.Set("__native_object", DynamicValue.FromObject(new object()));
+            VM.Global.Set("__extension", DynamicValue.FromExtension(
+                new DynamicValueExtension<string>(
+                    DynamicValueType.Extension,
+                    "test payload",
+                    StringComparer.Ordinal,
+                    value => value,
+                    value => value,
+                    "TestExtension"
+                )
+            ));
             VM.Global.Set("__tricky", new TrickyTable());
             VM.Global.Set("__new_dummy_object", DynamicValue.FromExtension(
-                new NativeFunctionExtension((_, _) => DynamicValue.FromObject(new DummyNativeClass()))
+                new NativeFunction((_, _) => DynamicValue.FromObject(new DummyNativeClass()))
             ));
             VM.Global.Set("__new_dummy_object_2", DynamicValue.FromExtension(
-                new NativeFunctionExtension((_, _) => DynamicValue.FromObject(new DummyNativeClass()))
+                new NativeFunction((_, _) => DynamicValue.FromObject(new DummyNativeClass()))
             ));
             VM.Global.Set("__new_native_type_provider_object", DynamicValue.FromExtension(
-                new NativeFunctionExtension((_, _) => DynamicValue.FromObject(new NativeTypeProviderObject()))
+                new NativeFunction((_, _) => DynamicValue.FromObject(new NativeTypeProviderObject()))
             ));
                 
             VM.Global.Set("__throw_test", DynamicValue.FromExtension(
-                new NativeFunctionExtension((fiber, args) => fiber.ThrowFromNative(args[0]))
+                new NativeFunction((fiber, args) => fiber.ThrowFromNative(args[0]))
             ));
 
             Runtime.RegisterBuiltInModules();

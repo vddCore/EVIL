@@ -22,10 +22,10 @@ public sealed class DynamicValueExtension<T> : IDynamicValueExtension
         Func<T, string> valueFormatter,
         string? extensionId = null)
     {
-        if (valueType == DynamicValueType.Extension && string.IsNullOrWhiteSpace(extensionId))
+        if (valueType == DynamicValueType.Extension)
         {
-            throw new ArgumentException(
-                "An extension value must have a non-empty extension identifier.",
+            DynamicValueExtensionIdValidator.Validate(
+                extensionId,
                 nameof(extensionId)
             );
         }
@@ -34,9 +34,17 @@ public sealed class DynamicValueExtension<T> : IDynamicValueExtension
         ExtensionId = extensionId ?? string.Empty;
         Value = value;
         
-        _equalityComparer = equalityComparer ?? throw new ArgumentNullException(nameof(equalityComparer));
-        _displayFormatter = displayFormatter ?? throw new ArgumentNullException(nameof(displayFormatter));
-        _valueFormatter = valueFormatter ?? throw new ArgumentNullException(nameof(valueFormatter));
+        _equalityComparer = equalityComparer ?? throw new ArgumentNullException(
+            nameof(equalityComparer)
+        );
+        
+        _displayFormatter = displayFormatter ?? throw new ArgumentNullException(
+            nameof(displayFormatter)
+        );
+        
+        _valueFormatter = valueFormatter ?? throw new ArgumentNullException(
+            nameof(valueFormatter)
+        );
     }
 
     public bool IsEqualTo(IDynamicValueExtension other)
@@ -46,7 +54,13 @@ public sealed class DynamicValueExtension<T> : IDynamicValueExtension
            && _equalityComparer.Equals(Value, extension.Value);
 
     public int GetValueHashCode()
-        => HashCode.Combine((int)ValueType, ExtensionId, _equalityComparer.GetHashCode(Value!));
+    {
+        return HashCode.Combine(
+            (int)ValueType,
+            ExtensionId, 
+            _equalityComparer.GetHashCode(Value!)
+        );
+    }
 
     public string ToDisplayString()
         => _displayFormatter(Value);

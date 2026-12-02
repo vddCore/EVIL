@@ -24,14 +24,15 @@ public class TokenVocabularyTests : LexerTestBase
     {
         _lexer.LoadSource(
             "Nil Number String Boolean Table Array Fiber Function Fn Error Type " +
-            "NativeFunction NativeObject NaN Infinity"
+            "NativeFunction NativeObject Extension NaN Infinity"
         );
 
         Expect(
             NilTypeCode, NumberTypeCode, StringTypeCode, BooleanTypeCode,
             TableTypeCode, ArrayTypeCode, FiberTypeCode, ChunkTypeCode,
             ChunkTypeCode, ErrorTypeCode, TypeCodeTypeCode,
-            NativeFunctionTypeCode, NativeObjectTypeCode, NaN, Infinity, EOF
+            NativeFunctionTypeCode, NativeObjectTypeCode, ExtensionTypeCode,
+            NaN, Infinity, EOF
         );
     }
 

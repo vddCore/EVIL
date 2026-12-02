@@ -179,17 +179,34 @@ public partial class Parser
                         invert = true;
                     }
 
-                    var right = ConstantExpression();
+                    ExtensionTypeReferenceExpression? extensionTypeReference = null;
+                    TypeCodeConstant typeCodeConstant;
 
-                    if (right is not TypeCodeConstant typeCodeConstant)
+                    if (CurrentToken.Type == TokenType.ExtensionTypeCode
+                        && _lexer.PeekToken(1).Type == TokenType.LessThan)
                     {
-                        throw new ParserException(
-                            "Expected a type code constant.",
-                            right.Location
-                        );
+                        extensionTypeReference = ParseExtensionTypeReference();
+                        typeCodeConstant = new TypeCodeConstant(DynamicValueTypeCode.Extension)
+                        {
+                            Location = extensionTypeReference.Location
+                        };
+                    }
+                    else
+                    {
+                        var right = ConstantExpression();
+
+                        if (right is not TypeCodeConstant typeCode)
+                        {
+                            throw new ParserException(
+                                "Expected a type code constant.",
+                                right.Location
+                            );
+                        }
+
+                        typeCodeConstant = typeCode;
                     }
 
-                    StringConstant? nativeTypeConstant = null;
+                    StringConstant? managedTypeName = null;
                     if (typeCodeConstant.Value == DynamicValueTypeCode.NativeObject)
                     {
                         if (CurrentToken.Type == TokenType.PlainString 
@@ -205,14 +222,15 @@ public partial class Parser
                                 );
                             }
                         
-                            nativeTypeConstant = stringConstant;
+                            managedTypeName = stringConstant;
                         }
                     }
 
                     node = new IsExpression(
                         node,
                         typeCodeConstant,
-                        nativeTypeConstant,
+                        managedTypeName,
+                        extensionTypeReference,
                         invert
                     ) { Location = location };
                     

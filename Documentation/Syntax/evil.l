@@ -25,7 +25,8 @@ void yyerror(const char *s);
 %x IN_BLOCK_COMMENT
 
 IDENTIFIER_CHAR   [a-zA-Z0-9_]
-IDENTIFIER        [a-zA-Z_]{IDENTIFIER_CHAR}*
+EXTENSION_IDENTIFIER [a-zA-Z][a-zA-Z0-9]*
+IDENTIFIER        ({EXTENSION_IDENTIFIER}|[a-zA-Z_]{IDENTIFIER_CHAR}*)
 HEX_INTEGER       0x[0-9a-fA-F]+
 NUMBER            ([0-9]+\.[0-9]+|\.[0-9]+)([eE][+-]?[0-9]+)?|[0-9]+\.[eE][+-]?[0-9]+|[0-9]+[eE][+-]?[0-9]+|[0-9]+
 
@@ -96,6 +97,7 @@ NUMBER            ([0-9]+\.[0-9]+|\.[0-9]+)([eE][+-]?[0-9]+)?|[0-9]+\.[eE][+-]?[
 "Type"                  { return TYPE_TYPE; }
 "NativeFunction"        { return TYPE_NATIVE_FUNCTION; }
 "NativeObject"          { return TYPE_NATIVE_OBJECT; }
+"Extension"             { return TYPE_EXTENSION; }
 
     /* Composite Negated Relational Operators (!in, !is) */
 "!in"/{IDENTIFIER_CHAR} {

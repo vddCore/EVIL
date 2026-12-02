@@ -8,6 +8,7 @@ using EVIL.Assessment.Tests.SVM.Language.TestModules;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.VM.VIK.Concurrency;
 using EVIL.VM.VIK.TypeSystem;
 
@@ -127,7 +128,7 @@ public class Test
         _processingCrash = false;
     }
 
-    private void OnNativeFunctionInvoke(Fiber fiber, NativeFunction nativeFunction)
+    private void OnNativeFunctionInvoke(Fiber fiber, NativeFunctionDelegate nativeFunction)
     {
         var nativeFunctionType = nativeFunction.Method.DeclaringType;
         if (nativeFunctionType == null) return;

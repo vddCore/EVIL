@@ -8,21 +8,31 @@ public sealed class IsExpression : Expression
     public Expression Target { get; }
     public TypeCodeConstant Type { get; }
     public StringConstant? ManagedTypeName { get; }
+    public ExtensionTypeReferenceExpression? ExtensionTypeReference { get; }
     public bool Invert { get; }
     
-    public bool IsManagedTypeCheck => ManagedTypeName is not null;
+    public bool IsManagedTypeCheck
+        => ManagedTypeName is not null || ExtensionTypeReference is not null;
 
-    public IsExpression(Expression target, TypeCodeConstant type, StringConstant? managedTypeName, bool invert)
+    public IsExpression(
+        Expression target,
+        TypeCodeConstant type,
+        StringConstant? managedTypeName,
+        ExtensionTypeReferenceExpression? extensionTypeReference,
+        bool invert
+    )
     {
         Target = target;
         Type = type;
         ManagedTypeName = managedTypeName;
+        ExtensionTypeReference = extensionTypeReference;
         Invert = invert;
 
         Reparent(
             Target,
             Type,
-            ManagedTypeName
+            ManagedTypeName,
+            ExtensionTypeReference
         );
     }
 }

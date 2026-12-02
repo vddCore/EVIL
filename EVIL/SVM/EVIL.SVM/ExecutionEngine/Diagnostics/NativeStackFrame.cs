@@ -1,6 +1,6 @@
 ﻿namespace EVIL.SVM.ExecutionEngine.Diagnostics;
 
-public sealed record NativeStackFrame(NativeFunction NativeFunction)
+public sealed record NativeStackFrame(NativeFunctionDelegate NativeFunction)
     : StackFrame
 {
     public bool HasThrown { get; internal set; }

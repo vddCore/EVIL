@@ -30,7 +30,9 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
     public object? NativeObject => _reference;
 
     public T? GetExtensionValue<T>()
-        => Extension?.Value is T value ? value : default;
+        => Extension?.Value is T value 
+            ? value 
+            : default(T?);
 
     public DynamicValue()
     {
@@ -91,6 +93,12 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
     public DynamicValue(IDynamicValueExtension value)
     {
         ArgumentNullException.ThrowIfNull(value);
+        
+        DynamicValueExtensionIdValidator.Validate(
+            value, 
+            nameof(value)
+        );
+        
         _reference = value;
 
         Type = value.ValueType;
@@ -109,6 +117,11 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
     {
         if (value is IDynamicValueExtension extension)
         {
+            DynamicValueExtensionIdValidator.Validate(
+                extension,
+                nameof(value)
+            );
+            
             _reference = extension;
             Type = extension.ValueType;
             Number = 0;
@@ -117,6 +130,11 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
 
         if (DynamicValueExtensionRegistry.TryCreate(value, out var registeredExtension))
         {
+            DynamicValueExtensionIdValidator.Validate(
+                registeredExtension!,
+                nameof(value)
+            );
+            
             _reference = registeredExtension;
             Type = registeredExtension!.ValueType;
             Number = 0;
@@ -126,6 +144,50 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
         _reference = value;
         Type = DynamicValueType.NativeObject;
         Number = 0;
+    }
+
+    public void Serialize(Stream stream, bool throwOnUnsupported = false)
+    {
+        DynamicValueSerializerRegistry
+            .GetRequired()
+            .Serialize(
+                this,
+                stream,
+                throwOnUnsupported
+            );
+    }
+    
+    public static DynamicValue Deserialize(Stream stream, bool throwOnErrors = false)
+    {
+        return DynamicValueSerializerRegistry
+            .GetRequired()
+            .Deserialize(
+                stream,
+                throwOnErrors
+            );
+    }
+    
+    public void Serialize(
+        Stream stream,
+        IDynamicValueSerializer serializer,
+        bool throwOnUnsupported = false)
+    {
+        serializer.Serialize(
+            this,
+            stream,
+            throwOnUnsupported
+        );
+    }
+
+    public static DynamicValue Deserialize(
+        Stream stream,
+        IDynamicValueSerializer serializer,
+        bool throwOnErrors = false)
+    {
+        return serializer.Deserialize(
+            stream,
+            throwOnErrors
+        );
     }
 
     public static bool IsTruth(DynamicValue value) 
@@ -167,10 +229,13 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
 
         return sb.ToString();
     }
-
-    public bool Equals(DynamicValue other) 
+    
+    public bool IsValueEqualTo(DynamicValue other)
     {
-        if (Type != other.Type) return false;
+        if (Type != other.Type)
+        {
+            return false;
+        }
 
         if (_reference is IDynamicValueExtension extension
             && other._reference is IDynamicValueExtension otherExtension)
@@ -182,21 +247,22 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
         {
             DynamicValueType.Nil => true,
             DynamicValueType.Number => Number.Equals(other.Number),
-            DynamicValueType.Boolean => (Number != 0) == (other.Number != 0),
-            DynamicValueType.TypeCode => (int)Number == (int)other.Number,
-            DynamicValueType.String => ReferenceEquals(_reference, other._reference) || String == other.String,
-            DynamicValueType.NativeObject => Equals(_reference, other._reference) 
-                                          || (_reference != null 
-                                              && other._reference != null 
-                                              && _reference.GetType() == other._reference.GetType() 
-                                              && _reference.ToString() == other._reference.ToString()),
+            DynamicValueType.Boolean => Boolean == other.Boolean,
+            DynamicValueType.TypeCode => TypeCode == other.TypeCode,
+            DynamicValueType.String => String == other.String,
+            DynamicValueType.NativeObject => ReferenceEquals(
+                _reference,
+                other._reference
+            ),
             _ => Equals(_reference, other._reference)
         };
     }
 
+    public bool Equals(DynamicValue other)
+        => IsValueEqualTo(other);
+
     public override bool Equals(object? obj) 
-        => obj is DynamicValue other 
-           && Equals(other);
+        => obj is DynamicValue other && Equals(other);
 
     public override int GetHashCode()
     {
@@ -230,49 +296,6 @@ public readonly struct DynamicValue : IEquatable<DynamicValue>
     public static implicit operator DynamicValue(DynamicValueType value) => new(value);
     public static DynamicValue FromObject(object value) => new(value);
     public static DynamicValue FromExtension(IDynamicValueExtension value) => new(value);
-
-    public void Serialize(Stream stream, bool throwOnUnsupported = false)
-        => DynamicValueSerializerRegistry.GetRequired().Serialize(this, stream, throwOnUnsupported);
-
-    public void Serialize(
-        Stream stream,
-        IDynamicValueSerializer serializer,
-        bool throwOnUnsupported = false)
-        => serializer.Serialize(this, stream, throwOnUnsupported);
-
-    public static DynamicValue Deserialize(Stream stream, bool throwOnErrors = false)
-        => DynamicValueSerializerRegistry.GetRequired().Deserialize(stream, throwOnErrors);
-
-    public static DynamicValue Deserialize(
-        Stream stream,
-        IDynamicValueSerializer serializer,
-        bool throwOnErrors = false)
-        => serializer.Deserialize(stream, throwOnErrors);
-
-    public bool IsValueEqualTo(DynamicValue other)
-    {
-        if (Type != other.Type)
-        {
-            return false;
-        }
-
-        if (_reference is IDynamicValueExtension extension
-            && other._reference is IDynamicValueExtension otherExtension)
-        {
-            return extension.IsEqualTo(otherExtension);
-        }
-
-        return Type switch
-        {
-            DynamicValueType.Nil => true,
-            DynamicValueType.Number => Number.Equals(other.Number),
-            DynamicValueType.Boolean => Boolean == other.Boolean,
-            DynamicValueType.TypeCode => TypeCode == other.TypeCode,
-            DynamicValueType.String => String == other.String,
-            DynamicValueType.NativeObject => ReferenceEquals(_reference, other._reference),
-            _ => Equals(_reference, other._reference)
-        };
-    }
 
     public static explicit operator double(DynamicValue value)
     {

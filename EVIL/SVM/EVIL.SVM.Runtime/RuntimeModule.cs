@@ -55,14 +55,14 @@ public abstract class RuntimeModule : PropertyTable
                 | BindingFlags.NonPublic
                 | BindingFlags.Static
             ).Where(HasSupportedFunctionSignature)
-            .Where(HasRequiredFunctionAttribute)
-            .Select(x =>
-            {
-                var nativeFunction = x.CreateDelegate<NativeFunction>(null);
-                var attribute = x.GetCustomAttribute<RuntimeModuleFunctionAttribute>()!;
+             .Where(HasRequiredFunctionAttribute)
+             .Select(x =>
+             {
+                 var nativeFunction = x.CreateDelegate<NativeFunctionDelegate>(null);
+                 var attribute = x.GetCustomAttribute<RuntimeModuleFunctionAttribute>()!;
 
-                return (Function: nativeFunction, Attribute: attribute);
-            });
+                 return (Function: nativeFunction, Attribute: attribute);
+             });
 
         foreach (var tuple in validFunctions)
         {

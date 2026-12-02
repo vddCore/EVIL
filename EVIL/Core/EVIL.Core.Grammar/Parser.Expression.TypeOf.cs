@@ -17,7 +17,13 @@ public partial class Parser
         }
         
         Match(Token.LParenthesis);
-        var target = AssignmentExpression();
+        
+        var target = !isNative
+                  && CurrentToken.Type == TokenType.ExtensionTypeCode
+                  && _lexer.PeekToken(1).Type == TokenType.LessThan
+            ? ParseExtensionTypeReference()
+            : AssignmentExpression();
+        
         Match(Token.RParenthesis);
 
         return new TypeOfExpression(

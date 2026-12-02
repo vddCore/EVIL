@@ -203,11 +203,11 @@ public static partial class FunctionArguments
     public static DynamicValue[] ExpectNativeFunctionAt(
         this DynamicValue[] args, 
         int index,
-        out NativeFunction value,
+        out NativeFunctionDelegate value,
         bool allowNil = false)
     {
         args.ExpectTypeAt(index, DynamicValueType.NativeFunction, allowNil);
-        value = args[index].GetExtensionValue<NativeFunction>()!;
+        value = args[index].GetExtensionValue<NativeFunctionDelegate>()!;
 
         return args;
     }

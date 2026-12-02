@@ -166,6 +166,7 @@ public readonly struct Token(TokenType type, TokenClass @class, string value)
     public static readonly Token TypeCodeTypeCode = new(TokenType.TypeCodeTypeCode, TokenClass.TypeCode, "Type");
     public static readonly Token NativeFunctionTypeCode = new(TokenType.NativeFunctionTypeCode, TokenClass.TypeCode, "NativeFunction");
     public static readonly Token NativeObjectTypeCode = new(TokenType.NativeObjectTypeCode, TokenClass.TypeCode, "NativeObject");
+    public static readonly Token ExtensionTypeCode = new(TokenType.ExtensionTypeCode, TokenClass.TypeCode, "Extension");
         
     public static readonly Token Identifier = new(TokenType.Identifier, TokenClass.Identifier, string.Empty);
     public static readonly Token Number = new(TokenType.Number, TokenClass.Literal, string.Empty);

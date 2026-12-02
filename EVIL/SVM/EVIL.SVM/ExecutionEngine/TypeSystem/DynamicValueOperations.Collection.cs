@@ -1,6 +1,6 @@
 ﻿namespace EVIL.SVM.ExecutionEngine.TypeSystem;
 
-using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.VM.VIK;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
@@ -37,7 +37,8 @@ public partial class DynamicValueOperations
         {
             a.GetExtensionValue<Error>()![key] = value;
         }
-        else if (a.Type == DynamicValueType.NativeObject && a.NativeObject is IWriteableObject writeable)
+        else if (a.Type == DynamicValueType.NativeObject 
+                 && a.NativeObject is IWriteableObject writeable)
         {
             writeable.Set(key, value);
         }

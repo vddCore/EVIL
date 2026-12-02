@@ -206,7 +206,9 @@ public class DynamicValueSerializerTests
     [Test]
     public void NativeFunctionSerializeDeserialize()
     {
-        var nativeFunctionValue = new DynamicValue((NativeFunction)TestNativeFunction);
+        var nativeFunctionValue = new DynamicValue(
+            (NativeFunctionDelegate)TestNativeFunction
+        );
 
         using (var ms = new MemoryStream())
         {
@@ -215,7 +217,10 @@ public class DynamicValueSerializerTests
 
             var deserialized = DynamicValue.Deserialize(ms);
             deserialized.ShouldBeEquivalentTo(
-                new DynamicValue((NativeFunction)TestNativeFunction));
+                new DynamicValue(
+                    (NativeFunctionDelegate)TestNativeFunction
+                )
+            );
 
             var vm = new VirtualMachine();
             var compiler = new Compiler();
@@ -237,7 +242,7 @@ public class DynamicValueSerializerTests
     [Test]
     public void NativeFunctionSerializeShouldThrowOnInstanceMethod()
     {
-        var nativeFunctionValue = new DynamicValue((NativeFunction)((_, _) => 2137));
+        var nativeFunctionValue = new DynamicValue((NativeFunctionDelegate)((_, _) => 2137));
 
         Should.Throw<SerializationException>(() =>
         {
@@ -266,7 +271,7 @@ public class DynamicValueSerializerTests
     [Test]
     public void ExtensionValueSerializesWithItsRegisteredCodec()
     {
-        const string extensionId = "assessment.tests.integer.v1";
+        const string extensionId = "AssessmentTestsIntegerV1";
         DynamicValueExtensionCodecRegistry.Register(new IntegerExtensionCodec(extensionId));
 
         var extension = new DynamicValueExtension<int>(
@@ -284,7 +289,7 @@ public class DynamicValueSerializerTests
             EqualityComparer<int>.Default,
             item => item.ToString(),
             item => item.ToString(),
-            "assessment.tests.other-integer.v1"
+            "AssessmentTestsOtherIntegerV1"
         );
 
         value.Equals(DynamicValue.FromExtension(otherExtension)).ShouldBe(false);
@@ -308,7 +313,7 @@ public class DynamicValueSerializerTests
             EqualityComparer<string>.Default,
             value => value,
             value => value,
-            "assessment.tests.unregistered.v1"
+            "AssessmentTestsUnregisteredV1"
         );
 
         Should.Throw<SerializationException>(() =>
@@ -316,6 +321,57 @@ public class DynamicValueSerializerTests
             using var stream = new MemoryStream();
             DynamicValue.FromExtension(extension).Serialize(stream);
         });
+    }
+
+    [TestCase("")]
+    [TestCase("1Invalid")]
+    [TestCase("Invalid_Name")]
+    [TestCase("Invalid.Name")]
+    [TestCase("Náme")]
+    public void DynamicValueExtension_RejectsInvalidIdentifiers(string extensionId)
+    {
+        Should.Throw<ArgumentException>(() => new DynamicValueExtension<string>(
+            DynamicValueType.Extension,
+            "payload",
+            EqualityComparer<string>.Default,
+            value => value,
+            value => value,
+            extensionId
+        ));
+    }
+
+    [TestCase("")]
+    [TestCase("1Invalid")]
+    [TestCase("Invalid_Name")]
+    [TestCase("Invalid.Name")]
+    [TestCase("Náme")]
+    public void DynamicValue_RejectsInvalidCustomExtensionIdentifiers(string extensionId)
+    {
+        var extension = new CustomExtension(extensionId);
+
+        Should.Throw<ArgumentException>(() => new DynamicValue(extension));
+        Should.Throw<ArgumentException>(() => new DynamicValue((object)extension));
+    }
+
+    [Test]
+    public void DynamicValue_AcceptsValidCustomExtensionIdentifier()
+    {
+        var extension = new CustomExtension("ValidExtension42");
+
+        new DynamicValue(extension).Extension!.ExtensionId.ShouldBe("ValidExtension42");
+        new DynamicValue((object)extension).Extension!.ExtensionId.ShouldBe("ValidExtension42");
+    }
+
+    [TestCase("")]
+    [TestCase("1Invalid")]
+    [TestCase("Invalid_Name")]
+    [TestCase("Invalid.Name")]
+    [TestCase("Náme")]
+    public void ExtensionCodecRegistry_RejectsInvalidIdentifiers(string extensionId)
+    {
+        Should.Throw<ArgumentException>(
+            () => DynamicValueExtensionCodecRegistry.Register(new IntegerExtensionCodec(extensionId))
+        );
     }
 
     private sealed class IntegerExtensionCodec(string extensionId) : IDynamicValueExtensionCodec
@@ -341,6 +397,25 @@ public class DynamicValueSerializerTests
                 ExtensionId
             );
         }
+    }
+
+    private sealed class CustomExtension(string extensionId) : IDynamicValueExtension
+    {
+        public DynamicValueType ValueType => DynamicValueType.Extension;
+        public string ExtensionId { get; } = extensionId;
+        public object Value => "payload";
+
+        public bool IsEqualTo(IDynamicValueExtension other)
+            => other is CustomExtension extension && ExtensionId == extension.ExtensionId;
+
+        public int GetValueHashCode()
+            => ExtensionId.GetHashCode(StringComparison.Ordinal);
+
+        public string ToDisplayString()
+            => Value.ToString()!;
+
+        public string ToValueString()
+            => Value.ToString()!;
     }
 
     private static DynamicValue TestNativeFunction(Fiber fiber, params DynamicValue[] args)

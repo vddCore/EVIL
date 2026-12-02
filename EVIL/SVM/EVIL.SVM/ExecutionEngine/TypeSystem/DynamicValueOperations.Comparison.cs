@@ -1,6 +1,6 @@
 namespace EVIL.SVM.ExecutionEngine.TypeSystem;
 
-using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.VM.VIK.TypeSystem;
 using static VM.VIK.TypeSystem.DynamicValue;
 
@@ -24,12 +24,20 @@ public static partial class DynamicValueOperations
 
         if (a.Type == DynamicValueType.Error && b.Type == DynamicValueType.Error)
         {
-            return new(a.GetExtensionValue<Error>()!.IsDeeplyEqualTo(b.GetExtensionValue<Error>()!));
+            return new(
+                a.GetExtensionValue<Error>()!.IsDeeplyEqualTo(
+                    b.GetExtensionValue<Error>()!
+                )
+            );
         }
 
         try
         {
-            return IsEqualTo(a, b, aOrigin, bOrigin);
+            return a.IsEqualTo(
+                b,
+                aOrigin,
+                bOrigin
+            );
         }
         catch (UnsupportedDynamicValueOperationException)
         {
@@ -45,19 +53,27 @@ public static partial class DynamicValueOperations
         string? aOrigin = null,
         string? bOrigin = null)
     {
-        if (a.Type == DynamicValueType.Table && b.Type == DynamicValueType.Table)
+        if (a.Type == DynamicValueType.Table 
+            && b.Type == DynamicValueType.Table)
         {
             return new(!a.Table!.IsDeeplyEqualTo(b.Table!));
         }
             
-        if (a.Type == DynamicValueType.Array && b.Type == DynamicValueType.Array)
+        if (a.Type == DynamicValueType.Array 
+            && b.Type == DynamicValueType.Array)
         {
             return new(!a.Array!.IsDeeplyEqualTo(b.Array!));
         }
             
-        if (a.Type == DynamicValueType.Error && b.Type == DynamicValueType.Error)
+        if (a.Type == DynamicValueType.Error 
+            && b.Type == DynamicValueType.Error)
         {
-            return new(!a.GetExtensionValue<Error>()!.IsDeeplyEqualTo(b.GetExtensionValue<Error>()!));
+            return new(
+                !a.GetExtensionValue<Error>()!
+                  .IsDeeplyEqualTo(
+                  b.GetExtensionValue<Error>()!
+                )
+            );
         }
 
         try
@@ -166,7 +182,8 @@ public static partial class DynamicValueOperations
         string? aOrigin = null,
         string? bOrigin = null)
     {
-        if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
+        if (a.Type == DynamicValueType.Number 
+            && b.Type == DynamicValueType.Number)
         {
             return new(a.Number > b.Number);
         }
@@ -182,7 +199,8 @@ public static partial class DynamicValueOperations
         string? aOrigin = null,
         string? bOrigin = null)
     {
-        if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
+        if (a.Type == DynamicValueType.Number 
+            && b.Type == DynamicValueType.Number)
         {
             return new(a.Number < b.Number);
         }
@@ -198,7 +216,8 @@ public static partial class DynamicValueOperations
         string? aOrigin = null,
         string? bOrigin = null)
     {
-        if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
+        if (a.Type == DynamicValueType.Number 
+            && b.Type == DynamicValueType.Number)
         {
             return new(a.Number >= b.Number);
         }
@@ -214,7 +233,8 @@ public static partial class DynamicValueOperations
         string? aOrigin = null,
         string? bOrigin = null)
     {
-        if (a.Type == DynamicValueType.Number && b.Type == DynamicValueType.Number)
+        if (a.Type == DynamicValueType.Number 
+            && b.Type == DynamicValueType.Number)
         {
             return new(a.Number <= b.Number);
         }

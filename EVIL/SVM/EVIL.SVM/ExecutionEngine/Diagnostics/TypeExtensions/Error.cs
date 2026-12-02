@@ -1,4 +1,4 @@
-namespace EVIL.SVM.ExecutionEngine.Diagnostics;
+namespace EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 
 using System.Runtime.CompilerServices;
 using EVIL.VM.VIK.Collections;
@@ -30,6 +30,10 @@ public sealed class Error : IDynamicValueExtension
         get => UserData[key];
         set => UserData[key] = value;
     }
+    
+    DynamicValueType IDynamicValueExtension.ValueType => DynamicValueType.Error;
+    string IDynamicValueExtension.ExtensionId => "evil.bytecode.error";
+    object IDynamicValueExtension.Value => this;
 
     public Error()
     {
@@ -56,10 +60,6 @@ public sealed class Error : IDynamicValueExtension
 
     public bool IsDeeplyEqualTo(Error other)
         => UserData.IsDeeplyEqualTo(other.UserData);
-
-    DynamicValueType IDynamicValueExtension.ValueType => DynamicValueType.Error;
-    string IDynamicValueExtension.ExtensionId => "evil.bytecode.error";
-    object IDynamicValueExtension.Value => this;
 
     bool IDynamicValueExtension.IsEqualTo(IDynamicValueExtension other)
         => other.Value is Error error && ReferenceEquals(this, error);

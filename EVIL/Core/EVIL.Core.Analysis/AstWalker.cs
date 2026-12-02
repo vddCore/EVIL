@@ -383,6 +383,10 @@ public class AstWalker : AstVisitor
         Visit(typeOfExpression.Target);
     }
 
+    protected override void Visit(ExtensionTypeReferenceExpression extensionTypeReferenceExpression)
+    {
+    }
+
     protected override void Visit(YieldExpression yieldExpression)
     {
         Visit(yieldExpression.Invocation);
@@ -395,6 +399,11 @@ public class AstWalker : AstVisitor
         if (isExpression.ManagedTypeName != null)
         {
             Visit(isExpression.ManagedTypeName);
+        }
+
+        if (isExpression.ExtensionTypeReference != null)
+        {
+            Visit(isExpression.ExtensionTypeReference);
         }
     }
 

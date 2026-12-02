@@ -158,7 +158,7 @@ public static partial class FunctionArguments
         return args;
     }
         
-    public static DynamicValue[] OptionalNativeFunctionAt(this DynamicValue[] args, int index, NativeFunction defaultValue, out NativeFunction value)
+    public static DynamicValue[] OptionalNativeFunctionAt(this DynamicValue[] args, int index, NativeFunctionDelegate defaultValue, out NativeFunctionDelegate value)
     {
         value = defaultValue;
             

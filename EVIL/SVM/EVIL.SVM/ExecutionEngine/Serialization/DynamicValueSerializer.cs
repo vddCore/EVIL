@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Text;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.VM.VIK.Serialization;
 using EVIL.VM.VIK.TypeSystem;
 
@@ -72,7 +73,7 @@ internal static class DynamicValueSerializer
 
                 case DynamicValueType.NativeFunction:
                 {
-                    var nativeFunc = dynamicValue.GetExtensionValue<NativeFunction>()!;
+                    var nativeFunc = dynamicValue.GetExtensionValue<NativeFunctionDelegate>()!;
 
                     if (!nativeFunc.Method.IsStatic)
                     {
@@ -285,8 +286,8 @@ internal static class DynamicValueSerializer
 
         try
         {
-            var nativeFunction = (NativeFunction)Delegate.CreateDelegate(typeof(NativeFunction), method);
-            return DynamicValue.FromExtension(new NativeFunctionExtension(nativeFunction));
+            var nativeFunction = (NativeFunctionDelegate)Delegate.CreateDelegate(typeof(NativeFunctionDelegate), method);
+            return DynamicValue.FromExtension(new NativeFunction(nativeFunction));
         }
         catch
         {

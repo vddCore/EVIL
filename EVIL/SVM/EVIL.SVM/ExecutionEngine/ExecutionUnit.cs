@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.SVM.ExecutionEngine.Marshaling;
 using EVIL.SVM.ExecutionEngine.TypeSystem;
 using EVIL.VM.VIK;
@@ -817,7 +818,7 @@ internal class ExecutionUnit
 
                     if (a.Type == DynamicValueType.NativeFunction)
                     {
-                        var nativeFunction = a.GetExtensionValue<NativeFunction>()!;
+                        var nativeFunction = a.GetExtensionValue<NativeFunctionDelegate>()!;
                         _callStack.Push(new NativeStackFrame(nativeFunction));
 
                         _fiber.OnNativeFunctionInvoke?.Invoke(
@@ -1110,11 +1111,7 @@ internal class ExecutionUnit
                 {
                     a = PopValue();
 
-                    if (a.Type != DynamicValueType.NativeObject)
-                    {
-                        PushValue(DynamicValue.Nil);
-                    }
-                    else
+                    if (a.Type == DynamicValueType.NativeObject)
                     {
                         var obj = a.NativeObject!;
 
@@ -1126,6 +1123,14 @@ internal class ExecutionUnit
                         {
                             PushValue(a.NativeObject!.GetType().FullName!);
                         }
+                    }
+                    else if (a.Type == DynamicValueType.Extension)
+                    {
+                        PushValue(a.Extension!.ExtensionId);
+                    }
+                    else
+                    {
+                        PushValue(DynamicValue.Nil);
                     }
 
                     break;
@@ -1714,7 +1719,7 @@ internal class ExecutionUnit
 
                     if (method.Type == DynamicValueType.NativeFunction)
                     {
-                        var nativeFunction = method.GetExtensionValue<NativeFunction>()!;
+                        var nativeFunction = method.GetExtensionValue<NativeFunctionDelegate>()!;
 
                         _callStack.Push(new NativeStackFrame(
                             nativeFunction

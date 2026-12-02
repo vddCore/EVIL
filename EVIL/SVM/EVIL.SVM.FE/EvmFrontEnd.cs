@@ -16,6 +16,7 @@ using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly.Rendering;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.SVM.ExecutionEngine.TypeSystem;
 using EVIL.SVM.FE.Debugger;
 using EVIL.SVM.FE.LanguageServer;

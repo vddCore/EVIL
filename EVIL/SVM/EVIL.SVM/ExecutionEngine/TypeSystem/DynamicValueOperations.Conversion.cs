@@ -4,6 +4,7 @@ using System;
 using System.Globalization;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.VM.VIK.TypeSystem;
 
 public static partial class DynamicValueOperations
@@ -75,7 +76,7 @@ public static partial class DynamicValueOperations
             
             case DynamicValueType.NativeFunction:
             {
-                var nativeFunction = a.GetExtensionValue<NativeFunction>()!;
+                var nativeFunction = a.GetExtensionValue<NativeFunctionDelegate>()!;
                 return $"NativeFunction {nativeFunction.Method.DeclaringType!.FullName}::{nativeFunction.Method.Name}";
             }
             

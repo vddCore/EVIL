@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
+using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.VM.VIK;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.Concurrency;
@@ -1187,7 +1188,12 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
 
     private static void WithOrderedLocks(Fiber[] fibers, Action action)
     {
-        System.Array.Sort(fibers, static (left, right) => left._lockOrderId.CompareTo(right._lockOrderId));
+        System.Array.Sort(
+            fibers,
+            static (left, right) => left._lockOrderId.CompareTo(
+                right._lockOrderId
+            )
+        );
 
         var uniqueCount = 0;
         for (var i = 0; i < fibers.Length; i++)

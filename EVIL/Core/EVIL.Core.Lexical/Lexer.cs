@@ -724,6 +724,7 @@ public class Lexer
             "Type" => Token.TypeCodeTypeCode,
             "NativeFunction" => Token.NativeFunctionTypeCode,
             "NativeObject" => Token.NativeObjectTypeCode,
+            "Extension" => Token.ExtensionTypeCode,
             _ => Token.CreateIdentifier(str)
         };
     }
