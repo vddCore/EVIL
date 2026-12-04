@@ -13,11 +13,11 @@ using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
 [TestFixture]
-public class TableTests : EvilTest
+public partial class TableStorageTests : EvilTest
 {
 
     [Test]
-    public void Table_HybridStorage_DenseIntegerKeys_FastArrayPath()
+    public void Table_WithDenseIntegerKeys_UsesFastArrayStorage()
     {
         var script = """
             fn test() {
@@ -43,7 +43,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_MixedStorage_DenseIntegerAndHashKeys_CorrectSemantics()
+    public void Table_WithDenseIntegerAndHashKeys_PreservesKeySemantics()
     {
         var script = """
             fn test() {
@@ -69,7 +69,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_SetToNil_DecrementsLengthAndRemovesKey()
+    public void Set_WithNilValue_DecrementsLengthAndRemovesKey()
     {
         var script = """
             fn test() {
@@ -97,8 +97,13 @@ public class TableTests : EvilTest
         }
     }
 
+}
+
+[TestFixture]
+public class ContainerLiteralTests : EvilTest
+{
     [Test]
-    public void BatchContainerLiteral_ArrInit_ConstructsArrayDirectly()
+    public void InitializeArray_WithLiteralElements_ConstructsArrayDirectly()
     {
         var script = """
             fn test() {
@@ -120,7 +125,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void BatchContainerLiteral_TabInit_ConstructsUnkeyedTableDirectly()
+    public void InitializeTable_WithUnkeyedLiteral_ConstructsTableDirectly()
     {
         var script = """
             fn test() {
@@ -141,7 +146,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void BatchContainerLiteral_TabInit_ConstructsKeyedTableDirectly()
+    public void InitializeTable_WithKeyedLiteral_ConstructsTableDirectly()
     {
         var script = """
             fn test() {
@@ -162,7 +167,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void BatchContainerLiteral_EmptyContainers_ConstructEmptyInstances()
+    public void InitializeContainers_WithEmptyLiterals_ConstructsEmptyInstances()
     {
         var script = """
             fn test() {
@@ -181,8 +186,12 @@ public class TableTests : EvilTest
         }
     }
 
+}
+
+public partial class TableStorageTests
+{
     [Test]
-    public void Table_TryGetValue_DenseIntegerAndHashKeys_RetrievesValuesCorrectly()
+    public void TryGetValue_WithDenseIntegerAndHashKeys_RetrievesValues()
     {
         var table = new Table();
         table.Set(0, 100);
@@ -209,7 +218,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_TryGetValue_SetToNil_ReturnsFalse()
+    public void TryGetValue_AfterSettingNil_ReturnsFalse()
     {
         var table = new Table();
         table.Set("key", "value");
@@ -228,7 +237,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_SinglePassIndex_PreservesMetatableAndNilSemantics()
+    public void Index_WithMetatableAndMissingKey_PreservesNilSemantics()
     {
         var script = """
             fn test() {
@@ -251,7 +260,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_TabInit_SpanDraining_ConstructsAccurateStructures()
+    public void InitializeTable_WithSpanDraining_PreservesStructures()
     {
         var script = """
             fn test() {
@@ -275,7 +284,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_MetamethodFlags_TracksAdditionRemovalAndClear()
+    public void MetamethodFlags_AfterMetamethodChanges_TracksSetAndClear()
     {
         var table = new Table();
         Assert.That(table.MetamethodFlags, Is.EqualTo(MetamethodFlags.None));
@@ -301,7 +310,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_MetamethodFlags_PreservedAcrossCopies()
+    public void Copy_WithMetamethods_PreservesMetamethodFlags()
     {
         var original = new Table();
         original.Set(Table.MultiplyMetaKey, 1);
@@ -320,7 +329,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_Metamethod_ScriptDispatchAndFastRejection()
+    public void Metamethod_WithScriptHandler_DispatchesAndRejectsUnsupportedCalls()
     {
         var runtime = new EvilRuntime(VM);
         runtime.RegisterBuiltInModules();
@@ -353,7 +362,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_LazyStorage_PureArrayAndEmptyTables_PreserveZeroHashPart()
+    public void Table_WithArrayOnlyOrNoEntries_PreservesZeroHashPart()
     {
         var table = new Table();
         Assert.That(table.Length, Is.EqualTo(0));
@@ -404,7 +413,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_ScalableArrayPart_PowerOfTwoGrowthUpTo65536()
+    public void Set_WithLargeIntegerIndexes_GrowsArrayPartByPowersOfTwo()
     {
         var table = new Table();
         const int elementCount = 4096;
@@ -436,7 +445,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_MemoryFootprint_EmptyTables_SignificantReduction()
+    public void Allocate_EmptyTables_ReducesMemoryFootprint()
     {
         const int tableCount = 100_000;
         var tables = new Table[tableCount];
@@ -460,8 +469,13 @@ public class TableTests : EvilTest
         Assert.That(bytesUsed, Is.LessThan(12 * 1024 * 1024), $"Used {bytesUsed / (1024.0 * 1024.0):F2} MB");
     }
 
+}
+
+[TestFixture]
+public partial class TableBytecodeOptimizationTests : EvilTest
+{
     [Test]
-    public void Table_BytecodeSpecialization_GetPropAndSetProp_EmittedAndExecuted()
+    public void Compile_WithPropertyAccess_EmitsAndExecutesSpecializedBytecode()
     {
         var script = """
             fn test() {
@@ -508,7 +522,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_BytecodeSpecialization_SelfInvocation_EmitsGetProp()
+    public void Compile_WithSelfInvocation_EmitsGetProp()
     {
         var script = """
             fn test() {
@@ -540,7 +554,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_BytecodeSpecialization_MetatableInterception_Preserved()
+    public void Compile_WithMetatableInterception_PreservesSemantics()
     {
         var script = """
             fn test(t) {
@@ -565,8 +579,13 @@ public class TableTests : EvilTest
         }
     }
 
+}
+
+[TestFixture]
+public partial class TableStorageTests
+{
     [Test]
-    public void TableShape_TransitionsAndSlotResolution_SharedDescriptor()
+    public void Transition_WithTableShape_ResolvesSharedSlots()
     {
         var empty = TableShape.Empty;
         Assert.That(empty.PropertyCount, Is.EqualTo(0));
@@ -602,8 +621,12 @@ public class TableTests : EvilTest
         }
     }
 
+}
+
+public partial class TableBytecodeOptimizationTests
+{
     [Test]
-    public void Table_InlineCache_MonomorphicHit_FastPath()
+    public void InlineCache_WithMonomorphicShape_UsesFastPath()
     {
         var script = """
             fn test() {
@@ -637,7 +660,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_InlineCache_BimorphicHit_FastPath()
+    public void InlineCache_WithTwoShapes_UsesFastPath()
     {
         var script = """
             fn readX(t) -> t.x;
@@ -687,7 +710,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_InlineCache_SetProp_InPlaceUpdate()
+    public void InlineCache_WithSetProp_UpdatesInPlace()
     {
         var script = """
             fn test() {
@@ -704,7 +727,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_InlineCache_DemotionOnNilOrNonString()
+    public void InlineCache_WhenValueBecomesNilOrNonString_DemotesSpecialization()
     {
         var script = """
             fn test() {
@@ -727,7 +750,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_InlineCache_FrozenTable_RejectsSetProp()
+    public void InlineCache_WithFrozenTable_RejectsSetProp()
     {
         var script = """
             fn test(pt) {
@@ -747,8 +770,13 @@ public class TableTests : EvilTest
         }
     }
 
+}
+
+[TestFixture]
+public class TableIterationTests : EvilTest
+{
     [Test]
-    public void Table_StructEnumerator_TraversesAllPhases_ArrayShapeAndHash()
+    public void Enumerate_WithArrayShapeAndHashParts_VisitsAllEntries()
     {
         var t = new Table
         {
@@ -777,7 +805,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_StructEnumerator_DirectForeach_ZeroAllocations()
+    public void Enumerate_WithDirectForeach_AllocatesNothing()
     {
         var t = new Table { { "a", 1 }, { "b", 2 }, { "c", 3 }, { "d", 4 } };
 
@@ -818,7 +846,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_EachLoop_ScriptExecution_NestedLoopsAndBreak()
+    public void Each_WithNestedLoopsAndBreak_ContinuesCorrectly()
     {
         var script = """
             fn test() {
@@ -843,7 +871,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_EachLoop_ScriptExecution_ArrayIteration()
+    public void Each_WithArrayInput_VisitsAllEntries()
     {
         var script = """
             fn test() {
@@ -862,7 +890,7 @@ public class TableTests : EvilTest
     }
 
     [Test]
-    public void Table_EachLoop_ScriptExecution_ZeroGCCollections()
+    public void Each_WithRepeatedIteration_AllocatesLessThanOneKilobyte()
     {
         var script = """
             fn test(t) {
