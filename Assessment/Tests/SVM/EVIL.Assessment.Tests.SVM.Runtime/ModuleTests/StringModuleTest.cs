@@ -8,7 +8,7 @@ using Shouldly;
 public class StringModuleTest : ModuleTest<StringModule>
 {
     [Test]
-    public void ToChar()
+    public void ToChar_WithCharacterCode_ReturnsCharacter()
     {
         EvilTestResult(
             "fn test() -> str.chr(0x65);"
@@ -16,7 +16,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
         
     [Test]
-    public void Explode()
+    public void Explode_WithString_ReturnsCharacters()
     {
         var array = (Array)EvilTestResult(
             "fn test() -> str.explode('abcdef');"
@@ -31,7 +31,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
         
     [Test]
-    public void Split()
+    public void Split_WithDelimiter_ReturnsSegments()
     {
         var array = (Array)EvilTestResult(
             "fn test() -> str.spl('abc|def|ghi', '|');"
@@ -43,7 +43,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void JoinEmpty()
+    public void Join_WithNoValues_ReturnsEmptyString()
     {
         EvilTestResult(
             "fn test() -> str.join(str.empty);"
@@ -51,7 +51,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void JoinVarious()
+    public void Join_WithMixedValues_FormatsAndSeparatesThem()
     {
         EvilTestResult(
             "fn test() -> str.join('|', 1, 'test', true);"
@@ -59,7 +59,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void Repeat()
+    public void Repeat_WithPositiveCount_RepeatsString()
     {
         EvilTestResult(
             "fn test() -> str.repeat('test', 4);"
@@ -67,7 +67,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void IndexOf()
+    public void IndexOf_WithCharacter_ReturnsFirstPosition()
     {
         EvilTestResult(
             "fn test() -> str.index_of('hello, world!', 'w');"
@@ -75,7 +75,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void LastIndexOf()
+    public void LastIndexOf_WithRepeatedSubstring_ReturnsLastPosition()
     {
         EvilTestResult(
             "fn test() -> str.last_index_of('hello hello hello hello', 'hello');"
@@ -83,7 +83,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void IsWhiteSpace()
+    public void IsWhiteSpace_WithEmptyString_ReturnsTrue()
     {
         EvilTestResult(
             "fn test() -> str.is_whitespace('');"
@@ -91,7 +91,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void LeftPad()
+    public void LeftPad_WithTargetLength_PadsOnLeft()
     {
         EvilTestResult(
             "fn test() -> str.lpad('2137', '0', 8);"
@@ -99,7 +99,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void RightPad()
+    public void RightPad_WithTargetLength_PadsOnRight()
     {
         EvilTestResult(
             "fn test() -> str.rpad('2137', '0', 8);"
@@ -107,7 +107,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void LeftTrim()
+    public void LeftTrim_WithTrimCharacters_RemovesPrefixCharacters()
     {
         EvilTestResult(
             "fn test() -> str.ltrim('21372', '2');"
@@ -115,7 +115,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void RightTrim()
+    public void RightTrim_WithMultipleTrimCharacters_RemovesSuffixCharacters()
     {
         EvilTestResult(
             "fn test() -> str.rtrim('21372', '2', '7');"
@@ -123,7 +123,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void Trim()
+    public void Trim_WithTrimCharacters_RemovesBothEnds()
     {
         EvilTestResult(
             "fn test() -> str.trim('21372', '2');"
@@ -131,7 +131,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void UpperCase()
+    public void UpperCase_WithUnicodeText_ReturnsUppercaseString()
     {
         EvilTestResult(
             "fn test() -> str.ucase('i was lowercase. ą.');"
@@ -139,7 +139,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void LowerCase()
+    public void LowerCase_WithUnicodeText_ReturnsLowercaseString()
     {
         EvilTestResult(
             "fn test() -> str.lcase('I WAS UPPERCASE ONCE. Ą.');"
@@ -147,7 +147,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void SubstringFrom()
+    public void SubstringFrom_WithStartIndex_ReturnsRemainingText()
     {
         EvilTestResult(
             "fn test() -> str.sub('hello, world', 7);"
@@ -155,7 +155,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void SubstringFromWithNil()
+    public void SubstringFrom_WithNilEndIndex_ReturnsRemainingText()
     {
         EvilTestResult(
             "fn test() -> str.sub('hello, world', 7, nil, true);"
@@ -163,7 +163,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void SubstringFromTo()
+    public void SubstringFromTo_WithStartAndEndIndexes_ReturnsRange()
     {
         EvilTestResult(
             "fn test() -> str.sub('hello, world', 3, 7, true);"
@@ -171,7 +171,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
         
     [Test]
-    public void SubstringFromTo2()
+    public void SubstringFromTo_WithZeroIndexes_ReturnsFirstCharacter()
     {
         EvilTestResult(
             "fn test() -> str.sub('hello, world', 0, 0, true);"
@@ -179,7 +179,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
         
     [Test]
-    public void SubstringFromTo3()
+    public void SubstringFromTo_WithOneCharacterRange_ReturnsFirstTwoCharacters()
     {
         EvilTestResult(
             "fn test() -> str.sub('hello, world', 0, 1, true);"
@@ -187,7 +187,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
         
     [Test]
-    public void SubstringFromTo4()
+    public void SubstringFromTo_WithEndBeyondLength_ReturnsAvailableSuffix()
     {
         EvilTestResult(
             "fn test() -> str.sub('hello, world', 4, 15, true);"
@@ -195,7 +195,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void StartsWith()
+    public void StartsWith_WithMatchingPrefix_ReturnsTrue()
     {
         EvilTestResult(
             "fn test() -> str.starts_with('hello, world', 'hel');"
@@ -203,7 +203,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void EndsWith()
+    public void EndsWith_WithMatchingSuffix_ReturnsTrue()
     {
         EvilTestResult(
             "fn test() -> str.ends_with('hello, world', 'orld');"
@@ -211,7 +211,7 @@ public class StringModuleTest : ModuleTest<StringModule>
     }
 
     [Test]
-    public void RegexMatch()
+    public void RegexMatch_WithRepeatedWordNumberPattern_ReturnsEachMatch()
     {
         var array = (Array)EvilTestResult(
             "fn test() -> str.rmatch(" +
