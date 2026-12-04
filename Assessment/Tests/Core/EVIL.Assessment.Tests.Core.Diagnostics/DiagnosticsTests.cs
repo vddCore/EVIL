@@ -2,14 +2,10 @@ namespace EVIL.Assessment.Tests.Core.Diagnostics;
 
 using EVIL.Core.Diagnostics;
 using EVIL.Core.Diagnostics.Formatters;
-using EVIL.Core.Grammar;
-using EVIL.Core.Grammar.AST.Diagnostics;
-using EVIL.Core.Grammar.AST.Statements;
-using EVIL.Core.Lexical;
 using NUnit.Framework;
 using Shouldly;
 
-public class DiagnosticsTests
+public class DiagnosticValueTests
 {
     [Test]
     public void SourceLocation_Formatting_WithAllFields()
@@ -38,14 +34,14 @@ public class DiagnosticsTests
     }
 
     [Test]
-    public void SourceLocation_None()
+    public void SourceLocation_None_HasNoLocationAndFormatsAsEmpty()
     {
         SourceLocation.None.HasLocation.ShouldBeFalse();
         SourceLocation.None.ToString().ShouldBe(string.Empty);
     }
 
     [Test]
-    public void DiagnosticDescriptor_CreatesDiagnosticWithFormatting()
+    public void Create_WithDescriptorAndArguments_FormatsDiagnosticMessage()
     {
         var descriptor = CompilerDiagnostics.DuplicateSymbolInScope;
         var loc = new SourceLocation("main.vil", 12, 4);
@@ -59,7 +55,7 @@ public class DiagnosticsTests
     }
 
     [Test]
-    public void RichDiagnosticFormatter_UsesEndCoordinatesWhenLengthIsUnavailable()
+    public void Format_WithEndCoordinatesAndNoLength_UnderlinesVisibleSpan()
     {
         var descriptor = new DiagnosticDescriptor(
             "EV9003",
@@ -78,7 +74,7 @@ public class DiagnosticsTests
     }
 
     [Test]
-    public void RichDiagnosticFormatter_UnderlinesVisiblePartOfMultilineSpan()
+    public void Format_WithMultilineSpan_UnderlinesVisibleFirstLine()
     {
         var descriptor = new DiagnosticDescriptor(
             "EV9005",
@@ -97,7 +93,7 @@ public class DiagnosticsTests
     }
 
     [Test]
-    public void Diagnostic_WithRelatedLocations()
+    public void ToString_WithRelatedLocations_IncludesRelatedMessage()
     {
         var descriptor = CompilerDiagnostics.DuplicateSymbolInScope;
         var primaryLoc = new SourceLocation("main.vil", 15, 9);
@@ -117,123 +113,4 @@ public class DiagnosticsTests
         output.ShouldContain("-> main.vil(10,9): Previously declared here");
     }
 
-    [Test]
-    public void DiagnosticBag_CollectsAndCategorizes()
-    {
-        var bag = new DiagnosticBag();
-        bag.HasErrors.ShouldBeFalse();
-        bag.HasAnyMessages.ShouldBeFalse();
-
-        bag.Report(CompilerDiagnostics.UnterminatedString.Create(new SourceLocation("a.vil", 1, 1)));
-        bag.Report(CompilerDiagnostics.NoDefaultByArm.Create(new SourceLocation("a.vil", 5, 2)));
-        bag.Report(CompilerDiagnostics.InternalCompilerError.Create(new SourceLocation("a.vil", 10, 1), "Crash"));
-
-        bag.Count.ShouldBe(3);
-        bag.ErrorCount.ShouldBe(2); // Error + InternalError
-        bag.WarningCount.ShouldBe(1);
-        bag.FatalCount.ShouldBe(1); // InternalError counts as fatal
-        bag.HasErrors.ShouldBeTrue();
-        bag.HasAnyMessages.ShouldBeTrue();
-
-        bag.Clear();
-        bag.Count.ShouldBe(0);
-        bag.HasErrors.ShouldBeFalse();
-    }
-
-    [Test]
-    public void LexerException_PreservesLocationStructure()
-    {
-        var loc = new SourceLocation("script.vil", 7, 14);
-        var le = new LexerException("Invalid token", loc);
-
-        le.Location.Line.ShouldBe(7);
-        le.Location.Column.ShouldBe(14);
-        le.Location.FilePath.ShouldBe("script.vil");
-        le.Location.Line.ShouldBe(7);
-        le.Location.Column.ShouldBe(14);
-    }
-
-    [Test]
-    public void ParserException_PreservesLocationStructure()
-    {
-        var loc = new SourceLocation("script.vil", 20, 8);
-        var pe = new ParserException("Syntax error", loc);
-
-        pe.Location.Line.ShouldBe(20);
-        pe.Location.Column.ShouldBe(8);
-        pe.Location.FilePath.ShouldBe("script.vil");
-        pe.Location.Line.ShouldBe(20);
-        pe.Location.Column.ShouldBe(8);
-    }
-
-    [Test]
-    public void Lexer_WithDiagnosticSink_RecoversFromMultipleErrors()
-    {
-        var bag = new DiagnosticBag();
-        var lexer = new Lexer(bag, "test.vil");
-        lexer.LoadSource("val a = ` + 10; val b = ` + 20;");
-        while (lexer.State.CurrentToken.Type != TokenType.EOF)
-        {
-            lexer.NextToken();
-        }
-
-        bag.HasErrors.ShouldBeTrue();
-        bag.ErrorCount.ShouldBe(2);
-    }
-
-    [Test]
-    public void Parser_WithDiagnosticSink_RecoversAndProducesErrorStatementNodes()
-    {
-        var bag = new DiagnosticBag();
-        var parser = new Parser(bag, "multi_err.vil");
-
-        var source = "val = 1;\nval b = 2;\nval = 3;\nval c = 4;";
-        var program = parser.Parse(source);
-
-        bag.HasErrors.ShouldBeTrue();
-        bag.ErrorCount.ShouldBe(2);
-
-        program.Statements.Count.ShouldBe(4);
-        program.Statements[0].ShouldBeOfType<DiagnosticNode>();
-        program.Statements[1].ShouldBeOfType<ValStatement>();
-        program.Statements[2].ShouldBeOfType<DiagnosticNode>();
-        program.Statements[3].ShouldBeOfType<ValStatement>();
-    }
-
-    [Test]
-    public void Parser_BlockStatement_RecoversFromSyntaxError()
-    {
-        var bag = new DiagnosticBag();
-        var parser = new Parser(bag, "block_err.vil");
-
-        var source = "fn test() {\nval = 1;\nval valid = 10;\n}";
-        var program = parser.Parse(source);
-
-        bag.HasErrors.ShouldBeTrue();
-        program.Statements.Count.ShouldBe(1);
-        var fn = (FnStatement)program.Statements[0];
-        var block = (BlockStatement)fn.Statement;
-        block.Statements.Count.ShouldBe(2);
-        block.Statements[0].ShouldBeOfType<DiagnosticNode>();
-        block.Statements[1].ShouldBeOfType<ValStatement>();
-    }
-
-    [Test]
-    public void Parser_WithoutDiagnosticSink_ThrowsParserException()
-    {
-        var parser = new Parser();
-        Should.Throw<ParserException>(() => parser.Parse("val = 1;"));
-    }
-
-    [Test]
-    public void Parser_RespectsMaxErrors()
-    {
-        var bag = new DiagnosticBag();
-        var parser = new Parser(bag, "max_err.vil") { MaxErrors = 3 };
-
-        var source = "val = 1;\nval = 2;\nval = 3;\nval = 4;\nval = 5;\nval = 6;";
-        _ = parser.Parse(source);
-
-        bag.ErrorCount.ShouldBe(3);
-    }
 }
