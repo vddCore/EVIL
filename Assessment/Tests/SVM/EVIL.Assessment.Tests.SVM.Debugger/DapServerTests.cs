@@ -251,6 +251,71 @@ public class DapServerTests
     }
 
     [Test]
+    public void DapRequestDispatcher_DiscoversAllAttributedHandlers()
+    {
+        using var inStream = new MemoryStream();
+        using var outStream = new MemoryStream();
+        var connection = new DapProtocolConnection(inStream, outStream);
+        var dispatcher = new DapRequestDispatcher(connection);
+
+        dispatcher.RegisteredCommands
+            .OrderBy(command => command)
+            .ToArray()
+            .ShouldBe(new[]
+            {
+                "configurationDone",
+                "continue",
+                "disassemble",
+                "disconnect",
+                "evaluate",
+                "exceptionInfo",
+                "initialize",
+                "launch",
+                "next",
+                "pause",
+                "scopes",
+                "setBreakpoints",
+                "setInstructionBreakpoints",
+                "setVariable",
+                "source",
+                "stackTrace",
+                "stepIn",
+                "stepOut",
+                "threads",
+                "variables"
+            });
+    }
+
+    [Test]
+    public async Task DapServer_UsesUtf8ContentLengthAndRoutesUnknownCommands()
+    {
+        using var inStream = new MemoryStream();
+        using var outStream = new MemoryStream();
+
+        var unknownRequest = Encoding.UTF8.GetBytes(
+            "{\"seq\":1,\"type\":\"request\",\"command\":\"unknown\",\"arguments\":{\"value\":\"café🙂\"}}"
+        );
+        var unknownHeader = Encoding.UTF8.GetBytes(
+            $"Content-Length: {unknownRequest.Length}\r\n\r\n"
+        );
+        inStream.Write(unknownHeader);
+        inStream.Write(unknownRequest);
+        WriteDapRequest(inStream, "initialize", new { adapterID = "evil-debug" }, seq: 2);
+        inStream.Position = 0;
+
+        var server = new DapServer(inStream, outStream);
+        await server.RunAsync();
+
+        var messages = ReadAllDapMessages(outStream);
+        messages.Count.ShouldBe(2);
+        messages[0].GetProperty("request_seq").GetInt32().ShouldBe(1);
+        messages[0].GetProperty("success").GetBoolean().ShouldBeFalse();
+        messages[0].GetProperty("message").GetString().ShouldBe("Command 'unknown' is not supported.");
+        messages[1].GetProperty("request_seq").GetInt32().ShouldBe(2);
+        messages[1].GetProperty("success").GetBoolean().ShouldBeTrue();
+    }
+
+    [Test]
     public async Task DapServer_ServesBuiltInScriptSourcesThroughSourceReferences()
     {
         var programPath = Path.Combine(
