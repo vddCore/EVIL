@@ -10,7 +10,7 @@ using static EVIL.VM.VIK.TypeSystem.DynamicValue;
 public class EvilModuleTest : ModuleTest<EvilModule>
 {
     [Test]
-    public void Compile_ReturnsCompiledChunk_WhenSourceValid()
+    public void Compile_WithValidSource_ReturnsCompiledChunk()
     {
         var t = EvilTestResult(
             "fn test() {" +
@@ -34,7 +34,7 @@ public class EvilModuleTest : ModuleTest<EvilModule>
     }
 
     [Test]
-    public void Compile_ReturnsStructuredDiagnostics_OnWarning()
+    public void Compile_WithWarning_ReturnsStructuredDiagnostics()
     {
         var t = EvilTestResult(
             "fn test() {" +
@@ -52,7 +52,7 @@ public class EvilModuleTest : ModuleTest<EvilModule>
     }
 
     [Test]
-    public void Compile_ReturnsStructuredDiagnostics_OnError()
+    public void Compile_WithError_ReturnsStructuredDiagnostics()
     {
         var t = EvilTestResult(
             "fn test() {" +
@@ -67,7 +67,7 @@ public class EvilModuleTest : ModuleTest<EvilModule>
     }
 
     [Test]
-    public void DiagnosticSeverity_ReturnsExpectedValues()
+    public void DiagnosticSeverity_ForAllLevels_ReturnsExpectedValues()
     {
         var t = EvilTestResult(
             "fn test() -> evil.diagnostic.severity;"
@@ -82,7 +82,7 @@ public class EvilModuleTest : ModuleTest<EvilModule>
     }
 
     [Test]
-    public void Reflect_ReturnsAllRequiredInformation()
+    public void Reflect_WithFunctionMetadata_ReturnsRequiredInformation()
     {
         var t = EvilTestResult(
             "#[attrib] fn reflected(a, b = 'hi', rw c = 21) {" +
