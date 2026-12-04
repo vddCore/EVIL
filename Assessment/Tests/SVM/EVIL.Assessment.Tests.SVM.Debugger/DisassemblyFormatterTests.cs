@@ -32,7 +32,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_ShowsCanonicalIndexedAndTargetedChunkNames()
+    public void Format_WithIndexedAndTargetedChunks_ShowsCanonicalNames()
     {
         var script = """
             val obj = {};
@@ -63,7 +63,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_ShowsReadableRootChunkName()
+    public void Format_WithRootChunk_ShowsReadableName()
     {
         var chunk = Compiler.Compile("val value = 1;", "src/disassembly_root.vil");
         var sw = new StringWriter();
@@ -82,7 +82,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_HighlightsActiveIPWithGutterCursor()
+    public void Format_WithActiveInstruction_HighlightsIpInGutter()
     {
         var script = """
             fn test(x) {
@@ -110,7 +110,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_RendersBreakpointMarkerInGutterAndAnnotation()
+    public void Format_WithBreakpoint_RendersGutterMarkerAndAnnotation()
     {
         var script = """
             fn test(x) {
@@ -146,7 +146,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_RendersBothIPAndBreakpointGutterMarker()
+    public void Format_WithActiveInstructionAndBreakpoint_RendersBothGutterMarkers()
     {
         var script = """
             fn test(x) {
@@ -182,7 +182,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_RendersRawHexBytesWhenEnabled()
+    public void Format_WithRawBytesEnabled_RendersHexBytes()
     {
         var script = """
             fn test() {
@@ -208,7 +208,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_InterleavesSourceCodeLines()
+    public void Format_WithSourceCode_InterleavesSourceLines()
     {
         var sourceCode = """
             fn test(a, b) {
@@ -238,7 +238,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_RendersLabelsAndBranchOffsets()
+    public void Format_WithLabelsAndBranches_RendersLabelsAndOffsets()
     {
         var script = """
             fn test(cond) {
@@ -269,7 +269,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public void DisassemblyFormatter_RendersAnsiColorsWhenActive()
+    public void Format_WithAnsiColorsEnabled_RendersColorSequences()
     {
         var script = """
             fn test(x) {
@@ -296,7 +296,7 @@ public class DisassemblyFormatterTests : EvilTest
     }
 
     [Test]
-    public async Task DisassemblyFormatter_RendersLiveFrameVariableValues()
+    public async Task Format_WithLiveFrame_RendersVariableValues()
     {
         var vm = new VirtualMachine();
         var runtime = new EvilRuntime(vm);
