@@ -6,7 +6,7 @@ using static EVIL.Core.Lexical.Token;
 public class LexerTriviaStateTests : LexerTestBase
 {
     [Test]
-    public void WhitespaceAndComments_AreSkipped()
+    public void NextToken_WhitespaceAndComments_SkipsTrivia()
     {
         _lexer.LoadSource(" \t// leading comment\nalpha/* block\n comment */beta// trailing comment");
 
@@ -14,7 +14,7 @@ public class LexerTriviaStateTests : LexerTestBase
     }
 
     [Test]
-    public void EmptyBlockComment_IsSkipped()
+    public void NextToken_EmptyBlockComment_SkipsTrivia()
     {
         _lexer.LoadSource("before/**/after");
 
@@ -22,7 +22,7 @@ public class LexerTriviaStateTests : LexerTestBase
     }
 
     [Test]
-    public void ByteOrderMarkAndWhitespace_AreSkipped()
+    public void NextToken_ByteOrderMarkAndWhitespace_SkipsTrivia()
     {
         _lexer.LoadSource("\uFEFF \t alpha");
 
@@ -31,7 +31,7 @@ public class LexerTriviaStateTests : LexerTestBase
     }
 
     [Test]
-    public void TokenCoordinates_TrackLinesAndIndentation()
+    public void NextToken_TokensAfterWhitespace_TracksLineAndColumn()
     {
         _lexer.LoadSource("first\n  second\nthird");
 
@@ -42,7 +42,7 @@ public class LexerTriviaStateTests : LexerTestBase
     }
 
     [Test]
-    public void PreviousToken_Tracks_TheLastConsumedToken()
+    public void NextToken_AfterConsumption_TracksPreviousToken()
     {
         _lexer.LoadSource("first second");
 
