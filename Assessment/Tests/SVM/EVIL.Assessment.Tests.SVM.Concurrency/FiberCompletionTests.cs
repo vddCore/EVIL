@@ -16,7 +16,7 @@ public class FiberCompletionTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task BlockUntilFinishedAsync_CompletesForTerminalFiber(bool crash)
+    public async Task BlockUntilFinishedAsync_ForTerminalFiber_Completes(bool crash)
     {
         var vm = new VirtualMachine();
         var fiber = vm.Scheduler.CreateFiber(false);
@@ -44,7 +44,7 @@ public class FiberCompletionTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task BlockUntilFinished_SynchronousWaitCompletesForTerminalFiber(bool crash)
+    public async Task BlockUntilFinished_ForTerminalFiber_CompletesSynchronously(bool crash)
     {
         var vm = new VirtualMachine();
         var fiber = vm.Scheduler.CreateFiber(false);
@@ -65,7 +65,7 @@ public class FiberCompletionTests
     }
 
     [Test]
-    public async Task BlockUntilFinishedAsync_TracksEachRunOfReusedMainFiber()
+    public async Task BlockUntilFinishedAsync_ForReusedMainFiber_TracksEachRun()
     {
         var vm = new VirtualMachine();
         var compiler = new Compiler();
@@ -88,7 +88,7 @@ public class FiberCompletionTests
     }
 
     [Test]
-    public async Task BlockUntilFinishedAsync_DoesNotMissConcurrentCompletion()
+    public async Task BlockUntilFinishedAsync_OnConcurrentCompletion_DoesNotMissIt()
     {
         var vm = new VirtualMachine();
         var chunk = CompileChunk(false);
