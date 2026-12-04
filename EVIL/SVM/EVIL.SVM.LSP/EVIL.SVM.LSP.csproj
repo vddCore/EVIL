@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <PackageId>EVIL.SVM.LSP</PackageId>
+    <AssemblyName>evil-lsp</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EVIL.SVM.LanguageServer\EVIL.SVM.LanguageServer.csproj" />
+  </ItemGroup>
+</Project>

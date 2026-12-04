@@ -1,16 +1,16 @@
-namespace EVIL.SVM.FE.LanguageServer;
+namespace EVIL.SVM.LanguageServer;
 
-using System;
+using System.IO;
 using System.Threading.Tasks;
 using OmniSharp.Extensions.LanguageServer.Server;
 
 public static class EvilLanguageServer
 {
-    public static async Task RunAsync()
+    public static async Task RunAsync(Stream input, Stream output)
     {
         var server = await LanguageServer.From(options => options
-            .WithInput(Console.OpenStandardInput())
-            .WithOutput(Console.OpenStandardOutput())
+            .WithInput(input)
+            .WithOutput(output)
             .WithHandler<EvilTextDocumentSyncHandler>());
 
         await server.WaitForExit;

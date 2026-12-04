@@ -63,3 +63,17 @@ jobs:
         path: EVIL/SVM/EVIL.SVM.FE/bin/${{ matrix.configuration }}/net9.0/${{ matrix.runtime-identifier }}/publish
         if-no-files-found: error
         retention-days: 90
+
+    - name: Publish evil-lsp to directory
+      run: dotnet publish EVIL/SVM/EVIL.SVM.LSP/EVIL.SVM.LSP.csproj -c $Configuration -r $RuntimeIdentifier --no-self-contained -p:PublishSingleFile=true
+      env:
+        Configuration: ${{ matrix.configuration }}
+        RuntimeIdentifier: ${{ matrix.runtime-identifier }}
+
+    - name: Pack evil-lsp artifact
+      uses: actions/upload-artifact@v4.6.1
+      with:
+        name: evil-lsp_${{ matrix.runtime-identifier }}-${{ matrix.configuration }}
+        path: EVIL/SVM/EVIL.SVM.LSP/bin/${{ matrix.configuration }}/net9.0/${{ matrix.runtime-identifier }}/publish
+        if-no-files-found: error
+        retention-days: 90

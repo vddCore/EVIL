@@ -1,4 +1,4 @@
-namespace EVIL.SVM.FE.LanguageServer;
+namespace EVIL.SVM.LanguageServer;
 
 using System.Threading;
 

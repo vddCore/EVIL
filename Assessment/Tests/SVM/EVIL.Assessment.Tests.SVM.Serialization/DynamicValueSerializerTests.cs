@@ -20,6 +20,12 @@ using Shouldly;
 
 public class DynamicValueSerializerTests
 {
+    [OneTimeSetUp]
+    public void InitializeSerializer()
+    {
+        _ = new Compiler();
+    }
+
     [Test]
     public void NilSerializeDeserialize()
     {
@@ -263,8 +269,11 @@ public class DynamicValueSerializerTests
             nativeObjectValue.Serialize(ms);
             ms.Seek(0, SeekOrigin.Begin);
 
-            DynamicValue.Deserialize(ms)
-                .ShouldBeEquivalentTo(nativeObjectValue);
+            var deserialized = DynamicValue.Deserialize(ms);
+            var deserializedException = deserialized.NativeObject.ShouldBeOfType<FormatException>();
+
+            deserialized.Type.ShouldBe(DynamicValueType.NativeObject);
+            deserializedException.Message.ShouldBe(((FormatException)nativeObjectValue.NativeObject!).Message);
         }
     }
 

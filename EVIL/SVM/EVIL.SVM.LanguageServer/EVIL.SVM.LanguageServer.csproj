@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <PackageId>EVIL.SVM.LanguageServer</PackageId>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EVIL.Assessment.Tests.SVM.LSP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EVIL.SVM\EVIL.SVM.csproj" />
+    <ProjectReference Include="..\..\Core\EVIL.Core.Diagnostics\EVIL.Core.Diagnostics.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OmniSharp.Extensions.LanguageServer" Version="1.0.0" />
+  </ItemGroup>
+</Project>

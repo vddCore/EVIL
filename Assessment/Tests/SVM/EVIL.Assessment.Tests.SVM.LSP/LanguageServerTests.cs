@@ -1,7 +1,7 @@
-namespace EVIL.Assessment.Tests.SVM.FE;
+namespace EVIL.Assessment.Tests.SVM.LSP;
 
 using EVIL.Core.Diagnostics;
-using EVIL.SVM.FE.LanguageServer;
+using EVIL.SVM.LanguageServer;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Shouldly;
 using DiagnosticSeverity = EVIL.Core.Diagnostics.DiagnosticSeverity;
