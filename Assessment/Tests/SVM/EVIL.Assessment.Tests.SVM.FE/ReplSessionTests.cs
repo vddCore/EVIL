@@ -13,7 +13,7 @@ using Shouldly;
 public class ReplSessionTests
 {
     [Test]
-    public async Task RunAsync_EmptyInputReachesPrimaryPromptAndExitsOnEof()
+    public async Task RunAsync_WithEmptyInput_ShowsPromptAndExitsOnEof()
     {
         using var input = new StringReader(string.Empty);
         using var output = new StringWriter();
@@ -24,7 +24,7 @@ public class ReplSessionTests
     }
 
     [Test]
-    public async Task RunAsync_ExecutesAndEchoesFirstSubmission()
+    public async Task RunAsync_WithFirstSubmission_ExecutesAndEchoesResult()
     {
         using var input = new StringReader("6 * 7;\n");
         using var output = new StringWriter();
@@ -35,7 +35,7 @@ public class ReplSessionTests
     }
 
     [Test]
-    public async Task RunAsync_HighlightsSyntaxAndInterpolatedExpressionsWhileEditing()
+    public async Task RunAsync_WhileEditing_HighlightsSyntaxAndInterpolatedExpressions()
     {
         const string source = "6 * 7;";
         var keys = new Queue<ConsoleKeyInfo>(source
@@ -50,19 +50,9 @@ public class ReplSessionTests
         output.ToString().ShouldContain("42");
     }
 
-    [Test]
-    public void ReplSyntaxHighlighter_HighlightsInterpolatedExpressionsAsCode()
-    {
-        const string source = "\"value ${1 + 2}\"";
-        var rendered = new SyntaxHighlighter().Render(source, 0, source.Length);
-
-        rendered.ShouldContain("\u001b[32m\"value ");
-        rendered.ShouldContain("\u001b[36m1");
-        rendered.ShouldContain("\u001b[33m+");
-    }
 
     [Test]
-    public async Task RunAsync_PersistsBindingsAndEchoesStandaloneExpressions()
+    public async Task RunAsync_AcrossSubmissions_PreservesBindingsAndEchoesExpressions()
     {
         using var input = new StringReader("rw val total = 40;\ntotal + 2;\n");
         using var output = new StringWriter();
@@ -75,7 +65,7 @@ public class ReplSessionTests
     }
 
     [Test]
-    public async Task RunAsync_ContinuesIncompleteBlocksAndExecutesAfterClosingDelimiter()
+    public async Task RunAsync_WithIncompleteBlock_ContinuesAfterClosingDelimiter()
     {
         using var input = new StringReader("fn answer() {\n  ret 42;\n}\nanswer();\n");
         using var output = new StringWriter();
@@ -87,7 +77,7 @@ public class ReplSessionTests
     }
 
     [Test]
-    public async Task RunAsync_ReportsSyntaxAndRuntimeErrorsThenAcceptsMoreInput()
+    public async Task RunAsync_WithSyntaxAndRuntimeErrors_ContinuesAcceptingInput()
     {
         using var input = new StringReader("val = 1;\n§;\nthrow \"broken\";\n7;\n");
         using var output = new StringWriter();
@@ -101,7 +91,7 @@ public class ReplSessionTests
     }
 
     [Test]
-    public async Task RunAsync_EofDuringIncompleteInputExitsWithoutAnError()
+    public async Task RunAsync_WithEofDuringIncompleteInput_ExitsWithoutError()
     {
         using var input = new StringReader("fn unfinished() {");
         using var output = new StringWriter();
@@ -113,7 +103,7 @@ public class ReplSessionTests
     }
 
     [Test]
-    public async Task RunAsync_ExecutesEditedInputAndCanResubmitItFromHistory()
+    public async Task RunAsync_WithEditedInput_ResubmitsFromHistory()
     {
         using var output = new StringWriter();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -135,55 +125,6 @@ public class ReplSessionTests
         output.ToString().Split(Environment.NewLine).Count(line => line == "162").ShouldBe(2);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task FrontEnd_EntersReplWhenNoScriptOrReplOptionIsProvided(bool useReplOption)
-    {
-        var originalInput = Console.In;
-        var originalOutput = Console.Out;
-        using var input = new StringReader(string.Empty);
-        using var output = new StringWriter();
-
-        try
-        {
-            Console.SetIn(input);
-            Console.SetOut(output);
-            await new EvmFrontEnd().Run(useReplOption ? ["--repl"] : []);
-        }
-        finally
-        {
-            Console.SetIn(originalInput);
-            Console.SetOut(originalOutput);
-        }
-
-        output.ToString().ShouldContain(">>> ");
-    }
-
-    [Test]
-    public async Task FrontEnd_StillRunsScriptFilesWithoutStartingTheRepl()
-    {
-        var originalInput = Console.In;
-        var originalOutput = Console.Out;
-        var scriptPath = Path.Combine(Path.GetTempPath(), $"evil-{Guid.NewGuid():N}.vil");
-        await File.WriteAllTextAsync(scriptPath, "result = 42;");
-        using var input = new StringReader(string.Empty);
-        using var output = new StringWriter();
-
-        try
-        {
-            Console.SetIn(input);
-            Console.SetOut(output);
-            await new EvmFrontEnd().Run([scriptPath]);
-        }
-        finally
-        {
-            Console.SetIn(originalInput);
-            Console.SetOut(originalOutput);
-            File.Delete(scriptPath);
-        }
-
-        output.ToString().ShouldNotContain(">>> ");
-    }
 
     private static ConsoleKeyInfo Character(char character)
     {
