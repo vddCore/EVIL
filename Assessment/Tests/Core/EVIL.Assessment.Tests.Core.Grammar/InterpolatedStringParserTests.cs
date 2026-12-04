@@ -14,7 +14,7 @@ using Shouldly;
 public class InterpolatedStringParserTests : ParserTestBase
 {
     [Test]
-    public void InterpolatedString_StoresOrderedLiteralAndExpressionSegments()
+    public void Parse_InterpolatedString_StoresOrderedLiteralAndExpressionSegments()
     {
         const string source = "val text = $\"Start $name ${count + 1}!\";";
         var stringConstant = GetStringConstant(source);
@@ -53,7 +53,7 @@ public class InterpolatedStringParserTests : ParserTestBase
     }
 
     [Test]
-    public void InterpolatedString_ParsesNestedBracesAndQuotedClosingBrace()
+    public void Parse_InterpolatedStringWithNestedBraces_HandlesQuotedClosingBrace()
     {
         const string source = "val text = $\"${{key: \"}\"}}\";";
         var stringConstant = GetStringConstant(source);
@@ -65,7 +65,7 @@ public class InterpolatedStringParserTests : ParserTestBase
     }
 
     [Test]
-    public void InterpolatedString_ReportsEmbeddedSyntaxErrorAtOriginalSourceLocation()
+    public void Parse_InterpolatedStringWithSyntaxError_ReportsOriginalSourceLocation()
     {
         const string source = "val text = $\"line\n${1 + * 2}\";";
         var diagnostics = new DiagnosticBag();
