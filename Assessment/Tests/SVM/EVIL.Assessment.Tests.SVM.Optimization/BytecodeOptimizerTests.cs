@@ -41,7 +41,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void OptimizationContext_ExposesControlFlowSuccessorsAndPredecessors()
+    public void ControlFlowGraph_WithChunk_ExposesSuccessorsAndPredecessors()
     {
         using var chunk = new Chunk("control_flow_test");
         var endLabel = chunk.CreateLabel();
@@ -64,7 +64,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void RewriteBoundary_RemapBranchesAndDebugOffsets()
+    public void Rewrite_WithBranchesAndDebugOffsets_RemapTargetsAndLocations()
     {
         using var chunk = new Chunk("rewrite_test");
         var label = chunk.CreateLabel();
@@ -149,7 +149,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void ConstantFolding_LeavesThrowingConstantOperationsForRuntime()
+    public void Fold_WithThrowingConstantOperations_LeavesThemForRuntime()
     {
         using var chunk = new Chunk("fold_exception_test");
         chunk.CodeGenerator.EmitNumber(1);
@@ -167,7 +167,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void ConstantFolding_OptimizedChunkReturnsRuntimeEquivalentValue()
+    public void Optimize_WithFoldableChunk_PreservesRuntimeValue()
     {
         using var chunk = new Chunk("runtime_fold_test");
         chunk.CodeGenerator.EmitNumber(6);
@@ -183,7 +183,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void ConstantFolding_AddsFoldedStringsToTheExistingStringPool()
+    public void Fold_WithStringConstants_UpdatesExistingStringPool()
     {
         using var chunk = new Chunk("string_fold_test");
         var firstString = (int)chunk.StringPool.FetchOrAdd("hello");
@@ -204,7 +204,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void ConstantBranchAndReachabilityPasses_RemoveKnownDeadPaths()
+    public void Optimize_WithKnownConstantBranches_RemovesDeadPaths()
     {
         using var chunk = new Chunk("branch_test");
         var endLabel = chunk.CreateLabel();
@@ -232,7 +232,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void PeepholePass_RemovesJumpToNextAndLiteralPushPopPairs()
+    public void Optimize_WithRedundantJumpAndPushPop_RemovesInstructions()
     {
         using var chunk = new Chunk("peephole_test");
         var nextLabel = chunk.CreateLabel();
@@ -253,7 +253,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void SafeNavigationChain_RetargetsTheInnerNullBranch()
+    public void Optimize_WithChainedSafeNavigation_RetargetsInnerNullBranch()
     {
         const string source = "fn test() { val a = nil; ret a?.b?.c; }";
         var optimizedCompiler = new Compiler(new CompilerOptions { EnableAnalyzers = false });
@@ -277,7 +277,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void SafeNavigationChain_WithNilBaseReturnsNil()
+    public void Run_WithNilBaseAndChainedSafeNavigation_ReturnsNil()
     {
         var result = EvilTestResult("fn test() { val a = nil; ret a?.b?.c; }");
 
@@ -285,7 +285,7 @@ public class BytecodeOptimizerTests : EvilTest
     }
 
     [Test]
-    public void SafeNavigationChain_WithNilBaseSkipsLaterIndexerEvaluation()
+    public void Run_WithNilBaseAndChainedSafeNavigation_SkipsLaterIndexer()
     {
         var result = EvilTestResult("fn test() { val a = nil; ret a?.b?[1 / 0]; }");
 
