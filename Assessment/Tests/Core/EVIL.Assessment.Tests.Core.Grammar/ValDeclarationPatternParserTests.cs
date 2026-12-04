@@ -10,7 +10,7 @@ using Shouldly;
 public class ValDeclarationPatternParserTests : ParserTestBase
 {
     [Test]
-    public void ArrayAndTablePatterns_PreserveBindingsAliasesAndMutability()
+    public void Parse_ArrayAndTablePatterns_PreservesBindingsAliasesAndMutability()
     {
         var program = BuildProgramTree(
             "val ordinary = 1, [first, rw second] <- source, " +
@@ -52,13 +52,13 @@ public class ValDeclarationPatternParserTests : ParserTestBase
     [TestCase("val {name: first, name: second} <- source;")]
     [TestCase("val {left: value, right: value} <- source;")]
     [TestCase("val {[key]: item} <- source;")]
-    public void UnsupportedOrInvalidPatterns_ThrowParserException(string source)
+    public void Parse_UnsupportedOrInvalidPatterns_ThrowsParserException(string source)
     {
         Should.Throw<ParserException>(() => BuildProgramTree(source));
     }
 
     [Test]
-    public void LeftArrowInRelationalExpression_PreservesLessThanNegativeParsing()
+    public void Parse_LeftArrowInRelationalExpression_PreservesLessThanThenNegative()
     {
         var program = BuildProgramTree("left<-right * 2 + 3;");
         
@@ -78,7 +78,7 @@ public class ValDeclarationPatternParserTests : ParserTestBase
     }
 
     [Test]
-    public void LeftArrowFollowedByMinusInExpression_PreservesPreDecrement()
+    public void Parse_LeftArrowFollowedByMinus_PreservesPreDecrement()
     {
         var program = BuildProgramTree("left<--right;");
         var statement = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
