@@ -8,7 +8,7 @@ using Shouldly;
 public class TimeModuleTest : ModuleTest<TimeModule>
 {
     [Test]
-    public void TimeNow()
+    public void TimeNow_AtCurrentTime_ReportsCalendarAndTimestamp()
     {
         var now = DateTime.Now;
         var stamp = new DateTimeOffset(now).ToUnixTimeMilliseconds();
@@ -40,7 +40,7 @@ public class TimeModuleTest : ModuleTest<TimeModule>
     }
 
     [Test]
-    public void StampMs()
+    public void StampMs_AtCurrentTime_ReturnsUnixMilliseconds()
     {
         var ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var evilMs = EvilTestResult(
@@ -51,7 +51,7 @@ public class TimeModuleTest : ModuleTest<TimeModule>
     }
         
     [Test]
-    public void StampSecs()
+    public void StampSecs_AtCurrentTime_ReturnsUnixSeconds()
     {
         var secs = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var evilSecs = EvilTestResult(
