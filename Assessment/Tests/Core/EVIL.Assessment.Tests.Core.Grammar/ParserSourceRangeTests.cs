@@ -8,7 +8,7 @@ using Shouldly;
 public class ParserSourceRangeTests : ParserTestBase
 {
     [Test]
-    public void Parse_UnexpectedTokenLocationSpansTheToken()
+    public void Parse_UnexpectedToken_SpansTokenLocation()
     {
         var exception = Should.Throw<ParserException>(() => BuildProgramTree("val = 1;"));
 
@@ -16,7 +16,7 @@ public class ParserSourceRangeTests : ParserTestBase
     }
 
     [Test]
-    public void Parse_MissingTokenAtEndOfInputHasZeroWidthLocation()
+    public void Parse_MissingEndOfInputToken_UsesZeroWidthLocation()
     {
         var source = "val item =";
         var exception = Should.Throw<ParserException>(() => BuildProgramTree(source));
@@ -26,7 +26,7 @@ public class ParserSourceRangeTests : ParserTestBase
     }
 
     [Test]
-    public void Parse_IdentifierNodeRetainsTheIdentifierExtent()
+    public void Parse_IdentifierNode_PreservesIdentifierExtent()
     {
         var program = BuildProgramTree("val longName = 1;");
         var declaration = (ValStatement)program.Statements[0];
@@ -36,7 +36,7 @@ public class ParserSourceRangeTests : ParserTestBase
     }
 
     [Test]
-    public void Parse_ConstantNodeRetainsTheTokenExtent()
+    public void Parse_ConstantNode_PreservesTokenExtent()
     {
         var program = BuildProgramTree("val longName = 1234;");
         var declaration = (ValStatement)program.Statements[0];
@@ -46,7 +46,7 @@ public class ParserSourceRangeTests : ParserTestBase
     }
 
     [Test]
-    public void Parse_InvocationNodeRetainsArgumentDelimiters()
+    public void Parse_InvocationNode_IncludesArgumentDelimitersInLocation()
     {
         const string source = "val _result = foo(1);";
         var program = BuildProgramTree(source);
@@ -67,7 +67,7 @@ public class ParserSourceRangeTests : ParserTestBase
     }
 
     [Test]
-    public void Parse_BlockNodeRetainsCrLfExtentIncludingDelimiters()
+    public void Parse_BlockNodeWithCrLf_PreservesDelimiterExtent()
     {
         var program = BuildProgramTree("{\r\n}");
         var block = (BlockStatement)program.Statements[0];
