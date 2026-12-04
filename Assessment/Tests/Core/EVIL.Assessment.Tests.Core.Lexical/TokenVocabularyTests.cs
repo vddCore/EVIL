@@ -5,7 +5,7 @@ using static EVIL.Core.Lexical.Token;
 public class TokenVocabularyTests : LexerTestBase
 {
     [Test]
-    public void ReservedWordsAndWordOperators_AreRecognizedCorrectly()
+    public void LoadSource_ReservedWordsAndWordOperators_EmitsExpectedTokens()
     {
         _lexer.LoadSource(
             "fn loc for while do rw val in if is elif else break skip by ret " +
@@ -20,7 +20,7 @@ public class TokenVocabularyTests : LexerTestBase
     }
 
     [Test]
-    public void TypeCodesAndAliases_AreRecognizedCorrectly()
+    public void LoadSource_TypeCodesAndAliases_EmitsExpectedTokens()
     {
         _lexer.LoadSource(
             "Nil Number String Boolean Table Array Fiber Function Fn Error Type " +
@@ -37,7 +37,7 @@ public class TokenVocabularyTests : LexerTestBase
     }
 
     [Test]
-    public void IdentifiersAndKeywordLookalikes_ArePlainIdentifiers()
+    public void LoadSource_IdentifiersAndKeywordLookalikes_EmitsIdentifierTokens()
     {
         _lexer.LoadSource(
             "fnx xfn val1 _val in_ _in trueValue nilValue Function_ nan infinity"
@@ -54,7 +54,7 @@ public class TokenVocabularyTests : LexerTestBase
     }
 
     [Test]
-    public void OperatorsAndDelimiters_AreRecognizedCorrectly()
+    public void LoadSource_OperatorsAndDelimiters_EmitsExpectedTokens()
     {
         _lexer.LoadSource(
             "= += -= *= /= %= &= |= ^= >>= <<= ??= " +
@@ -83,7 +83,7 @@ public class TokenVocabularyTests : LexerTestBase
     }
 
     [Test]
-    public void OperatorPrefixes_UseTheLongestAvailableToken()
+    public void LoadSource_OperatorPrefixes_UsesLongestAvailableToken()
     {
         _lexer.LoadSource("1..4 . .. ... ...? .5 ? ?? ??= ?. ?[ ?: ?(");
 
@@ -95,7 +95,7 @@ public class TokenVocabularyTests : LexerTestBase
     }
 
     [Test]
-    public void NotInAndIsNot_DoNotCaptureLongerIdentifiers()
+    public void LoadSource_NotInAndIsNot_LeavesLongerIdentifiersIntact()
     {
         _lexer.LoadSource("!in !is !in(x) !is(x) !in/*comment*/y !inside !island");
 
