@@ -10,7 +10,7 @@ using Shouldly;
 public class TableSpreadParserTests : ParserTestBase
 {
     [Test]
-    public void SafeSpread_ParsesNilTolerantTableSpreadExpression()
+    public void Parse_SafeTableSpread_ProducesNilTolerantSpreadExpression()
     {
         var program = BuildProgramTree("val t = { ...?opts };");
         var stmt = program.Statements[0].ShouldBeOfType<ValStatement>();
@@ -25,7 +25,7 @@ public class TableSpreadParserTests : ParserTestBase
     }
 
     [Test]
-    public void StrictSpread_ParsesStrictTableSpreadExpression()
+    public void Parse_StrictTableSpread_ProducesNonTolerantSpreadExpression()
     {
         var program = BuildProgramTree("val t = { ...opts };");
         var stmt = program.Statements[0].ShouldBeOfType<ValStatement>();
@@ -40,7 +40,7 @@ public class TableSpreadParserTests : ParserTestBase
     }
 
     [Test]
-    public void MixedSpreadAndProperties_ParsesCorrectly()
+    public void Parse_MixedSpreadAndProperties_PreservesInitializerOrder()
     {
         var program = BuildProgramTree("val t = { a: 1, ...?defaults, b: 2 };");
         var stmt = program.Statements[0].ShouldBeOfType<ValStatement>();
@@ -57,7 +57,7 @@ public class TableSpreadParserTests : ParserTestBase
     }
 
     [Test]
-    public void SpreadInWithExpression_ParsesCorrectly()
+    public void Parse_SpreadInWithExpression_ProducesSpreadInitializer()
     {
         var program = BuildProgramTree("val t = base with { ...?extra, active: true };");
         var stmt = program.Statements[0].ShouldBeOfType<ValStatement>();
