@@ -11,7 +11,7 @@ using NUnit.Framework;
 public class MarshalingRegistryTests
 {
     [Test]
-    public void BuiltInScalarAdaptersConvertBothDirections()
+    public void Convert_WithBuiltInScalarAdapters_SupportsBothDirections()
     {
         var registry = new MarshalingRegistry();
 
@@ -26,7 +26,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void AdapterResolutionPrefersExactThenMostSpecificType()
+    public void Resolve_WithAssignableTypes_PrefersExactThenMostSpecific()
     {
         var registry = new MarshalingRegistry();
         registry.Register(new BaseAdapter());
@@ -38,7 +38,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void AdapterResolutionRejectsAmbiguousAssignableTypes()
+    public void Resolve_WithAmbiguousAssignableTypes_RejectsResolution()
     {
         var registry = new MarshalingRegistry();
         registry.Register(new LeftAdapter());
@@ -51,7 +51,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void DuplicateRegistrationRequiresExplicitReplacement()
+    public void Register_WhenAdapterAlreadyExists_RequiresExplicitReplacement()
     {
         var registry = new MarshalingRegistry();
 
@@ -63,7 +63,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void FreezePreventsRegistrationAndConfigurationChanges()
+    public void Freeze_WhenRegistryIsFrozen_RejectsRegistrationAndConfigurationChanges()
     {
         var registry = new MarshalingRegistry();
         registry.Freeze();
@@ -75,7 +75,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void NullMapsToNilAndNilOnlyMapsToNullableTargets()
+    public void Convert_WithNullAndNil_UsesNullableTargetRules()
     {
         var registry = new MarshalingRegistry();
 
@@ -92,7 +92,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void IntegerAndDecimalAdaptersRejectPrecisionLoss()
+    public void Convert_WithIntegerOrDecimalAdapter_RejectsPrecisionLoss()
     {
         var registry = new MarshalingRegistry();
         const long exactlyRepresentable = 9_007_199_254_740_992;
@@ -110,7 +110,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void UnadaptedValuesUseConfiguredNativeObjectFallback()
+    public void Convert_WithoutAdapter_UsesConfiguredNativeObjectFallback()
     {
         var nativeObject = new object();
         var wrappingRegistry = new MarshalingRegistry();
@@ -126,7 +126,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void AdapterFailuresKeepTheOriginalException()
+    public void Convert_WhenAdapterFails_PreservesOriginalException()
     {
         var registry = new MarshalingRegistry();
         registry.Register(new FailingAdapter());
@@ -138,7 +138,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void OneWayAdaptersReportUnsupportedConversionDirection()
+    public void Convert_WithOneWayAdapter_ReportsUnsupportedDirection()
     {
         var registry = new MarshalingRegistry();
         registry.Register(new OneWayAdapter());
@@ -151,7 +151,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void ContextualAdapterPreservesCyclesWhenItRegistersPlaceholders()
+    public void Convert_WithContextualPlaceholders_PreservesCycles()
     {
         var registry = new MarshalingRegistry();
         registry.Register(new GraphNodeAdapter());
@@ -168,7 +168,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void ContextualAdapterRejectsCyclesWithoutRegisteredPlaceholders()
+    public void Convert_WithoutContextualPlaceholders_RejectsCycles()
     {
         var registry = new MarshalingRegistry();
         registry.Register(new UntrackedCycleAdapter());
@@ -180,7 +180,7 @@ public class MarshalingRegistryTests
     }
 
     [Test]
-    public void VirtualMachinesOwnIndependentRegistriesAndAcceptHostConfiguration()
+    public void CreateVirtualMachine_WithHostConfiguration_UsesIndependentRegistries()
     {
         var registry = new MarshalingRegistry();
         var first = new VirtualMachine(marshal: registry);
