@@ -7,7 +7,7 @@ using Shouldly;
 public class DocumentStoreTests
 {
     [Test]
-    public void OpenChangeAndClose_ExposeCurrentSnapshotOnlyWhileOpen()
+    public void OpenChangeAndClose_WhileDocumentIsOpen_ExposeCurrentSnapshotOnly()
     {
         const string uri = "file:///document-store.vil";
         var store = new EvilDocumentStore();
@@ -31,7 +31,7 @@ public class DocumentStoreTests
     }
 
     [Test]
-    public void Change_RejectsMissingAndStaleDocumentsButAcceptsCurrentVersion()
+    public void Change_WithMissingStaleOrCurrentVersion_AcceptsOnlyCurrentDocument()
     {
         const string uri = "file:///versioned-document.vil";
         var store = new EvilDocumentStore();
@@ -49,7 +49,7 @@ public class DocumentStoreTests
     }
 
     [Test]
-    public void RemoveClosed_DoesNotRemoveReopenedDocumentGeneration()
+    public void RemoveClosed_AfterDocumentReopens_PreservesNewGeneration()
     {
         const string uri = "file:///reopened-document.vil";
         var store = new EvilDocumentStore();
