@@ -14,7 +14,7 @@ using LspDiagnosticCode = OmniSharp.Extensions.LanguageServer.Protocol.Models.Di
 public class LanguageServerTests
 {
     [Test]
-    public void Analyze_ReportsParserDiagnosticsForInvalidSource()
+    public void Analyze_WithInvalidSource_ReportsParserDiagnostics()
     {
         var diagnostics = EvilDiagnosticMapper.Analyze("val x = ;", "file:///test.vil");
 
@@ -25,7 +25,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public void Analyze_RunsDefaultAnalyzersForValidSource()
+    public void Analyze_WithValidSource_RunsDefaultAnalyzers()
     {
         var diagnostics = EvilDiagnosticMapper.Analyze("val _y = by 1 { 1 -> \"a\", 2 -> \"b\" };", "file:///test.vil");
 
@@ -34,7 +34,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public void Analyze_UsesProvidedBuiltInsInsteadOfDefaultNames()
+    public void Analyze_WithCustomBuiltIns_UsesProvidedNames()
     {
         const string customGlobalSource = "val _port = CUSTOM.port;";
         const string defaultGlobalSource = "val _port = math.port;";
@@ -64,7 +64,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public void Analyze_MapsUnusedVariableToEntireIdentifier()
+    public void Analyze_WithUnusedVariable_MapsWholeIdentifier()
     {
         const string source = "val unusedName = 1;";
         var diagnostics = EvilDiagnosticMapper.Analyze(source, "file:///test.vil");
@@ -75,7 +75,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public void Analyze_MissingTokenAtEndOfDocumentMapsToZeroWidthPosition()
+    public void Analyze_WithMissingEndToken_MapsZeroWidthPosition()
     {
         const string source = "val item =";
         var diagnostics = EvilDiagnosticMapper.Analyze(source, "file:///test.vil");
@@ -87,7 +87,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public void Map_ConvertsOneBasedCoordinatesAndClampsSpansToDocument()
+    public void Map_WithOneBasedCoordinates_ClampsSpansToDocument()
     {
         var descriptor = new DiagnosticDescriptor(
             "EV9000",
@@ -108,7 +108,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public void Map_UsesLengthOnlyRangeAcrossCrLfInput()
+    public void Map_WithLengthOnlyLocation_HandlesCrLfInput()
     {
         var descriptor = new DiagnosticDescriptor(
             "EV9001",
@@ -125,7 +125,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public void Map_PointOnlyLocationRemainsZeroWidth()
+    public void Map_WithPointOnlyLocation_PreservesZeroWidthRange()
     {
         var descriptor = new DiagnosticDescriptor(
             "EV9002",
@@ -142,7 +142,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public void Map_ClampsLengthOnlyRangeToEmptyAndShortDocuments()
+    public void Map_WithLengthOnlyRange_ClampsEmptyAndShortDocuments()
     {
         var descriptor = new DiagnosticDescriptor(
             "EV9004",
@@ -162,7 +162,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public async Task DocumentDiagnosticsService_PublishesChangesAndClearsOnClose()
+    public async Task PublishDiagnostics_OnDocumentChanges_ClearsOnClose()
     {
         const string uri = "file:///test.vil";
         var documentStore = new EvilDocumentStore();
@@ -197,7 +197,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public async Task DocumentDiagnosticsService_DoesNotPublishSupersededVersionAfterCurrentResult()
+    public async Task PublishDiagnostics_WhenNewerVersionExists_SuppressesStaleResult()
     {
         var service = new DocumentDiagnosticsService(new EvilDocumentStore());
         var published = new List<IReadOnlyList<LspDiagnostic>>();
@@ -228,7 +228,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public async Task DocumentDiagnosticsService_CancelledCloseRemovesDocumentState()
+    public async Task CloseDocument_WhenCloseIsCancelled_RemovesDocumentState()
     {
         const string uri = "file:///cancelled-close.vil";
         var service = new DocumentDiagnosticsService(new EvilDocumentStore());
@@ -256,7 +256,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public async Task DocumentDiagnosticsService_PublishFailureRemovesClosedDocumentState()
+    public async Task PublishDiagnostics_WhenPublishFails_RemovesClosedDocumentState()
     {
         const string uri = "file:///failed-close.vil";
         var service = new DocumentDiagnosticsService(new EvilDocumentStore());
@@ -271,7 +271,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public async Task DocumentDiagnosticsService_CloseDoesNotRemoveReopenedGeneration()
+    public async Task CloseDocument_WhenReopenedGenerationExists_PreservesIt()
     {
         const string uri = "file:///reopened-during-close.vil";
         var service = new DocumentDiagnosticsService(new EvilDocumentStore());
@@ -295,7 +295,7 @@ public class LanguageServerTests
     }
 
     [Test]
-    public async Task ConfigureServices_RegistersSharedServicesAndConfiguredBuiltIns()
+    public async Task ConfigureServices_WithConfiguredBuiltIns_RegistersSharedServices()
     {
         var services = new ServiceCollection();
         EvilLanguageServer.ConfigureServices(services, ["CUSTOM"]);
