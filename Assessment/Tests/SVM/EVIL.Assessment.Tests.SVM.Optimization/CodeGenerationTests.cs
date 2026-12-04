@@ -191,7 +191,7 @@ public class CodeGenerationTests : EvilTest
     }
 
     [Test]
-    public void CompoundAssignment_IndexerEvaluatedOnce()
+    public void CompoundAssignment_WithIndexerTarget_EvaluatesIndexerOnce()
     {
         var script = """
             fn test() {
@@ -218,7 +218,7 @@ public class CodeGenerationTests : EvilTest
     }
 
     [Test]
-    public void Incrementation_IndexerEvaluatedOnce()
+    public void Incrementation_WithIndexerTarget_EvaluatesIndexerOnce()
     {
         var script = """
             fn test() {
@@ -245,7 +245,7 @@ public class CodeGenerationTests : EvilTest
     }
 
     [Test]
-    public void SelfInvocation_TargetEvaluatedOnce()
+    public void SelfInvocation_WithTargetExpression_EvaluatesTargetOnce()
     {
         var script = """
             fn test() {
