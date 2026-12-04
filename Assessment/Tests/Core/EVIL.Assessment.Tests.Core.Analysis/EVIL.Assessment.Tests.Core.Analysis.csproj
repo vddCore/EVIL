@@ -14,6 +14,13 @@
     <PackageReference Include="NUnit" Version="4.2.2"/>
     <PackageReference Include="NUnit.Analyzers" Version="4.4.0"/>
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0"/>
+    <PackageReference Include="Shouldly" Version="4.3.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\EVIL\Core\EVIL.Core.Grammar\EVIL.Core.Grammar.csproj" />
+    <ProjectReference Include="..\..\..\..\EVIL\Core\EVIL.Core.Analysis\EVIL.Core.Analysis.csproj" />
+    <ProjectReference Include="..\..\..\..\EVIL\Core\EVIL.Core.Diagnostics\EVIL.Core.Diagnostics.csproj" />
   </ItemGroup>
 
   <ItemGroup>

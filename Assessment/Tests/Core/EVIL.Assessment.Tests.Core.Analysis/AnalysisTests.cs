@@ -1,4 +1,4 @@
-namespace EVIL.Assessment.Tests.Core.Grammar;
+namespace EVIL.Assessment.Tests.Core.Analysis;
 
 using System.Collections.Generic;
 using System.Linq;
@@ -38,7 +38,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void GlobalSymbolResolver_UsesConfiguredBuiltInsWithoutChangingDefaults()
+    public void GlobalSymbolResolver_WithConfiguredBuiltIns_UsesConfigurationWithoutChangingDefaults()
     {
         var configuredResolver = new GlobalSymbolResolver(["CUSTOM"]);
         var defaultResolver = new GlobalSymbolResolver();
@@ -53,7 +53,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UncheckedGlobalDereferenceAnalyzer_UsesConfiguredBuiltIns()
+    public void Analyze_WithConfiguredBuiltIns_UsesOnlyConfiguredAmbientSymbols()
     {
         var (_, configuredBag) = ParseAndAnalyze(
             "val _port = CUSTOM.port;",
@@ -159,7 +159,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedParameterAnalyzer_ReportsUnusedRequiredAndOptionalParameters()
+    public void Analyze_WithUnusedRequiredAndOptionalParameters_ReportsBothDiagnostics()
     {
         var source = "loc fn parameters(required, optional = 1, used = 2) { ret used; }";
         var (_, bag) = ParseAndAnalyze(source, new UnusedParameterAnalyzer());
@@ -176,7 +176,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedParameterAnalyzer_IgnoresUnderscorePrefixedParameters()
+    public void Analyze_WithUnderscorePrefixedParameters_DoesNotReportThem()
     {
         var source = "loc fn parameters(_required, _optional = 1) {}";
         var (_, bag) = ParseAndAnalyze(source, new UnusedParameterAnalyzer());
@@ -185,7 +185,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedParameterAnalyzer_TracksCapturedParametersAndLocalShadowing()
+    public void Analyze_WithCapturedAndShadowedParameters_ReportsOnlyUnusedParameter()
     {
         var source = "loc fn outer(captured, shadowed) { " +
                      "loc fn nested() { ret captured; } " +
@@ -197,7 +197,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void RedundantRwParameterAnalyzer_ReportsReadOnlyParameter()
+    public void Analyze_WithReadOnlyRwParameter_ReportsRedundantRwModifier()
     {
         var source = "loc fn example(rw value) { ret value; }";
         var (_, bag) = ParseAndAnalyze(source, new RedundantRwParameterAnalyzer());
@@ -212,7 +212,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void RedundantRwParameterAnalyzer_IgnoresDirectWritesAndNonRwParameters()
+    public void Analyze_WithDirectWritesOrNonRwParameter_DoesNotReportRedundantRw()
     {
         var source = "loc fn assign(rw value) { value = 1; } " +
                      "loc fn compound(rw value) { value += 1; } " +
@@ -225,7 +225,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void RedundantRwParameterAnalyzer_ReportsMutationOfReferencedValue()
+    public void Analyze_WithMutationThroughReferencedValue_ReportsRedundantRwModifier()
     {
         var source = "loc fn mutate(rw value) { value[0] = 1; }";
         var (_, bag) = ParseAndAnalyze(source, new RedundantRwParameterAnalyzer());
@@ -235,7 +235,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void RedundantRwParameterAnalyzer_TracksWritesToCapturedParameters()
+    public void Analyze_WithCapturedParameterWrite_DoesNotReportRedundantRwModifier()
     {
         var source = "loc fn outer(rw value) { loc fn nested() { value = 1; } }";
         var (_, bag) = ParseAndAnalyze(source, new RedundantRwParameterAnalyzer());
@@ -244,7 +244,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void ScopedAnalyzers_ProduceSameDiagnosticsTogetherAsIndividually()
+    public void Analyze_WithMultipleScopedAnalyzers_MatchesIndividualDiagnosticResults()
     {
         var source = "loc fn analyze(required, optional = 1, rw readOnly, rw assigned) { " +
                      "val unused = 0; ret readOnly; assigned = 2; }";
@@ -273,7 +273,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void ScopedSymbolAnalysis_ResolvesCapturedAndShadowedDeclarations()
+    public void Analyze_WithCapturedAndShadowedDeclarations_ResolvesScopedSymbols()
     {
         var analyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
         ParseAndAnalyze(
@@ -295,7 +295,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void ScopedSymbolAnalysis_ExposesUseKindsLocationsAndCaptureMetadata()
+    public void Analyze_WithSymbolUsesAndCaptures_ExposesUseKindsLocationsAndMetadata()
     {
         var analyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
         ParseAndAnalyze(
@@ -334,7 +334,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void ScopedSymbolAnalysis_TracksOnlyDirectWrites()
+    public void Analyze_WithDirectAndIndirectWrites_TracksOnlyDirectWrites()
     {
         var analyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
         ParseAndAnalyze(
@@ -356,7 +356,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void ScopedSymbolAnalysis_IsCachedAcrossProgramActions()
+    public void Analyze_AcrossProgramActions_CachesScopedSymbolAnalysis()
     {
         var firstAnalyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
         var secondAnalyzer = new ScopedSymbolAnalysisCaptureAnalyzer();
@@ -381,7 +381,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedVariableAnalyzer_IgnoresUnderscorePrefixedVariables()
+    public void Analyze_WithUnderscorePrefixedVariables_DoesNotReportUnusedVariables()
     {
         var source = "val _discard = 42;\nval _ = 100;";
         var (_, bag) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
@@ -390,7 +390,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedVariableAnalyzer_TakesIntoAccountIdentifierInInterpolatedString()
+    public void Analyze_WithIdentifierInInterpolatedString_MarksVariableAsUsed()
     {
         var source = "val name = \"Alice\";\nval greeting = $\"Hello, $name!\";\nret greeting;";
         var (_, bag) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
@@ -399,7 +399,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedVariableAnalyzer_TakesIntoAccountExpressionInInterpolatedString()
+    public void Analyze_WithExpressionInInterpolatedString_MarksReferencedVariablesAsUsed()
     {
         var source = "val x = 10;\nval y = 20;\nval msg = $\"sum: ${x + y}\";\nret msg;";
         var (_, bag) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
@@ -420,7 +420,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedVariableAnalyzer_IgnoresEscapedDollarInInterpolatedString()
+    public void Analyze_WithEscapedDollarInInterpolatedString_ReportsUnusedVariable()
     {
         var source = "val unused = 100;\nval msg = $\"Price is \\$unused\";\nret msg;";
         var (_, bag) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
@@ -432,7 +432,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedVariableAnalyzer_TakesIntoAccountSelfInvocationTarget()
+    public void Analyze_WithSelfInvocationTarget_MarksTargetAsUsed()
     {
         var source = "val t = {};\nt:func();";
         var (_, bag) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
@@ -441,7 +441,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedVariableAnalyzer_TakesIntoAccountTargetedFnPrimaryTarget()
+    public void Analyze_WithTargetedFunctionPrimaryTarget_MarksTargetAsUsed()
     {
         var source = "val obj = {};\nloc fn obj::say_hi() {}";
         var (_, bag) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
@@ -450,7 +450,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedVariableAnalyzer_TakesIntoAccountSelfFnExpression()
+    public void Analyze_WithSelfFunctionExpression_MarksReferencedVariableAsUsed()
     {
         var source = "val t = [1, 2];\nval _tbl = { __get: self::fn(k) -> t[k] };";
         var (_, bag) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
@@ -459,7 +459,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UnusedVariableAnalyzer_TakesIntoAccountIsExpressionManagedTypeName()
+    public void Analyze_WithManagedTypeNameInIsExpression_MarksVariableAsUsed()
     {
         var source = "val type_name = \"System.String\";\nval _b = 123 is NativeObject \"${type_name}\";";
         var (_, bag) = ParseAndAnalyze(source, new UnusedVariableAnalyzer());
@@ -543,7 +543,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void CustomAnalyzer_CanRegisterSyntaxNodeAction()
+    public void Analyze_WithCustomSyntaxNodeAction_ReportsRegisteredDiagnostic()
     {
         var customDescriptor = new DiagnosticDescriptor(
             "CUSTOM001",
@@ -964,7 +964,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UncheckedGlobalDereferenceAnalyzer_ReportsAmbientGlobalInInterpolatedExpression()
+    public void Analyze_WithAmbientGlobalInInterpolatedExpression_ReportsDereference()
     {
         var source = "val _port = $\"${CONFIG.port}\";";
         var (_, bag) = ParseAndAnalyze(source, new UncheckedGlobalDereferenceAnalyzer());
@@ -994,7 +994,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UncheckedGlobalDereferenceAnalyzer_ReportsAmbientGlobalOutsideNestedBlockScope()
+    public void Analyze_OutsideNestedBlockScope_ReportsOutOfScopeGlobalDereference()
     {
         var source = "if (true) { val local_cfg = { port: 8080 }; val _inside = local_cfg.port; } val _outside = local_cfg.port;";
         var (_, bag) = ParseAndAnalyze(source, new UncheckedGlobalDereferenceAnalyzer());
@@ -1006,7 +1006,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UncheckedGlobalDereferenceAnalyzer_ReportsAmbientGlobalOutsideForScope()
+    public void Analyze_OutsideForScope_ReportsOutOfScopeLoopVariableDereference()
     {
         var source = "for (rw val loop_cfg = {}; true; loop_cfg = {}) { val _inside = loop_cfg.port; } val _outside = loop_cfg.port;";
         var (_, bag) = ParseAndAnalyze(source, new UncheckedGlobalDereferenceAnalyzer());
@@ -1018,7 +1018,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void UncheckedGlobalDereferenceAnalyzer_ReportsAmbientGlobalOutsideCatchScope()
+    public void Analyze_OutsideCatchScope_ReportsOutOfScopeCaughtVariableDereference()
     {
         var source = "try { throw 1; } catch (caught) { val _inside = caught.port; } val _outside = caught.port;";
         var (_, bag) = ParseAndAnalyze(source, new UncheckedGlobalDereferenceAnalyzer());
@@ -1030,7 +1030,7 @@ public class AnalysisTests
     }
 
     [Test]
-    public void DefaultAnalyzerDriver_RunsAllAnalyzersCleanlyOnIdiomaticScript()
+    public void Analyze_IdiomaticScript_ReportsNoDiagnostics()
     {
         var source = @"
             fn process_user(user) {
