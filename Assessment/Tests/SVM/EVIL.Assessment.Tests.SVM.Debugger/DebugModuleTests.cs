@@ -24,7 +24,7 @@ public class DebugModuleTests : EvilTest
     }
 
     [Test]
-    public void StackTrace()
+    public void StackTrace_WithCurrentFunctionAndArguments_ReturnsFrameMetadata()
     {
         var t = EvilTestResult(
             "fn test(a = 1, b = 2, c = 3) -> debug.strace(true);"
@@ -42,7 +42,7 @@ public class DebugModuleTests : EvilTest
     }
 
     [Test]
-    public void StackTraceString()
+    public void StackTraceString_WithNestedCalls_IncludesSourceFramesAndLineNumbers()
     {
         var s = (string)EvilTestResult(
             "fn nested_2() {\n" +
