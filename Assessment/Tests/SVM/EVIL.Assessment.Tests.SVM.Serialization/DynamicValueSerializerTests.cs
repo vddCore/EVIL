@@ -27,7 +27,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void NilSerializeDeserialize()
+    public void SerializeDeserialize_WithNilValue_PreservesValue()
     {
         var nilValue = DynamicValue.Nil;
 
@@ -42,7 +42,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void NumberSerializeDeserialize()
+    public void SerializeDeserialize_WithNumberValue_PreservesValue()
     {
         var numberValue = new DynamicValue(2137);
 
@@ -57,7 +57,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void StringSerializeDeserialize()
+    public void SerializeDeserialize_WithStringValue_PreservesValue()
     {
         var stringValue = new DynamicValue("this is a test string 12342137");
 
@@ -72,7 +72,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void BooleanSerializeDeserialize()
+    public void SerializeDeserialize_WithBooleanValue_PreservesValue()
     {
         var booleanValue = new DynamicValue(true);
 
@@ -87,7 +87,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void TableSerializeDeserialize()
+    public void SerializeDeserialize_WithTableValue_PreservesNestedValues()
     {
         var tableValue = new DynamicValue(new Table()
         {
@@ -113,7 +113,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void ArraySerializeDeserialize()
+    public void SerializeDeserialize_WithArrayValue_PreservesNestedValues()
     {
         var arr = new Array(5);
 
@@ -137,7 +137,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize()
+    public void SerializeDeserialize_WithChunkValue_ExecutesDeserializedChunk()
     {
         var compiler = new Compiler();
         var chunk = compiler.Compile("ret 1234;", "unit.test/TestFileName.vil");
@@ -164,13 +164,13 @@ public class DynamicValueSerializerTests
 
     [TestCase(-1)]
     [TestCase(67_108_865)]
-    public void ChunkDeserializeRejectsInvalidEmbeddedLength(int length)
+    public void Deserialize_WithInvalidEmbeddedLength_RejectsChunkEnvelope(int length)
     {
         AssertMalformedEmbeddedChunk(CreateChunkEnvelope(length, []));
     }
 
     [Test]
-    public void ChunkDeserializeRejectsShortEmbeddedPayload()
+    public void Deserialize_WithShortEmbeddedPayload_RejectsChunkEnvelope()
     {
         var chunk = new Compiler().Compile("ret 1234;");
         using var chunkStream = new MemoryStream();
@@ -181,7 +181,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void ChunkDeserializeRejectsExtraEmbeddedPayloadBytes()
+    public void Deserialize_WithExtraEmbeddedPayloadBytes_RejectsChunkEnvelope()
     {
         var chunk = new Compiler().Compile("ret 1234;");
         using var chunkStream = new MemoryStream();
@@ -195,7 +195,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void TypeCodeSerializeDeserialize()
+    public void SerializeDeserialize_WithTypeCodeValue_PreservesValue()
     {
         var typeCodeValue = new DynamicValue(DynamicValueType.Table);
 
@@ -210,7 +210,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void NativeFunctionSerializeDeserialize()
+    public void SerializeDeserialize_WithNativeFunctionValue_PreservesInvocation()
     {
         var nativeFunctionValue = new DynamicValue(
             (NativeFunctionDelegate)TestNativeFunction
@@ -246,7 +246,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void NativeFunctionSerializeShouldThrowOnInstanceMethod()
+    public void Serialize_WithCapturingNativeFunction_ThrowsSerializationException()
     {
         var nativeFunctionValue = new DynamicValue((NativeFunctionDelegate)((_, _) => 2137));
 
@@ -260,7 +260,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void NativeObjectSerializeDeserialize()
+    public void SerializeDeserialize_WithNativeObjectValue_PreservesObjectTypeAndMessage()
     {
         var nativeObjectValue = new DynamicValue(new FormatException());
 
@@ -278,7 +278,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void ExtensionValueSerializesWithItsRegisteredCodec()
+    public void SerializeDeserialize_WithRegisteredExtensionCodec_PreservesValue()
     {
         const string extensionId = "AssessmentTestsIntegerV1";
         DynamicValueExtensionCodecRegistry.Register(new IntegerExtensionCodec(extensionId));
@@ -314,7 +314,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void ExtensionValueWithoutCodecFailsClearly()
+    public void Serialize_WithUnregisteredExtensionCodec_ThrowsSerializationException()
     {
         var extension = new DynamicValueExtension<string>(
             DynamicValueType.Extension,
@@ -337,7 +337,7 @@ public class DynamicValueSerializerTests
     [TestCase("Invalid_Name")]
     [TestCase("Invalid.Name")]
     [TestCase("Náme")]
-    public void DynamicValueExtension_RejectsInvalidIdentifiers(string extensionId)
+    public void CreateExtension_WithInvalidIdentifier_ThrowsArgumentException(string extensionId)
     {
         Should.Throw<ArgumentException>(() => new DynamicValueExtension<string>(
             DynamicValueType.Extension,
@@ -354,7 +354,7 @@ public class DynamicValueSerializerTests
     [TestCase("Invalid_Name")]
     [TestCase("Invalid.Name")]
     [TestCase("Náme")]
-    public void DynamicValue_RejectsInvalidCustomExtensionIdentifiers(string extensionId)
+    public void CreateDynamicValue_WithInvalidCustomExtensionIdentifier_ThrowsArgumentException(string extensionId)
     {
         var extension = new CustomExtension(extensionId);
 
@@ -363,7 +363,7 @@ public class DynamicValueSerializerTests
     }
 
     [Test]
-    public void DynamicValue_AcceptsValidCustomExtensionIdentifier()
+    public void CreateDynamicValue_WithValidCustomExtensionIdentifier_PreservesIdentifier()
     {
         var extension = new CustomExtension("ValidExtension42");
 
@@ -376,7 +376,7 @@ public class DynamicValueSerializerTests
     [TestCase("Invalid_Name")]
     [TestCase("Invalid.Name")]
     [TestCase("Náme")]
-    public void ExtensionCodecRegistry_RejectsInvalidIdentifiers(string extensionId)
+    public void RegisterCodec_WithInvalidIdentifier_ThrowsArgumentException(string extensionId)
     {
         Should.Throw<ArgumentException>(
             () => DynamicValueExtensionCodecRegistry.Register(new IntegerExtensionCodec(extensionId))
