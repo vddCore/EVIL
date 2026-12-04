@@ -563,6 +563,18 @@ public class Lexer
             Advance();
         }
 
+        if (number.Length == 0)
+        {
+            ReportLexerError(
+                CompilerDiagnostics.MalformedNumericConstant,
+                CurrentCharacterLocation(),
+                "Malformed numeric constant '{0}'.",
+                "0x"
+            );
+
+            return Token.CreateHexInteger("0");
+        }
+
         return Token.CreateHexInteger(number);
     }
 
@@ -1034,19 +1046,25 @@ public class Lexer
 
     private void SkipBlockComment()
     {
-        while (true)
+        var startLocation = State.Location;
+        Advance(2);
+
+        while (State.Character != '\0')
         {
-            if (Peek() == '*' && Peek(2) == '/')
+            if (State.Character == '*' && Peek() == '/')
             {
-                Advance(2);
-                break;
+                Advance();
+                return;
             }
 
-            if (State.Character == 0)
-                break;
-                
             Advance();
         }
+
+        ReportLexerError(
+            CompilerDiagnostics.UnterminatedComment,
+            startLocation,
+            "Unterminated block comment."
+        );
     }
 
     private void SkipWhitespace()

@@ -14,6 +14,14 @@ public class LexerTriviaStateTests : LexerTestBase
     }
 
     [Test]
+    public void EmptyBlockComment_IsSkipped()
+    {
+        _lexer.LoadSource("before/**/after");
+
+        Expect(CreateIdentifier("before"), CreateIdentifier("after"), EOF);
+    }
+
+    [Test]
     public void ByteOrderMarkAndWhitespace_AreSkipped()
     {
         _lexer.LoadSource("\uFEFF \t alpha");

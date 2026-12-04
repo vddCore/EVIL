@@ -26,4 +26,9 @@ public static partial class CompilerDiagnostics
         "EV0103", "Unterminated Interpolated Expression", "Unterminated expression in interpolated string.",
         DiagnosticCategory.Lexical, DiagnosticSeverity.Error
     );
+
+    public static readonly DiagnosticDescriptor UnterminatedComment = new(
+        "EV0104", "Unterminated Comment", "Unterminated block comment.",
+        DiagnosticCategory.Lexical, DiagnosticSeverity.Error
+    );
 }

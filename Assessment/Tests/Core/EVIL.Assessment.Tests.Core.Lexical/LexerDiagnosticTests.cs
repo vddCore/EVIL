@@ -32,4 +32,54 @@ public class LexerDiagnosticTests : LexerTestBase
         diagnostic.Severity.ShouldBe(DiagnosticSeverity.Error);
         diagnostic.Location.ShouldBe(new SourceLocation("input.evil", 1, 1, 1, 2, 0, 1));
     }
+
+    [Test]
+    public void EmptyHexadecimalLiteral_IsReportedAndReturnsSafeToken()
+    {
+        var diagnostics = new DiagnosticBag();
+        _lexer = new Lexer(diagnostics, "input.evil");
+
+        _lexer.LoadSource("0x");
+
+        diagnostics.Count.ShouldBe(1);
+        diagnostics.Diagnostics[0].Id.ShouldBe("EV0101");
+        diagnostics.Diagnostics[0].Message.ShouldBe("Malformed numeric constant '0x'.");
+        CurrentToken.Type.ShouldBe(TokenType.HexInteger);
+        CurrentToken.Value.ShouldBe("0");
+    }
+
+    [Test]
+    public void EmptyHexadecimalLiteral_WithoutDiagnosticSink_ThrowsLexerException()
+    {
+        var exception = Assert.Throws<LexerException>(() => _lexer.LoadSource("0x"));
+
+        exception.ShouldNotBeNull();
+    }
+
+    [Test]
+    public void UnterminatedBlockComment_IsReportedAtCommentStartToDiagnosticSink()
+    {
+        var diagnostics = new DiagnosticBag();
+        _lexer = new Lexer(diagnostics, "input.evil");
+
+        _lexer.LoadSource("/* unterminated");
+
+        diagnostics.Count.ShouldBe(1);
+        var diagnostic = diagnostics.Diagnostics[0];
+        diagnostic.Id.ShouldBe("EV0104");
+        diagnostic.Message.ShouldBe("Unterminated block comment.");
+        diagnostic.Location.FilePath.ShouldBe("input.evil");
+        diagnostic.Location.Line.ShouldBe(1);
+        diagnostic.Location.Column.ShouldBe(1);
+    }
+
+    [Test]
+    public void UnterminatedBlockComment_WithoutDiagnosticSink_ThrowsLexerException()
+    {
+        var exception = Assert.Throws<LexerException>(() => _lexer.LoadSource("/* unterminated"));
+
+        exception.ShouldNotBeNull();
+        exception.Location.Line.ShouldBe(1);
+        exception.Location.Column.ShouldBe(1);
+    }
 }
