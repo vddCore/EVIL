@@ -13,7 +13,7 @@ using Shouldly;
 public class EvdbDisassemblyTests : EvilTest
 {
     [Test]
-    public void Evdb_Disassemble_RelativeRange_0To10_RendersCurrentPlusTenInstructions()
+    public void Disassemble_WithRangeFromZeroToTen_RendersCurrentAndTenFollowingInstructions()
     {
         var script = """
             val a = 1;
@@ -59,7 +59,7 @@ public class EvdbDisassemblyTests : EvilTest
     }
 
     [Test]
-    public void Evdb_Disassemble_RelativeRange_Neg10To10_RendersTenBeforeAndAfter()
+    public void Disassemble_WithRangeFromMinusTenToTen_RendersTenBeforeAndAfter()
     {
         var script = """
             val a = 1;
@@ -110,7 +110,7 @@ public class EvdbDisassemblyTests : EvilTest
     }
 
     [Test]
-    public void Evdb_Disassemble_MultipleFlags_AllAndMixed_RendersAllInstructionsWithSource()
+    public void Disassemble_WithMultipleAllAndMixedFlags_RendersInstructionsWithSource()
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"test_mixed_{Guid.NewGuid():N}.vil");
         try
@@ -149,7 +149,7 @@ public class EvdbDisassemblyTests : EvilTest
     }
 
     [Test]
-    public void Evdb_Disassemble_BundledFlags_Am_RendersAllWithMixedSource()
+    public void Disassemble_WithBundledAmFlags_RendersInstructionsWithMixedSource()
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"test_bundled_am_{Guid.NewGuid():N}.vil");
         try
@@ -187,7 +187,7 @@ public class EvdbDisassemblyTests : EvilTest
     }
 
     [Test]
-    public void Evdb_Disassemble_BundledFlags_Abm_RendersAllBytesAndMixed()
+    public void Disassemble_WithBundledAbmFlags_RendersBytesAndMixedSource()
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"test_bundled_abm_{Guid.NewGuid():N}.vil");
         try
@@ -223,7 +223,7 @@ public class EvdbDisassemblyTests : EvilTest
     [TestCase("range -5:5")]
     [TestCase("r:-5:5")]
     [TestCase("range:-5:5")]
-    public void Evdb_Disassemble_RelativeRangeSyntaxVariations_RenderExpectedRange(string rangeSyntax)
+    public void Disassemble_WithRelativeRangeSyntaxVariants_RendersExpectedRange(string rangeSyntax)
     {
         var script = """
             val a = 1; val b = 2; val c = 3; val d = 4; val e = 5;
@@ -254,7 +254,7 @@ public class EvdbDisassemblyTests : EvilTest
     [TestCase("help")]
     [TestCase("-h")]
     [TestCase("--help")]
-    public void Evdb_Disassemble_HelpFlag_ShowsDisassembleHelp(string helpArg)
+    public void Disassemble_WithHelpFlag_ShowsHelp(string helpArg)
     {
         var chunk = Compiler.Compile("val a = 1;", "test_help.vil");
         var debugger = new DebuggerSession(VM);
@@ -313,7 +313,7 @@ public class EvdbDisassemblyTests : EvilTest
     [TestCase("help")]
     [TestCase("h")]
     [TestCase("?")]
-    public void Evdb_Help_Subcommand_ProvidesDetailedHelp(string subcmd)
+    public void ShowHelp_WithSubcommand_ProvidesDetails(string subcmd)
     {
         var sw = new StringWriter();
         EvdbSession.HandleHelp(subcmd, sw);
@@ -332,7 +332,7 @@ public class EvdbDisassemblyTests : EvilTest
     }
 
     [Test]
-    public void Evdb_Help_NoArgs_ProvidesGeneralHelp()
+    public void ShowHelp_WithoutArguments_ProvidesGeneralHelp()
     {
         var sw = new StringWriter();
         EvdbSession.HandleHelp("", sw);
