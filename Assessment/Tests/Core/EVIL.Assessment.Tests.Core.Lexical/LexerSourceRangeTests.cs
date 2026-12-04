@@ -6,7 +6,7 @@ using Shouldly;
 public class LexerSourceRangeTests : LexerTestBase
 {
     [Test]
-    public void NextToken_CapturesRawSourceExtentForTransformedStrings()
+    public void NextToken_TransformedString_CapturesRawSourceExtent()
     {
         _lexer.LoadSource("'a\\n' +=");
 
@@ -20,7 +20,7 @@ public class LexerSourceRangeTests : LexerTestBase
     }
 
     [Test]
-    public void NextToken_PreservesMultilineExtentWithCrLf()
+    public void NextToken_CrLfMultilineString_PreservesSourceExtent()
     {
         _lexer.LoadSource("\"a\r\nb\"");
 
@@ -28,7 +28,7 @@ public class LexerSourceRangeTests : LexerTestBase
     }
 
     [Test]
-    public void NextToken_EmptySourceProducesZeroWidthEofToken()
+    public void NextToken_EmptySource_ProducesZeroWidthEofToken()
     {
         _lexer.LoadSource(string.Empty);
 
