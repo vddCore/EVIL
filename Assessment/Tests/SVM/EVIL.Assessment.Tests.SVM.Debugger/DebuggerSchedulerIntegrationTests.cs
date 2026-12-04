@@ -13,7 +13,7 @@ public class DebuggerSchedulerIntegrationTests
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(5);
 
     [Test]
-    public async Task Scheduler_DebuggerStateChangesAndContinueWakeIdleScheduler()
+    public async Task Continue_WhenDebuggerStateChanges_WakesIdleScheduler()
     {
         var vm = new VirtualMachine();
         var debugger = new DebuggerSession(vm);
