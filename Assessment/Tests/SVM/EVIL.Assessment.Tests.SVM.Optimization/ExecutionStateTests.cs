@@ -18,13 +18,12 @@ using EVIL.VM.VIK.Concurrency;
 using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
-[TestFixture]
-public class ExecutionStateTests : EvilTest
+public abstract partial class ExecutionStateTestBase : EvilTest
 {
-    private sealed record TestStackFrame(int Id) 
+    protected sealed record TestStackFrame(int Id)
         : StackFrame;
 
-    private sealed class DisposeProbeEnumerator(Action onDispose)
+    protected sealed class DisposeProbeEnumerator(Action onDispose)
         : IEnumerator<KeyValuePair<DynamicValue, DynamicValue>>
     {
         private bool _hasMoved;
@@ -51,7 +50,7 @@ public class ExecutionStateTests : EvilTest
             => onDispose();
     }
 
-    private sealed class ThrowingHashCodeExtension : IDynamicValueExtension
+    protected sealed class ThrowingHashCodeExtension : IDynamicValueExtension
     {
         public DynamicValueType ValueType => DynamicValueType.NativeObject;
         public string ExtensionId => nameof(ThrowingHashCodeExtension);
@@ -69,6 +68,12 @@ public class ExecutionStateTests : EvilTest
         public string ToValueString()
             => ExtensionId;
     }
+
+}
+
+[TestFixture]
+public class ExecutionErrorContextTests : ExecutionStateTestBase
+{
 
     [Test]
     public void Arithmetic_AddFailure_ReportsLocalAndParameterNames()
@@ -188,7 +193,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void DivisionByZero_ReportsAvailableOperandNames()
+    public void Divide_WithZeroDivisor_ReportsAvailableOperandNames()
     {
         var message = GetRuntimeErrorMessage("""
             fn test(numerator, denominator) -> numerator / denominator;
@@ -201,6 +206,11 @@ public class ExecutionStateTests : EvilTest
         );
     }
 
+}
+
+[TestFixture]
+public class ClosureExecutionTests : ExecutionStateTestBase
+{
     [Test]
     public void Closure_HighIterationLoop_PreservesCorrectnessAndState()
     {
@@ -226,7 +236,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void Calls_SmallArgumentTransfersPreserveArgumentOrder()
+    public void Invoke_WithSmallArgumentCounts_PreservesArgumentOrder()
     {
         var result = EvilTestResult("""
             fn sum2(a, b) -> a * 10 + b;
@@ -240,7 +250,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void Closure_SameSourceRootsKeepCapturedLocalsIsolatedAfterReturning()
+    public void CreateClosures_FromSameSourceRoots_KeepsCapturedLocalsIsolated()
     {
         var firstRoot = Compiler.Compile(
             "val value = \"first\"; first_closure = fn() -> value;",
@@ -513,8 +523,13 @@ public class ExecutionStateTests : EvilTest
         }
     }
 
+}
+
+[TestFixture]
+public partial class ExecutionStackStateTests : ExecutionStateTestBase
+{
     [Test]
-    public void ExceptionUnwinding_RestoresProtectedEvaluationStackDepth()
+    public void Unwind_WithProtectedEvaluationStack_RestoresStackDepth()
     {
         var script = """
             fn throwing_inner() {
@@ -546,13 +561,13 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void ProtectedRegionActivation_UsesValueStorage()
+    public void ProtectedRegionActivation_AsValueType_UsesValueStorage()
     {
         Assert.That(typeof(ProtectedRegionActivation).IsValueType, Is.True);
     }
 
     [Test]
-    public void ExceptionUnwinding_UnhandledExceptionRetainsOriginalCallStackOrder()
+    public void Unwind_WithUnhandledException_PreservesOriginalCallStackOrder()
     {
         var source = """
             fn outer() { middle(); }
@@ -596,7 +611,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void CallStack_GrowsOnDemandAndTrimExcessPreservesLiveFrames()
+    public void CallStack_WhenGrowingAndTrimmed_PreservesLiveFrames()
     {
         var callStack = new CallStack();
         var frames = Enumerable.Range(0, 200)
@@ -673,7 +688,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void ValueStack_TrimExcessPreservesLiveValuesAndInitialCapacity()
+    public void ValueStack_WhenTrimmed_PreservesLiveValuesAndInitialCapacity()
     {
         var valueStack = new ValueStack(4);
         for (var i = 0; i < 16; i++)
@@ -704,7 +719,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void ValueStack_ConsumingOperationsClearVacatedEntriesAndPreserveLiveValues()
+    public void ValueStack_WhenConsumingValues_ClearsVacatedEntriesAndPreservesLiveValues()
     {
         var liveValue = new DynamicValue(new Table());
         var poppedValue = new DynamicValue(new Table());
@@ -766,7 +781,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void TableInitialization_ArrayPartClearsPoppedStackEntries()
+    public void InitializeTable_WithArrayEntries_ClearsPoppedStackEntries()
     {
         var result = EvilTestResult("""
             fn test() {
@@ -789,7 +804,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void TableInitialization_KeyedEntriesClearPoppedStackEntries()
+    public void InitializeTable_WithKeyedEntries_ClearsPoppedStackEntries()
     {
         var result = EvilTestResult("""
             fn test() {
@@ -808,7 +823,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void TableInitialization_KeyedEntriesClearPoppedStackEntriesWhenConstructionFails()
+    public void InitializeTable_WithKeyHashFailure_ClearsPoppedStackEntries()
     {
         var key = DynamicValue.FromExtension(new ThrowingHashCodeExtension());
 
@@ -827,7 +842,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void Fiber_StopClosesCapturedLocalsAndPreservesDiagnosticFrameLocation()
+    public void Stop_WithCapturedLocals_ClosesValuesAndPreservesFrameLocation()
     {
         var fiber = CreateRunningFiber("""
             val captured = { value: "preserved" };
@@ -865,7 +880,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void Fiber_StopDisposesEnumeratorsBeforeClearingTheirSlots()
+    public void Stop_WithEnumeratorLocals_DisposesBeforeClearingSlots()
     {
         var fiber = CreateRunningFiber("""
             each (rw val i, v : { "value" }) {
@@ -905,7 +920,11 @@ public class ExecutionStateTests : EvilTest
         }
     }
 
-    private Fiber CreateRunningFiber(string source)
+}
+
+public abstract partial class ExecutionStateTestBase
+{
+    protected Fiber CreateRunningFiber(string source)
     {
         var fiber = VM.Scheduler.CreateFiber(false);
         fiber.ProcessingBatchQuantum = 256;
@@ -917,11 +936,15 @@ public class ExecutionStateTests : EvilTest
         return fiber;
     }
 
-    private static DynamicValue[] GetValueStackBackingValues(ValueStack valueStack)
+    protected static DynamicValue[] GetValueStackBackingValues(ValueStack valueStack)
         => (DynamicValue[])typeof(ValueStack)
             .GetField("_items", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(valueStack)!;
+}
 
+[TestFixture]
+public partial class FiberMemoryTests : ExecutionStateTestBase
+{
     [Test]
     public void Fiber_TrimMemory_RejectsActiveOrScheduledFibersWithoutMutation()
     {
@@ -1097,7 +1120,7 @@ public class ExecutionStateTests : EvilTest
     }
 
     [Test]
-    public void Fiber_PoolsBoundRetentionAndPreserveReuseAndTrimBehavior()
+    public void Pool_WithRetentionLimits_PreservesReuseAndTrimBehavior()
     {
         const int framePoolLimit = 1024;
         const int arrayPoolLimit = 4;
@@ -1168,6 +1191,11 @@ public class ExecutionStateTests : EvilTest
         }
     }
 
+}
+
+[TestFixture]
+public class CallExecutionTests : ExecutionStateTestBase
+{
     [Test]
     public void InvokeChunkFromStack_HighVolumeInvocations_ExecuteFastAndCorrect()
     {
@@ -1239,6 +1267,10 @@ public class ExecutionStateTests : EvilTest
         }
     }
 
+}
+
+public partial class ExecutionStackStateTests
+{
     [Test]
     public void CallFrame_Struct_RepresentsMetadataCorrectly()
     {
@@ -1254,6 +1286,10 @@ public class ExecutionStateTests : EvilTest
         }
     }
 
+}
+
+public partial class FiberMemoryTests
+{
     [Test]
     public void FiberMemory_Characterization_ReportsRetainedHeapAcrossExecutionStates()
     {
@@ -1332,7 +1368,11 @@ public class ExecutionStateTests : EvilTest
         GC.KeepAlive(vm);
     }
 
-    private static Fiber ExecuteMemoryChunk(VirtualMachine vm, Chunk chunk)
+}
+
+public abstract partial class ExecutionStateTestBase
+{
+    protected static Fiber ExecuteMemoryChunk(VirtualMachine vm, Chunk chunk)
     {
         Exception? fiberCrash = null;
         var fiber = vm.Scheduler.CreateFiber(false, (_, exception) => fiberCrash = exception);
@@ -1362,7 +1402,7 @@ public class ExecutionStateTests : EvilTest
         return fiber;
     }
 
-    private static long MeasureRetainedManagedBytes()
+    protected static long MeasureRetainedManagedBytes()
     {
         GC.Collect();
         GC.WaitForPendingFinalizers();
@@ -1370,7 +1410,7 @@ public class ExecutionStateTests : EvilTest
         return GC.GetTotalMemory(true);
     }
 
-    private string GetRuntimeErrorMessage(string source)
+    protected string GetRuntimeErrorMessage(string source)
     {
         var exception = Assert.Throws<Exception>(() => EvilTestResult(source));
         var runtimeException = (UserUnhandledExceptionException)exception!.InnerException!;
