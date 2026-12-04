@@ -9,7 +9,7 @@ using static EVIL.VM.VIK.TypeSystem.DynamicValue;
 public class ArrayModuleTest : ModuleTest<ArrayModule>
 {
     [Test]
-    public void IndexOf()
+    public void IndexOf_WithMixedValues_ReturnsZeroBasedIndexes()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -31,7 +31,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
 
     [Test]
-    public void Fill()
+    public void Fill_WithAllocatedArray_FillsAllElements()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -52,7 +52,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
 
     [Test]
-    public void Resize()
+    public void Resize_WhenExpandingArray_FillsNewElementsWithNil()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -84,7 +84,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
 
     [Test]
-    public void Push()
+    public void Push_WithMultipleValues_AppendsInOrder()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -111,7 +111,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
 
     [Test]
-    public void InsertFront()
+    public void Insert_WithFrontIndex_InsertsValuesAtFront()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -138,7 +138,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
         
     [Test]
-    public void InsertMiddle()
+    public void Insert_WithMiddleIndex_InsertsValuesAtIndex()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -165,7 +165,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
         
     [Test]
-    public void InsertBack()
+    public void Insert_WithArrayLengthIndex_AppendsValues()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -192,7 +192,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
     
     [Test]
-    public void DeleteFront()
+    public void Delete_AtFrontIndex_RemovesFirstElement()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -215,7 +215,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
     
     [Test]
-    public void DeleteMiddle()
+    public void Delete_AtMiddleIndex_RemovesSelectedElement()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -238,7 +238,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
     
     [Test]
-    public void DeleteBack()
+    public void Delete_AtLastIndex_RemovesLastElement()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -261,7 +261,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
 
     [Test]
-    public void RightShift()
+    public void RightShift_Repeatedly_RemovesLastValues()
     {
         var result = EvilTestResult(
             "fn test() {" +
@@ -295,7 +295,7 @@ public class ArrayModuleTest : ModuleTest<ArrayModule>
     }
         
     [Test]
-    public void LeftShift()
+    public void LeftShift_Repeatedly_RemovesFirstValues()
     {
         var result = EvilTestResult(
             "fn test() {" +
