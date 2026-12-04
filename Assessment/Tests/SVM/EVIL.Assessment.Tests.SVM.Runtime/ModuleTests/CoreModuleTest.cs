@@ -9,7 +9,7 @@ using Shouldly;
 public class CoreModuleTest : ModuleTest<CoreModule>
 {
     [Test]
-    public void CoreFailTerminatesExecution()
+    public void Fail_WhenCalled_ThrowsUserFailException()
     {
         var e = Should.Throw<Exception>(() => EvilTestResult("(fn -> core.fail(':( your computer ran'))();"));
         e.InnerException.ShouldBeOfType<UserFailException>();
