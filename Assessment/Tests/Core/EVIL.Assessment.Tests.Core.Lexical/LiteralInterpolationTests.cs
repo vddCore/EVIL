@@ -5,7 +5,7 @@ using static EVIL.Core.Lexical.Token;
 public class LiteralInterpolationTests : LexerTestBase
 {
     [Test]
-    public void DecimalNumbers()
+    public void LoadSource_DecimalNumbers_EmitsExpectedTokens()
     {
         _lexer.LoadSource(
             "- 2 (-2) -32E03 21.37 44.11 .42 27.0 31.1 .1 12 " +
@@ -23,7 +23,7 @@ public class LiteralInterpolationTests : LexerTestBase
     }
 
     [Test]
-    public void HexIntegers()
+    public void LoadSource_HexadecimalIntegers_EmitsExpectedTokens()
     {
         _lexer.LoadSource(
             "0x1 0x12 0x123 0x1234 0x12345 0x123456 0x1234567 " +
@@ -43,7 +43,7 @@ public class LiteralInterpolationTests : LexerTestBase
     }
 
     [Test]
-    public void Strings()
+    public void LoadSource_StringLiterals_EmitsExpectedTokens()
     {
         _lexer.LoadSource(
             "'single-quoted string' " +
@@ -63,7 +63,7 @@ public class LiteralInterpolationTests : LexerTestBase
     }
 
     [Test]
-    public void StringDollarEscape()
+    public void LoadSource_StringDollarEscape_PreservesEscapedDollar()
     {
         _lexer.LoadSource(
             "\"double \\$var\" 'single \\$var'"
@@ -76,7 +76,7 @@ public class LiteralInterpolationTests : LexerTestBase
     }
 
     [Test]
-    public void StringEscapeSequences()
+    public void LoadSource_StringEscapeSequences_EmitsDecodedTokenValue()
     {
         _lexer.LoadSource("'\\a\\b\\f\\n\\r\\t\\v\\\"\\'\\\\\\$\\u0041\\x0042'");
 
@@ -84,7 +84,7 @@ public class LiteralInterpolationTests : LexerTestBase
     }
 
     [Test]
-    public void InterpolatedStringVariableAndNestedBraces_PreserveSource()
+    public void LoadSource_InterpolatedVariablesAndNestedBraces_PreservesSource()
     {
         _lexer.LoadSource(
             "\"value: $name\" " +
@@ -98,7 +98,7 @@ public class LiteralInterpolationTests : LexerTestBase
     }
 
     [Test]
-    public void InterpolatedStringNestedQuotesAndComments_PreserveSource()
+    public void LoadSource_InterpolatedNestedQuotesAndComments_PreservesSource()
     {
         _lexer.LoadSource(
             "\"nested: ${flag ? \"yes\" : \"no\"}\" " +
@@ -113,7 +113,7 @@ public class LiteralInterpolationTests : LexerTestBase
     }
 
     [Test]
-    public void InterpolatedStringExpressions_NestedStringConcatenation()
+    public void LoadSource_InterpolatedExpressionWithNestedStrings_PreservesConcatenation()
     {
         _lexer.LoadSource("\"${\"string\"+\"string\"}.\"");
 
