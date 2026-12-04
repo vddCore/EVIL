@@ -10,7 +10,7 @@ using Shouldly;
 public class LineEditorTests
 {
     [Test]
-    public async Task ReadLineAsync_InsertsAndDeletesAtTheCaret()
+    public async Task ReadLineAsync_WithCaretEditing_InsertsAndDeletesAtCaret()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -34,7 +34,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlLeftMovesToThePreviousWordStartForInsertion()
+    public async Task ReadLineAsync_WithControlLeft_InsertsAtPreviousWordStart()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -57,7 +57,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlLeftFromInsideWordSkipsUnicodeWhitespace()
+    public async Task ReadLineAsync_WithUnicodeWhitespace_SkipsToPreviousWordStart()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -80,7 +80,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlLeftRepeatedlyMovesToAndStaysAtLineStart()
+    public async Task ReadLineAsync_WithRepeatedControlLeft_StopsAtLineStart()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -105,7 +105,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlLeftWritesBackspacesForTheCursorMovement()
+    public async Task ReadLineAsync_WithControlLeft_WritesBackspaceForCursorMovement()
     {
         var editor = new LineEditor();
         var output = new StringWriter();
@@ -138,7 +138,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlRightMovesToTheNextWordStartForInsertion()
+    public async Task ReadLineAsync_WithControlRight_InsertsAtNextWordStart()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -162,7 +162,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlRightMovesWhitespaceOnlyLinesToTheEnd()
+    public async Task ReadLineAsync_WithWhitespaceOnlyLine_MovesToEnd()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -183,7 +183,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlRightOnAnEmptyLineDoesNotMovePastTheBuffer()
+    public async Task ReadLineAsync_WithEmptyLine_DoesNotMovePastBuffer()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -202,7 +202,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlRightWithAnotherModifierMovesThroughRecalledHistory()
+    public async Task ReadLineAsync_WithModifierAndHistory_MovesThroughRecalledHistory()
     {
         var editor = new LineEditor();
         using var historyInput = new StringReader("old  words\n");
@@ -226,7 +226,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlRightWritesCrossedCharactersAndStopsAtLineEnd()
+    public async Task ReadLineAsync_WithControlRight_WritesCrossedCharactersAndStopsAtLineEnd()
     {
         var editor = new LineEditor();
         var output = new StringWriter();
@@ -264,7 +264,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_UnmodifiedRightArrowStillMovesOneCharacter()
+    public async Task ReadLineAsync_WithUnmodifiedRightArrow_MovesOneCharacter()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -285,7 +285,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_BackspaceRemovesTheCharacterBeforeTheCaret()
+    public async Task ReadLineAsync_WithBackspace_RemovesCharacterBeforeCaret()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -307,7 +307,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ArrowAndDeletionKeysRespectLineBoundaries()
+    public async Task ReadLineAsync_WithLineBoundaries_RestrictsArrowAndDeletionKeys()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -331,7 +331,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_NavigatesHistoryAndRestoresTheDraft()
+    public async Task ReadLineAsync_WithHistoryNavigation_RestoresDraft()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
@@ -353,7 +353,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_FallbackRecordsNonEmptyLinesInHistory()
+    public async Task ReadLineAsync_WithFallbackMode_RecordsNonEmptyLinesInHistory()
     {
         var editor = new LineEditor();
         using var input = new StringReader("first\n\n");
@@ -371,7 +371,7 @@ public class LineEditorTests
     }
 
     [Test]
-    public async Task ReadLineAsync_ControlDOnAnEmptyLineReturnsEof()
+    public async Task ReadLineAsync_WithControlDOnEmptyLine_ReturnsEof()
     {
         var editor = new LineEditor();
         var keys = new Queue<ConsoleKeyInfo>([
