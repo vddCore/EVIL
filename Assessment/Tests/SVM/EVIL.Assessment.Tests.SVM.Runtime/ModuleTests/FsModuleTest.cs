@@ -6,10 +6,10 @@ using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 using Shouldly;
 
-public partial class FsModuleTest : ModuleTest<FsModule>
+public class FsModuleOriginTests : ModuleTest<FsModule>
 {
     [Test]
-    public void OriginValuesMatch()
+    public void OriginValues_WithSeekConstants_ReturnsOriginValues()
     {
         var result = EvilTestResult(
             $"fn test() -> array() {{ " +

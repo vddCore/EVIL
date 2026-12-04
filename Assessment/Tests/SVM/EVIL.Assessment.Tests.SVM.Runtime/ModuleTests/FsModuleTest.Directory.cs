@@ -2,14 +2,15 @@ namespace EVIL.Assessment.Tests.SVM.Runtime.ModuleTests;
 
 using System.Collections.Generic;
 using System.IO;
+using EVIL.SVM.Runtime.Modules;
 using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 using Shouldly;
 
-public partial class FsModuleTest
+public class FsModuleDirectoryTests : ModuleTest<FsModule>
 {
     [Test]
-    public void DirectoryExists()
+    public void Exists_WithCreatedDirectory_ReturnsTrue()
     {
         var info = Directory.CreateDirectory(
             Path.Combine(Path.GetTempPath(), "evil_test_temp_dir")
@@ -24,7 +25,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void DirectoryCreate()
+    public void Create_WithValidPath_ReturnsDirectoryMetadata()
     {
         var path = Path.Combine(
             Path.GetTempPath(),
@@ -43,7 +44,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void DirectoryDelete()
+    public void Delete_WithExistingDirectory_RemovesDirectory()
     {
         var path = Path.Combine(
             Path.GetTempPath(),
@@ -61,7 +62,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void DirectoryGetFiles()
+    public void GetFiles_WithDirectoryContents_ReturnsEveryFile()
     {
         var dirPath = Path.Combine(
             Path.GetTempPath(),
@@ -107,7 +108,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void DirectoryGetDirectories()
+    public void GetDirectories_WithNestedDirectories_ReturnsEveryDirectory()
     {
         var dirPath = Path.Combine(
             Path.GetTempPath(),
@@ -153,7 +154,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void DirectoryCopy()
+    public void Copy_WithExistingDirectory_CopiesContents()
     {
         var dirPath = Path.Combine(
             Path.GetTempPath(),
@@ -221,7 +222,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void DirectoryMove()
+    public void Move_WithExistingDirectory_MovesContents()
     {
         var dirPath = Path.Combine(
             Path.GetTempPath(),

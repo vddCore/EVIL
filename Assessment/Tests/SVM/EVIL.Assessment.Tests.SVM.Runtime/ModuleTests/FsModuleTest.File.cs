@@ -3,14 +3,15 @@ namespace EVIL.Assessment.Tests.SVM.Runtime.ModuleTests;
 using System;
 using System.IO;
 using System.Text;
+using EVIL.SVM.Runtime.Modules;
 using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 using Shouldly;
 
-public partial class FsModuleTest
+public class FsModuleFileTests : ModuleTest<FsModule>
 {
     [Test]
-    public void FileExists()
+    public void Exists_WithExistingFile_ReturnsTrue()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -30,7 +31,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void FileDelete()
+    public void Delete_WithExistingFile_RemovesFile()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -49,7 +50,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void FileCopy()
+    public void Copy_WithExistingFile_CopiesContents()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -78,7 +79,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void FileMove()
+    public void Move_WithExistingFile_MovesFile()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -106,7 +107,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void FileLines()
+    public void Lines_WithTextFile_ReturnsExpectedLines()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -138,7 +139,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void FileOpen()
+    public void Open_WithValidMode_ReturnsFileHandle()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -160,7 +161,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void FileClose()
+    public void Close_WithOpenFile_ClosesHandle()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -189,7 +190,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void FileSeek()
+    public void Seek_WithOpenFile_MovesFilePosition()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -226,7 +227,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void FileTell()
+    public void Tell_WithOpenFile_ReturnsCurrentPosition()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -254,7 +255,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void FileWrite()
+    public void Write_WithOpenFile_WritesBytes()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -295,7 +296,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void FileWriteString()
+    public void WriteString_WithOpenFile_WritesText()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -321,7 +322,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void FileRead()
+    public void Read_WithOpenFile_ReturnsRequestedBytes()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),
@@ -366,7 +367,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void FileReadByte()
+    public void ReadByte_WithOpenFile_ReturnsNextByte()
     {
         var tmpPath = Path.Combine(
             Path.GetTempPath(),

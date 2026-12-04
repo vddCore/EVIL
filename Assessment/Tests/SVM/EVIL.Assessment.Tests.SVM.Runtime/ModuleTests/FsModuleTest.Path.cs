@@ -1,14 +1,15 @@
 namespace EVIL.Assessment.Tests.SVM.Runtime.ModuleTests;
 
 using System.IO;
+using EVIL.SVM.Runtime.Modules;
 using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 using Shouldly;
 
-public partial class FsModuleTest
+public class FsModulePathTests : ModuleTest<FsModule>
 {
     [Test]
-    public void PathGetPathSeparator()
+    public void GetPathSeparator_OnCurrentPlatform_ReturnsPathSeparator()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.sep;"
@@ -19,7 +20,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void PathGetAltPathSeparator()
+    public void GetAltPathSeparator_OnCurrentPlatform_ReturnsAlternateSeparator()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.alt_sep;"
@@ -30,7 +31,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void PathGetBadPathChars()
+    public void GetBadPathChars_OnCurrentPlatform_ReturnsInvalidCharacters()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.bad_path_chars;"
@@ -48,7 +49,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void PathGetBadNameChars()
+    public void GetBadNameChars_OnCurrentPlatform_ReturnsInvalidNameCharacters()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.bad_fname_chars;"
@@ -66,7 +67,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void PathGetTempDirPath()
+    public void GetTempDirPath_OnCurrentPlatform_ReturnsTemporaryDirectory()
     {
         var tempDir = Path.GetTempPath();
         var result = EvilTestResult(
@@ -78,7 +79,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void PathGetRandomFileName()
+    public void GetRandomFileName_WhenCalled_ReturnsRandomName()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.rand_fname;"
@@ -89,7 +90,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void PathCombine()
+    public void Combine_WithPathSegments_JoinsSegments()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.cmb('c:', 'weird stuff', 'test');"
@@ -100,7 +101,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void PathGetFileNameWithExtension()
+    public void GetFileName_WithExtension_ReturnsFileName()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.get_fname('/var/lib/something.so.1');"
@@ -111,7 +112,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void PathGetFileNameWithoutExtension()
+    public void GetFileName_WithoutExtension_ReturnsFileName()
     {
         var result = EvilTestResult(
             $"fn test() -> fs.path.get_fname(" +
@@ -125,7 +126,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void PathGetDirectoryName()
+    public void GetDirectoryName_WithFilePath_ReturnsDirectoryName()
     {
         var result = EvilTestResult(
             $"fn test() -> fs.path.get_dname(" +
@@ -138,7 +139,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void PathExists()
+    public void Exists_WithExistingPath_ReturnsTrue()
     {
         var path = Path.Combine(
             Path.GetTempPath(),
@@ -165,7 +166,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void PathGetExtension()
+    public void GetExtension_WithFilePath_ReturnsExtension()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.get_ext('dobry_jezu.exe');"
@@ -176,7 +177,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void PathHasExtension()
+    public void HasExtension_WithExtendedPath_ReturnsTrue()
     {
         var result = EvilTestResult(
             "fn test() -> fs.path.has_ext('dobry_jezu.exe');"
@@ -194,7 +195,7 @@ public partial class FsModuleTest
     }
 
     [Test]
-    public void PathChangeExtension()
+    public void ChangeExtension_WithNewExtension_ReplacesExistingExtension()
     {
         var result = EvilTestResult(
             $"fn test() -> fs.path.chg_ext(" +
@@ -208,7 +209,7 @@ public partial class FsModuleTest
     }
         
     [Test]
-    public void PathRemoveExtension()
+    public void RemoveExtension_WithExtendedPath_ReturnsExtensionlessPath()
     {
         var result = EvilTestResult(
             $"fn test() -> fs.path.chg_ext(" +
