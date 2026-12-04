@@ -9,7 +9,7 @@ using Shouldly;
 public class IoModuleTest : ModuleTest<IoModule>
 {
     [Test]
-    public void Print()
+    public void Print_WithMessage_WritesToStandardOutput()
     {
         var src = "fn test() -> io.print(\"hello, world\");";
         var originalOut = Console.Out;
@@ -35,7 +35,7 @@ public class IoModuleTest : ModuleTest<IoModule>
     }
 
     [Test]
-    public void PrintLine()
+    public void PrintLine_WithMessage_WritesLineToStandardOutput()
     {
         var src = "fn test() -> io.println(\"hello, world\");";
         var originalOut = Console.Out;
