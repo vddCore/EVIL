@@ -15,32 +15,27 @@ using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.Runtime;
 using EVIL.SVM.TranslationEngine;
+using EVIL.Assessment.Tests.SVM.Debugger.Utilities;
 using NUnit.Framework;
 using Shouldly;
 
 using VM.VIK.Collections;
 using VM.VIK.TypeSystem;
 
-[TestFixture]
-public class DapServerTests
+public abstract class DapServerTestBase
 {
-    private static (VirtualMachine VM, DebuggerSession Session, Chunk RootChunk) CreateTestContext(
+    protected static (VirtualMachine VM, DebuggerSession Session, Chunk RootChunk) CreateTestContext(
         string source, 
         string fileName = "test.vil")
     {
-        var vm = new VirtualMachine();
-        var runtime = new EvilRuntime(vm);
-        runtime.RegisterBuiltInModules();
-        runtime.RegisterBuiltInFunctions();
-
-        var compiler = new Compiler();
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
         var chunk = compiler.Compile(source, fileName);
         var session = new DebuggerSession(vm);
 
         return (vm, session, chunk);
     }
 
-    private static void WriteDapRequest(Stream stream, string command, object? arguments = null, int seq = 1)
+    protected static void WriteDapRequest(Stream stream, string command, object? arguments = null, int seq = 1)
     {
         var reqObj = new
         {
@@ -58,7 +53,7 @@ public class DapServerTests
         stream.Write(bytes);
     }
 
-    private static async Task<JsonElement> SendDapRequestAsync(
+    protected static async Task<JsonElement> SendDapRequestAsync(
         DapServer server,
         MemoryStream inStream,
         MemoryStream outStream,
@@ -80,14 +75,14 @@ public class DapServerTests
             .Clone();
     }
 
-    private static JsonElement FindVariable(JsonElement variables, string name)
+    protected static JsonElement FindVariable(JsonElement variables, string name)
         => variables.EnumerateArray()
                     .FirstOrDefault(variable => variable.GetProperty("name").GetString() == name) 
                      is { ValueKind: not JsonValueKind.Undefined } match
             ? match
             : throw new InvalidOperationException($"Variable '{name}' was not found in {variables.GetRawText()}.");
 
-    private static List<JsonElement> ReadAllDapMessages(MemoryStream stream)
+    protected static List<JsonElement> ReadAllDapMessages(MemoryStream stream)
     {
         using var snapshot = new MemoryStream(stream.ToArray());
         var reader = new StreamReader(snapshot, Encoding.UTF8);
@@ -136,7 +131,7 @@ public class DapServerTests
         return results;
     }
 
-    private static async Task<JsonElement> WaitForDapEventAsync(
+    protected static async Task<JsonElement> WaitForDapEventAsync(
         MemoryStream stream,
         string eventName,
         int occurrence = 1)
@@ -169,8 +164,13 @@ public class DapServerTests
         throw new TimeoutException($"Timed out waiting for DAP event '{eventName}'.");
     }
 
+}
+
+[TestFixture]
+public partial class DapServerInspectionTests : DapServerTestBase
+{
     [Test]
-    public async Task DapServer_LaunchInitializesGlobalTableForRootEvaluation()
+    public async Task Launch_WithStopOnEntry_ExposesGlobalTableToRootEvaluation()
     {
         var programPath = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
@@ -250,8 +250,13 @@ public class DapServerTests
             .ShouldBe(1);
     }
 
+}
+
+[TestFixture]
+public partial class DapProtocolTests : DapServerTestBase
+{
     [Test]
-    public void DapRequestDispatcher_DiscoversAllAttributedHandlers()
+    public void RegisterHandlers_WithAttributedHandlers_RegistersAllCommands()
     {
         using var inStream = new MemoryStream();
         using var outStream = new MemoryStream();
@@ -287,7 +292,7 @@ public class DapServerTests
     }
 
     [Test]
-    public async Task DapServer_UsesUtf8ContentLengthAndRoutesUnknownCommands()
+    public async Task Run_WithUnknownUtf8Command_ReturnsUnsupportedResponseAndContinues()
     {
         using var inStream = new MemoryStream();
         using var outStream = new MemoryStream();
@@ -316,7 +321,7 @@ public class DapServerTests
     }
 
     [Test]
-    public async Task DapServer_ServesBuiltInScriptSourcesThroughSourceReferences()
+    public async Task Source_WithBuiltInScriptFrame_ReturnsReferencedContent()
     {
         var programPath = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
@@ -373,8 +378,13 @@ public class DapServerTests
         }
     }
 
+}
+
+[TestFixture]
+public partial class DapServerLifecycleTests : DapServerTestBase
+{
     [Test]
-    public async Task DapServer_SequentialLaunchesReplaceChunkIndexes()
+    public async Task Launch_WithSequentialPrograms_ReplacesChunkIndexes()
     {
         var firstProgramPath = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
@@ -476,8 +486,13 @@ public class DapServerTests
         }
     }
 
+}
+
+[TestFixture]
+public partial class DapBreakpointTests : DapServerTestBase
+{
     [Test]
-    public async Task DapServer_LaunchWaitsForConfigurationAndBindsBreakpointsBeforeExecution()
+    public async Task Launch_BeforeConfigurationDone_BindsBreakpointsBeforeExecution()
     {
         var programPath = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
@@ -605,8 +620,12 @@ public class DapServerTests
         }
     }
 
+}
+
+public partial class DapServerLifecycleTests
+{
     [Test]
-    public async Task DapServer_DisconnectBeforeConfigurationReleasesLaunchTask()
+    public async Task Disconnect_BeforeConfigurationDone_ReleasesLaunchTask()
     {
         var originalConsoleOut = Console.Out;
         var originalConsoleError = Console.Error;
@@ -664,7 +683,7 @@ public class DapServerTests
     }
 
     [Test]
-    public async Task DapServer_InvalidLaunchDoesNotEmitInitializedOrRedirectConsole()
+    public async Task Launch_WithMissingProgram_DoesNotInitializeOrRedirectConsole()
     {
         var originalConsoleOut = Console.Out;
         var originalConsoleError = Console.Error;
@@ -693,7 +712,7 @@ public class DapServerTests
     }
 
     [Test]
-    public async Task DapServer_PauseWhileRunningStopsAndContinuesToTermination()
+    public async Task Pause_WhileProgramRuns_StopsAndContinuesToTermination()
     {
         var programPath = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
@@ -819,7 +838,7 @@ public class DapServerTests
     }
 
     [Test]
-    public async Task DapServer_LaunchRedirectsStandardOutputAndErrorAsOutputEvents()
+    public async Task Launch_WithStandardOutputAndError_EmitsOutputEvents()
     {
         var originalConsoleOut = Console.Out;
         var originalConsoleError = Console.Error;
@@ -904,8 +923,12 @@ public class DapServerTests
         }
     }
 
+}
+
+public partial class DapProtocolTests
+{
     [Test]
-    public async Task DapServer_Initialize_AdvertisesDisassemblyAndInstructionBreakpoints()
+    public async Task Initialize_WithDisassemblyAndInstructionBreakpointSupport_AdvertisesCapabilities()
     {
         var (vm, session, rootChunk) = CreateTestContext("val a = 1;");
         using var inStream = new MemoryStream();
@@ -930,7 +953,7 @@ public class DapServerTests
     }
 
     [Test]
-    public async Task DapServer_Initialize_AdvertisesExceptionInfoSupport()
+    public async Task Initialize_WithExceptionInfoRequest_AdvertisesSupport()
     {
         var (vm, session, rootChunk) = CreateTestContext("val a = 1;");
         using var inStream = new MemoryStream();
@@ -952,8 +975,13 @@ public class DapServerTests
             .ShouldBeTrue();
     }
 
+}
+
+[TestFixture]
+public class DapExceptionTests : DapServerTestBase
+{
     [Test]
-    public async Task DapServer_UnhandledExceptionInfo_ContainsNestedCausesAndScriptStack()
+    public async Task ExceptionInfo_WithNestedCausesAndScriptStack_ReportsCauseChainAndFrames()
     {
         const string source = """
             fn fail() {
@@ -1149,8 +1177,13 @@ public class DapServerTests
         }
     }
 
+}
+
+[TestFixture]
+public class DapDisassemblyTests : DapServerTestBase
+{
     [Test]
-    public async Task DapServer_Disassemble_ReturnsDecodedBytecodeWithSourceMapping()
+    public async Task Disassemble_WithSourceMappedChunk_ReturnsDecodedBytecode()
     {
         var source = @"
 val x = 10;
@@ -1194,7 +1227,7 @@ val z = x + y;
     }
 
     [Test]
-    public async Task DapServer_Disassemble_WithInstructionOffsetAndCount_ReturnsWindowedSubset()
+    public async Task Disassemble_WithOffsetAndCount_ReturnsRequestedInstructionWindow()
     {
         var source = @"
 val a = 1;
@@ -1229,7 +1262,7 @@ val e = 5;
     }
 
     [Test]
-    public async Task DapServer_Disassemble_SubchunkFunction_ReturnsSubchunkInstructions()
+    public async Task Disassemble_WithSubchunkFunction_ReturnsFunctionInstructions()
     {
         var source = @"
 fn add(x, y) {
@@ -1266,8 +1299,12 @@ val res = add(10, 20);
         first.GetProperty("symbol").GetString().ShouldBe("add");
     }
 
+}
+
+public partial class DapBreakpointTests
+{
     [Test]
-    public async Task DapServer_SetInstructionBreakpoints_BindsAddressBreakpoint()
+    public async Task SetInstructionBreakpoints_WithAddressReference_BindsBreakpoint()
     {
         var source = @"
 val a = 100;
@@ -1308,7 +1345,7 @@ val c = a + b;
     }
 
     [Test]
-    public async Task DapServer_SetBreakpoints_BindsEvilSourceLine()
+    public async Task SetBreakpoints_WithSourceLine_BindsEvilSourceLine()
     {
         const string fileName = "source_breakpoint.vil";
         var source = "val first = 100;\nval second = 200;";
@@ -1339,7 +1376,7 @@ val c = a + b;
     }
 
     [Test]
-    public async Task DapServer_StackTrace_ReportsCurrentBreakpointLine()
+    public async Task StackTrace_AtSourceBreakpoint_ReportsCurrentLine()
     {
         const string fileName = "stack_trace_breakpoint.vil";
         const string source = "val first = 100;\nval second = 200;\nval third = 300;";
@@ -1398,8 +1435,12 @@ val c = a + b;
         }
     }
 
+}
+
+public partial class DapServerInspectionTests
+{
     [Test]
-    public async Task DapServer_ExposesNestedCollectionVariablesAndInvalidatesThemAfterResume()
+    public async Task Variables_WithNestedCollectionsAndResume_ExposesValuesAndInvalidatesReferences()
     {
         const string fileName = "dap_values.vil";
         var source = """
@@ -1575,7 +1616,7 @@ val c = a + b;
         var setterVariable = FindVariable(accessorVariables, "set :: [\"writeOnly\"]");
         var setterDescription = setterVariable.GetProperty("value").GetString() ?? string.Empty;
         setterDescription.ShouldContain("<unreadable>");
-        setterDescription.ShouldContain(nameof(DapServerTests));
+        setterDescription.ShouldContain(nameof(DapServerInspectionTests));
         setterVariable.GetProperty("type").GetString().ShouldBe("Setter");
         getterEvaluations.ShouldBe(1);
         setterEvaluations.ShouldBe(1);
@@ -1743,7 +1784,7 @@ val c = a + b;
     }
 
     [Test]
-    public async Task DapServer_EvaluatesTimeExpressionFromInterpolatedStringWithoutCrashingFiber()
+    public async Task Evaluate_WithTimeExpressionInInterpolation_DoesNotCrashFiber()
     {
         const string fileName = "dap_interpolated_time.vil";
         const string expression = "time.stamp.ms-start";
@@ -1883,8 +1924,12 @@ val c = a + b;
         }
     }
 
+}
+
+public partial class DapServerLifecycleTests
+{
     [Test]
-    public async Task DapServer_GranularStepping_HandlesInstructionGranularity()
+    public async Task Step_WithInstructionGranularity_ReturnsSuccessfulResponses()
     {
         var (vm, session, rootChunk) = CreateTestContext("val a = 1;");
         using var inStream = new MemoryStream();
@@ -1941,11 +1986,15 @@ val c = a + b;
         
         nextResp.GetProperty("success")
                 .GetBoolean()
-                .ShouldBeTrue();
+                  .ShouldBeTrue();
     }
 
+}
+
+public partial class DapServerInspectionTests
+{
     [Test]
-    public async Task DapServer_ExposesClosureUpvaluesInSeparateScope()
+    public async Task Scopes_WithCapturedClosureUpvalues_ExposesAndUpdatesCapturedValue()
     {
         const string fileName = "dap_upvalues.vil";
         const string source = """
