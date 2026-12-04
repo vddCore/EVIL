@@ -12,7 +12,7 @@ using Shouldly;
 public class MethodInvocationAndYieldParserTests : ParserTestBase
 {
     [Test]
-    public void MethodInvocation_ProducesSelfInvocationExpression()
+    public void Parse_MethodInvocation_ProducesSelfInvocationExpression()
     {
         var program = BuildProgramTree("obj:method(1, 2);");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -23,7 +23,7 @@ public class MethodInvocationAndYieldParserTests : ParserTestBase
     }
 
     [Test]
-    public void ChainedMethodInvocation_ProducesNestedSelfInvocationExpression()
+    public void Parse_ChainedMethodInvocation_ProducesNestedSelfInvocationExpression()
     {
         var program = BuildProgramTree("obj:first():second();");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -34,7 +34,7 @@ public class MethodInvocationAndYieldParserTests : ParserTestBase
     }
 
     [Test]
-    public void MethodInvocation_InsideTernaryTrueBranch()
+    public void Parse_TernaryTrueBranchWithMethodInvocation_ProducesSelfInvocationExpression()
     {
         var program = BuildProgramTree("val x = cond ? obj:method() : fallback;");
         var valStmt = program.Statements[0].ShouldBeOfType<ValStatement>();
@@ -58,7 +58,7 @@ public class MethodInvocationAndYieldParserTests : ParserTestBase
     }
 
     [Test]
-    public void TargetedFnDefinition_KeepsDoubleColonIntact()
+    public void Parse_TargetedFunctionDefinition_PreservesDoubleColon()
     {
         var program = BuildProgramTree("loc fn Target::action(x) { ret x; }");
         var fnTargeted = program.Statements[0].ShouldBeOfType<FnTargetedStatement>();
@@ -67,7 +67,7 @@ public class MethodInvocationAndYieldParserTests : ParserTestBase
     }
 
     [Test]
-    public void SelfFnConstruct_KeepsDoubleColonIntact()
+    public void Parse_SelfFunctionConstruct_PreservesDoubleColon()
     {
         var program = BuildProgramTree("val t = { act: self::fn(x) -> x + 1 };");
         var valStmt = program.Statements[0].ShouldBeOfType<ValStatement>();
@@ -77,7 +77,7 @@ public class MethodInvocationAndYieldParserTests : ParserTestBase
     }
 
     [Test]
-    public void OldDoubleColonMethodInvocation_ThrowsParserException()
+    public void Parse_OldDoubleColonMethodInvocation_ThrowsParserException()
     {
         Should.Throw<ParserException>(() => BuildProgramTree("obj::method();"));
     }
