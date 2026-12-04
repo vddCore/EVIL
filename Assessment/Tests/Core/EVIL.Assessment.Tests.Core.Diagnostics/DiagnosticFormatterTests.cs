@@ -40,7 +40,7 @@ public class DiagnosticFormatterTests
     }
 
     [Test]
-    public void StandardFormatter_FormatsWithLocationAndRelatedLocations()
+    public void Format_WithLocationAndRelatedLocations_IncludesPrimaryAndRelatedLocations()
     {
         var diag = CreateSampleDiagnostic();
         var formatted = DiagnosticFormatter.Standard.Format(diag);
@@ -50,7 +50,7 @@ public class DiagnosticFormatterTests
     }
 
     [Test]
-    public void StandardFormatter_FormatsWithoutLocation()
+    public void Format_WithoutLocation_ReturnsSeverityAndMessage()
     {
         var descriptor = new DiagnosticDescriptor("EV0001", "Generic", "General error", DiagnosticCategory.CodeGen, DiagnosticSeverity.Error);
         var diag = new Diagnostic(descriptor, SourceLocation.None, DiagnosticSeverity.Error, "General error");
@@ -60,7 +60,7 @@ public class DiagnosticFormatterTests
     }
 
     [Test]
-    public void RichFormatter_FormatsWithGutterAndCaret()
+    public void Format_WithSourceText_RendersGutterAndCaret()
     {
         var rich = new RichDiagnosticFormatter
         {
@@ -93,7 +93,7 @@ public class DiagnosticFormatterTests
     }
 
     [Test]
-    public void JsonFormatter_FormatsValidJsonStructure()
+    public void Format_ValidDiagnostic_ReturnsJsonWithMetadataRelatedLocationsAndFixes()
     {
         var diag = CreateSampleDiagnostic();
         var json = DiagnosticFormatter.Json.Format(diag);
