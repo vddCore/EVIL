@@ -7,7 +7,7 @@ using Shouldly;
 public class TableModuleTest : ModuleTest<TableModule>
 {
     [Test]
-    public void Clear()
+    public void Clear_WithEntries_RemovesAllEntries()
     {
         var t = EvilTestResult(
             "fn test() {" +
@@ -21,7 +21,7 @@ public class TableModuleTest : ModuleTest<TableModule>
     }
 
     [Test]
-    public void Freeze()
+    public void Freeze_WithMutableTable_MarksItFrozen()
     {
         var t = EvilTestResult(
             "fn test() {" +
@@ -34,7 +34,7 @@ public class TableModuleTest : ModuleTest<TableModule>
     }
         
     [Test]
-    public void Unfreeze()
+    public void Unfreeze_WithFrozenTable_MarksItMutable()
     {
         var t = EvilTestResult(
             "fn test() {" +
@@ -47,7 +47,7 @@ public class TableModuleTest : ModuleTest<TableModule>
     }
         
     [Test]
-    public void IsFrozen()
+    public void IsFrozen_WithFrozenTable_ReturnsTrue()
     {
         var b = EvilTestResult(
             "fn test() {" +
@@ -61,7 +61,7 @@ public class TableModuleTest : ModuleTest<TableModule>
     }
 
     [Test]
-    public void Keys()
+    public void Keys_WithTable_ReturnsEveryKey()
     {
         var array = EvilTestResult(
             "fn test() {" +
@@ -82,7 +82,7 @@ public class TableModuleTest : ModuleTest<TableModule>
     }
         
     [Test]
-    public void Values()
+    public void Values_WithTable_ReturnsEveryValue()
     {
         var array = EvilTestResult(
             "fn test() {" +
@@ -103,7 +103,7 @@ public class TableModuleTest : ModuleTest<TableModule>
     }
 
     [Test]
-    public void ShallowCopy()
+    public void ShallowCopy_WithNestedTable_PreservesReferences()
     {
         var t = EvilTestResult(
             "fn test() {" +
@@ -125,7 +125,7 @@ public class TableModuleTest : ModuleTest<TableModule>
     }
         
     [Test]
-    public void DeepCopy()
+    public void DeepCopy_WithNestedTable_ClonesNestedValues()
     {
         var t = EvilTestResult(
             "fn test() {" +
