@@ -2,6 +2,7 @@ namespace EVIL.Assessment.Tests.SVM.LSP;
 
 using EVIL.Core.Diagnostics;
 using EVIL.SVM.LanguageServer;
+using Microsoft.Extensions.DependencyInjection;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 using Shouldly;
 using DiagnosticSeverity = EVIL.Core.Diagnostics.DiagnosticSeverity;
@@ -133,7 +134,9 @@ public class LanguageServerTests
     [Test]
     public async Task DocumentDiagnosticsService_PublishesChangesAndClearsOnClose()
     {
-        var service = new DocumentDiagnosticsService();
+        const string uri = "file:///test.vil";
+        var documentStore = new EvilDocumentStore();
+        var service = new DocumentDiagnosticsService(documentStore);
         var published = new List<IReadOnlyList<LspDiagnostic>>();
         Task Publish(IReadOnlyList<LspDiagnostic> diagnostics)
         {
@@ -141,9 +144,21 @@ public class LanguageServerTests
             return Task.CompletedTask;
         }
 
-        await service.OpenAsync("file:///test.vil", 1, "val x = ;", Publish);
-        await service.ChangeAsync("file:///test.vil", 2, "val _y = by 1 { 1 -> \"a\", 2 -> \"b\" };", Publish);
-        await service.CloseAsync("file:///test.vil", Publish);
+        await service.OpenAsync(uri, 1, "val x = ;", Publish);
+        documentStore.TryGetSnapshot(uri, out var opened).ShouldBeTrue();
+        opened.ShouldNotBeNull();
+        opened.Version.ShouldBe(1);
+        opened.Text.ShouldBe("val x = ;");
+
+        const string changedText = "val _y = by 1 { 1 -> \"a\", 2 -> \"b\" };";
+        await service.ChangeAsync(uri, 2, changedText, Publish);
+        documentStore.TryGetSnapshot(uri, out var changed).ShouldBeTrue();
+        changed.ShouldNotBeNull();
+        changed.Version.ShouldBe(2);
+        changed.Text.ShouldBe(changedText);
+
+        await service.CloseAsync(uri, Publish);
+        documentStore.TryGetSnapshot(uri, out _).ShouldBeFalse();
 
         published.Count.ShouldBe(3);
         published[0].ShouldNotBeEmpty();
@@ -154,7 +169,7 @@ public class LanguageServerTests
     [Test]
     public async Task DocumentDiagnosticsService_DoesNotPublishSupersededVersionAfterCurrentResult()
     {
-        var service = new DocumentDiagnosticsService();
+        var service = new DocumentDiagnosticsService(new EvilDocumentStore());
         var published = new List<IReadOnlyList<LspDiagnostic>>();
         var firstPublishStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseFirstPublish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -186,7 +201,7 @@ public class LanguageServerTests
     public async Task DocumentDiagnosticsService_CancelledCloseRemovesDocumentState()
     {
         const string uri = "file:///cancelled-close.vil";
-        var service = new DocumentDiagnosticsService();
+        var service = new DocumentDiagnosticsService(new EvilDocumentStore());
         var publishStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releasePublish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -214,7 +229,7 @@ public class LanguageServerTests
     public async Task DocumentDiagnosticsService_PublishFailureRemovesClosedDocumentState()
     {
         const string uri = "file:///failed-close.vil";
-        var service = new DocumentDiagnosticsService();
+        var service = new DocumentDiagnosticsService(new EvilDocumentStore());
         await service.OpenAsync(uri, 1, "val x = 1;", _ => Task.CompletedTask);
 
         Assert.ThrowsAsync<InvalidOperationException>(async () => await service.CloseAsync(
@@ -229,7 +244,7 @@ public class LanguageServerTests
     public async Task DocumentDiagnosticsService_CloseDoesNotRemoveReopenedGeneration()
     {
         const string uri = "file:///reopened-during-close.vil";
-        var service = new DocumentDiagnosticsService();
+        var service = new DocumentDiagnosticsService(new EvilDocumentStore());
         var closePublishStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseClosePublish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -248,4 +263,30 @@ public class LanguageServerTests
 
         service.TrackedDocumentCount.ShouldBe(1);
     }
+
+    [Test]
+    public async Task ConfigureServices_RegistersSharedDocumentServices()
+    {
+        var services = new ServiceCollection();
+        EvilLanguageServer.ConfigureServices(services);
+
+        using var provider = services.BuildServiceProvider();
+        var documentStore = provider.GetRequiredService<EvilDocumentStore>();
+        var diagnostics = provider.GetRequiredService<DocumentDiagnosticsService>();
+
+        provider.GetRequiredService<EvilDocumentStore>().ShouldBeSameAs(documentStore);
+        provider.GetRequiredService<DocumentDiagnosticsService>().ShouldBeSameAs(diagnostics);
+
+        await diagnostics.OpenAsync(
+            "file:///injected-document.vil",
+            1,
+            "val item = 1;",
+            _ => Task.CompletedTask
+        );
+
+        documentStore.TryGetSnapshot("file:///injected-document.vil", out var snapshot).ShouldBeTrue();
+        snapshot.ShouldNotBeNull();
+        snapshot.Text.ShouldBe("val item = 1;");
+    }
+
 }

@@ -1,7 +1,6 @@
 namespace EVIL.SVM.LanguageServer;
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,10 +8,14 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 
 internal sealed class DocumentDiagnosticsService
 {
-    private readonly ConcurrentDictionary<string, DocumentState> _documents = new(StringComparer.Ordinal);
-    private readonly Lock _documentsLock = new();
+    private readonly EvilDocumentStore _documentStore;
 
-    internal int TrackedDocumentCount => _documents.Count;
+    internal int TrackedDocumentCount => _documentStore.TrackedDocumentCount;
+
+    public DocumentDiagnosticsService(EvilDocumentStore documentStore)
+    {
+        _documentStore = documentStore;
+    }
 
     public Task OpenAsync(
         string uri,
@@ -21,15 +24,12 @@ internal sealed class DocumentDiagnosticsService
         Func<IReadOnlyList<Diagnostic>, Task> publish,
         CancellationToken cancellationToken = default)
     {
-        DocumentState state;
-        long generation;
+        var state = _documentStore.Open(
+            uri,
+            version, text,
+            out var generation
+        );
 
-        lock (_documentsLock)
-        {
-            state = _documents.GetOrAdd(uri, _ => new DocumentState());
-            generation = state.Open(version);
-        }
-        
         return AnalyzeAndPublishAsync(
             uri,
             state,
@@ -48,31 +48,21 @@ internal sealed class DocumentDiagnosticsService
         Func<IReadOnlyList<Diagnostic>, Task> publish,
         CancellationToken cancellationToken = default)
     {
-        DocumentState state;
-        long generation;
-
-        lock (_documentsLock)
+        if (!_documentStore.TryChange(uri, version, text, out var state, out var generation)
+            || state is null)
         {
-            if (!_documents.TryGetValue(uri, out var currentState))
-            {
-                return Task.CompletedTask;
-            }
-
-            state = currentState;
-            generation = state.Change(version);
+            return Task.CompletedTask;
         }
 
-        return generation < 0
-            ? Task.CompletedTask
-            : AnalyzeAndPublishAsync(
-                uri,
-                state,
-                generation,
-                version,
-                text,
-                publish,
-                cancellationToken
-            );
+        return AnalyzeAndPublishAsync(
+            uri,
+            state,
+            generation,
+            version,
+            text,
+            publish,
+            cancellationToken
+        );
     }
 
     public async Task CloseAsync(
@@ -80,17 +70,7 @@ internal sealed class DocumentDiagnosticsService
         Func<IReadOnlyList<Diagnostic>, Task> publish,
         CancellationToken cancellationToken = default)
     {
-        DocumentState state;
-        long generation;
-
-        lock (_documentsLock)
-        {
-            state = _documents.GetOrAdd(
-                uri,
-                _ => new DocumentState()
-            );
-            generation = state.Close();
-        }
+        var state = _documentStore.Close(uri, out var generation);
 
         try
         {
@@ -110,18 +90,7 @@ internal sealed class DocumentDiagnosticsService
         }
         finally
         {
-            lock (_documentsLock)
-            {
-                if (state.IsClosed(generation))
-                {
-                    _documents.TryRemove(
-                        new KeyValuePair<string, DocumentState>(
-                            uri,
-                            state
-                        )
-                    );
-                }
-            }
+            _documentStore.RemoveClosed(uri, state, generation);
         }
     }
 

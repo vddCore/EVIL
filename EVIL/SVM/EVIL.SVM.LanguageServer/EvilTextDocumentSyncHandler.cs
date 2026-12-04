@@ -15,11 +15,14 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Server.Capabilities;
 internal sealed class EvilTextDocumentSyncHandler : TextDocumentSyncHandlerBase
 {
     private readonly ILanguageServerFacade _languageServer;
-    private readonly DocumentDiagnosticsService _documentDiagnostics = new();
+    private readonly DocumentDiagnosticsService _documentDiagnostics;
 
-    public EvilTextDocumentSyncHandler(ILanguageServerFacade languageServer)
+    public EvilTextDocumentSyncHandler(
+        ILanguageServerFacade languageServer,
+        DocumentDiagnosticsService documentDiagnostics)
     {
         _languageServer = languageServer;
+        _documentDiagnostics = documentDiagnostics;
     }
 
     public override TextDocumentAttributes GetTextDocumentAttributes(DocumentUri uri)
