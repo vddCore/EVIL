@@ -14,7 +14,7 @@ using NUnit.Framework;
 public class DisassemblyModelTests : EvilTest
 {
     [Test]
-    public void InstructionDecoder_DecodesBasicArithmeticAndVariables()
+    public void Decode_WithArithmeticAndVariables_ReturnsExpectedInstructions()
     {
         var script = """
             fn test(a, b) {
@@ -51,7 +51,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_DecodesSliceFlagsWithoutDesynchronizing()
+    public void Decode_WithSliceFlags_RemainsSynchronized()
     {
         var script = """
             fn from_end(values) {
@@ -91,7 +91,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_DecodesTableFieldKeysWithoutDesynchronizing()
+    public void Decode_WithTableFieldKeys_RemainsSynchronized()
     {
         var chunk = Compiler.Compile(
             "val {name, points: score} <- source;",
@@ -114,7 +114,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_CorrectlyDecodesXargsWithoutDesynchronizing()
+    public void Decode_WithXargs_RemainsSynchronized()
     {
         var script = """
             fn variadic(first) {
@@ -168,7 +168,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_DecodesControlFlowAndLabels()
+    public void Decode_WithControlFlowAndLabels_ReturnsBranchInstructions()
     {
         var script = """
             fn test(x) {
@@ -205,7 +205,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_DecodesSwitchStatement()
+    public void Decode_WithSwitchStatement_ReturnsSwitchInstructions()
     {
         var script = """
             fn test(x) {
@@ -334,7 +334,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_PreservesFullSourceLocationAndFormatterLineProjection()
+    public void Decode_WithSourceLocation_PreservesFullLocationAndLineProjection()
     {
         using var chunk = new Chunk("source_location");
         chunk.CodeGenerator.Emit(OpCode.NOOP);
@@ -373,7 +373,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_HandlesClosuresAndSubChunks()
+    public void Decode_WithClosuresAndSubchunks_ReturnsClosureInstructions()
     {
         var script = """
             fn outer(x) {
@@ -536,7 +536,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void ChunkDisassembly_GetForLine_NonExistentLine_ReturnsEmptyList()
+    public void GetForLine_WithNonexistentLine_ReturnsEmptyList()
     {
         var script = "fn test() { ret 1; }";
         var chunk = Compiler.Compile(script, "test_nonexistent_line");
@@ -547,7 +547,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_DecodesNumericConstantsAndDoubleOperands()
+    public void Decode_WithNumericConstantsAndDoubleOperands_ReturnsExpectedInstructions()
     {
         var script = """
             fn test() {
@@ -574,7 +574,7 @@ public class DisassemblyModelTests : EvilTest
     }
 
     [Test]
-    public void InstructionDecoder_DecodesLoopBackwardBranches()
+    public void Decode_WithLoopBranches_ReturnsBackwardBranches()
     {
         var script = """
             fn test() {
