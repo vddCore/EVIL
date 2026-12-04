@@ -8,7 +8,7 @@ using Shouldly;
 public class MathModuleTest : ModuleTest<MathModule>
 {
     [Test]
-    public void Abs()
+    public void Abs_WithNegativeNumber_ReturnsAbsoluteValue()
     {
         EvilTestResult(
             "fn test() -> math.abs(-2137);"
@@ -16,7 +16,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Acos()
+    public void Acos_WithFractionalInput_ReturnsExpectedAngle()
     {
         Math.Round(
             EvilTestResult(
@@ -26,7 +26,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Acosh()
+    public void Acosh_WithPositiveInput_ReturnsExpectedAngle()
     {
         Math.Round(
             EvilTestResult(
@@ -36,7 +36,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Asin()
+    public void Asin_WithFractionalInput_ReturnsExpectedAngle()
     {
         Math.Round(
             EvilTestResult(
@@ -46,7 +46,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Asinh()
+    public void Asinh_WithPositiveInput_ReturnsExpectedAngle()
     {
         Math.Round(
             EvilTestResult(
@@ -56,7 +56,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Atan()
+    public void Atan_WithLargeInput_ReturnsExpectedAngle()
     {
         Math.Round(
             EvilTestResult(
@@ -66,7 +66,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Atanh()
+    public void Atanh_WithBoundedInput_ReturnsExpectedValue()
     {
         Math.Round(
             EvilTestResult(
@@ -76,7 +76,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Atan2()
+    public void Atan2_WithCoordinates_ReturnsExpectedAngle()
     {
         Math.Round(
             EvilTestResult(
@@ -86,7 +86,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Cbrt()
+    public void Cbrt_WithPerfectCube_ReturnsCubeRoot()
     {
         Math.Round(
             EvilTestResult(
@@ -96,7 +96,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Ceil()
+    public void Ceil_WithFractionalInput_RoundsUp()
     {
         Math.Round(
             EvilTestResult(
@@ -106,7 +106,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Clamp()
+    public void Clamp_WithInputBelowMinimum_ReturnsMinimum()
     {
         Math.Round(
             EvilTestResult(
@@ -116,7 +116,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Cos()
+    public void Cos_WithPiOverSix_ReturnsExpectedValue()
     {
         Math.Round(
             EvilTestResult(
@@ -126,7 +126,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Cosh()
+    public void Cosh_WithPiOverSix_ReturnsExpectedValue()
     {
         Math.Round(
             EvilTestResult(
@@ -136,7 +136,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Exp()
+    public void Exp_WithPositiveInput_ReturnsExpectedValue()
     {
         Math.Round(
             EvilTestResult(
@@ -146,7 +146,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Floor()
+    public void Floor_WithFractionalInput_RoundsDown()
     {
         Math.Round(
             EvilTestResult(
@@ -156,7 +156,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Lerp()
+    public void Lerp_WithUnitIntervalFactors_InterpolatesBetweenEndpoints()
     {
         var t = EvilTestResult(
             "fn test() -> {" +
@@ -178,7 +178,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Log()
+    public void Log_WithExplicitBase_ReturnsExpectedPower()
     {
         Math.Round(
             EvilTestResult(
@@ -188,7 +188,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Log2()
+    public void Log2_WithPowerOfTwo_ReturnsExponent()
     {
         Math.Round(
             EvilTestResult(
@@ -198,7 +198,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Log10()
+    public void Log10_WithPowerOfTen_ReturnsExponent()
     {
         Math.Round(
             EvilTestResult(
@@ -208,7 +208,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Max()
+    public void Max_WithAscendingInputs_ReturnsLargestValue()
     {
         Math.Round(
             EvilTestResult(
@@ -218,7 +218,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Min()
+    public void Min_WithAscendingInputs_ReturnsSmallestValue()
     {
         Math.Round(
             EvilTestResult(
@@ -228,7 +228,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Pow()
+    public void Pow_WithIntegerExponent_ReturnsPower()
     {
         Math.Round(
             EvilTestResult(
@@ -238,7 +238,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Round()
+    public void Round_WithDifferentPrecisions_ReturnsRoundedValues()
     {
         var t = EvilTestResult(
             "fn test() -> { " +
@@ -252,7 +252,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Sin()
+    public void Sin_WithPiOverSix_ReturnsExpectedValue()
     {
         Math.Round(
             EvilTestResult(
@@ -262,7 +262,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void SinCos()
+    public void SinCos_WithPiOverSix_ReturnsBothTrigonometricValues()
     {
         var t = EvilTestResult("fn test() -> math.sincos(math.pi/6);").Table!;
         Math.Round(t["sin"].Number, 1).ShouldBe(0.5);
@@ -270,7 +270,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Sinh()
+    public void Sinh_WithPiOverEight_ReturnsExpectedValue()
     {
         Math.Round(
             EvilTestResult(
@@ -280,7 +280,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Sqrt()
+    public void Sqrt_WithPerfectSquare_ReturnsSquareRoot()
     {
         EvilTestResult(
             "fn test() -> math.sqrt(400);"
@@ -288,7 +288,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Tan()
+    public void Tan_WithPiOverSix_ReturnsExpectedValue()
     {
         Math.Round(
             EvilTestResult(
@@ -298,7 +298,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Tanh()
+    public void Tanh_WithFiniteInput_ReturnsExpectedValue()
     {
         Math.Round(
             EvilTestResult(
@@ -308,7 +308,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Trunc()
+    public void Trunc_WithFractionalInput_RemovesFractionalPart()
     {
         EvilTestResult(
             "fn test() -> math.trunc(13333.411321443134213);"
@@ -316,7 +316,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Rad2Deg()
+    public void Rad2Deg_WithRadianInput_ReturnsDegrees()
     {
         Math.Round(
             EvilTestResult(
@@ -326,7 +326,7 @@ public class MathModuleTest : ModuleTest<MathModule>
     }
 
     [Test]
-    public void Deg2Rad()
+    public void Deg2Rad_WithDegreeInput_ReturnsRadians()
     {
         Math.Round(
             EvilTestResult(
