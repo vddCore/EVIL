@@ -71,7 +71,7 @@ public class CompilerDiagnosticTests
 
     [TestCase(false, "break")]
     [TestCase(true, "skip")]
-    public void Compiler_DirectAstLoopControlCannotTargetLoopFromAnotherChunk(bool isSkip, string keyword)
+    public void Compile_WithLoopControlFromAnotherChunk_RejectsOuterTarget(bool isSkip, string keyword)
     {
         Statement statement = isSkip ? new SkipStatement() : new BreakStatement();
         var nestedFunction = new FnExpression(null, new BlockStatement([statement]));
@@ -89,7 +89,7 @@ public class CompilerDiagnosticTests
 
     [TestCase("break")]
     [TestCase("skip")]
-    public void Compiler_NestedFunctionCannotUseOuterLoopControl(string keyword)
+    public void Compile_WithNestedFunctionLoopControl_RejectsOuterTarget(string keyword)
     {
         var compiler = new Compiler();
         var source = $"fn outer() {{ while (true) {{ loc fn nested() {{ {keyword}; }} }} }}";
@@ -101,7 +101,7 @@ public class CompilerDiagnosticTests
     }
 
     [Test]
-    public void Compiler_DirectAstRetryCannotTargetTryFromAnotherChunk()
+    public void Compile_WithRetryFromAnotherChunk_RejectsOuterTarget()
     {
         var nestedFunction = new FnStatement(
             new IdentifierNode("nested"),
@@ -331,7 +331,7 @@ public class CompilerDiagnosticTests
     }
 
     [Test]
-    public void Compiler_IndexedFunctionPrefixAndSuffixNamesRemainDistinct()
+    public void Compile_WithIndexedFunctionNameCollisions_PreservesDistinctNames()
     {
         var compiler = new Compiler();
         var source = """
@@ -362,7 +362,7 @@ public class CompilerDiagnosticTests
     }
 
     [Test]
-    public void Compiler_TargetedFunctionPrefixAndSuffixNamesRemainDistinct()
+    public void Compile_WithTargetedFunctionNameCollisions_PreservesDistinctNames()
     {
         var compiler = new Compiler();
         var source = """
