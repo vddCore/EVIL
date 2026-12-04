@@ -20,6 +20,8 @@ public record CompilerOptions
     public bool EnableAnalyzers { get; set; } = true;
     public int MaxErrors { get; set; } = 64;
 
+    public IReadOnlyList<string>? BuiltInSymbols { get; init; }
+    
     public IList<IBytecodeOptimizer> BytecodeOptimizers { get; init; } = new List<IBytecodeOptimizer>();
 
     public bool WarningsAsErrors { get; set; }

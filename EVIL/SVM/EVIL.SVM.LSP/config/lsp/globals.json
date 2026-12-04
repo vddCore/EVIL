@@ -1,0 +1,17 @@
+[
+  "math",
+  "io",
+  "tbl",
+  "arr",
+  "str",
+  "evil",
+  "assert",
+  "dofile",
+  "require",
+  "print",
+  "fs",
+  "time",
+  "core",
+  "debug",
+  "convert"
+]

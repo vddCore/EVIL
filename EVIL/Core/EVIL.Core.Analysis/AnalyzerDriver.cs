@@ -1,6 +1,7 @@
 namespace EVIL.Core.Analysis;
 
 using System.Collections.Generic;
+using System.Linq;
 using EVIL.Core.Diagnostics;
 using EVIL.Core.Analysis.Analyzers;
 using EVIL.Core.Grammar.AST.Miscellaneous;
@@ -8,16 +9,20 @@ using EVIL.Core.Grammar.AST.Miscellaneous;
 public sealed class AnalyzerDriver
 {
     private readonly List<IDiagnosticAnalyzer> _analyzers = [];
+    private readonly string[]? _builtInSymbols;
 
     public IReadOnlyList<IDiagnosticAnalyzer> Analyzers => _analyzers;
 
-    public AnalyzerDriver()
+    public AnalyzerDriver(
+        IEnumerable<IDiagnosticAnalyzer>? analyzers = null,
+        IEnumerable<string>? builtInSymbols = null)
     {
-    }
+        if (analyzers is not null)
+        {
+            _analyzers.AddRange(analyzers);
+        }
 
-    public AnalyzerDriver(IEnumerable<IDiagnosticAnalyzer> analyzers)
-    {
-        _analyzers.AddRange(analyzers);
+        _builtInSymbols = builtInSymbols?.ToArray();
     }
 
     public AnalyzerDriver AddAnalyzer(IDiagnosticAnalyzer analyzer)
@@ -32,9 +37,9 @@ public sealed class AnalyzerDriver
         return this;
     }
 
-    public static AnalyzerDriver CreateDefault()
+    public static AnalyzerDriver CreateDefault(IEnumerable<string>? builtInSymbols = null)
     {
-        return new AnalyzerDriver()
+        return new AnalyzerDriver(builtInSymbols: builtInSymbols)
             .AddAnalyzer(new MissingByElseArmAnalyzer())
             .AddAnalyzer(new RedundantSelfParameterAnalyzer())
             .AddAnalyzer(new UnusedVariableAnalyzer())
@@ -57,7 +62,7 @@ public sealed class AnalyzerDriver
     {
         if (_analyzers.Count == 0) return;
 
-        var context = new AnalysisContext();
+        var context = new AnalysisContext(_builtInSymbols);
         foreach (var analyzer in _analyzers)
         {
             analyzer.Initialize(context);

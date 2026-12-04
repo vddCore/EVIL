@@ -34,6 +34,36 @@ public class LanguageServerTests
     }
 
     [Test]
+    public void Analyze_UsesProvidedBuiltInsInsteadOfDefaultNames()
+    {
+        const string customGlobalSource = "val _port = CUSTOM.port;";
+        const string defaultGlobalSource = "val _port = math.port;";
+
+        var configuredCustom = EvilDiagnosticMapper.Analyze(
+            customGlobalSource,
+            "file:///test.vil",
+            ["CUSTOM"]
+        );
+        var omittedCustom = EvilDiagnosticMapper.Analyze(
+            customGlobalSource,
+            "file:///test.vil",
+            ["OTHER"]
+        );
+        var replacedDefault = EvilDiagnosticMapper.Analyze(
+            defaultGlobalSource,
+            "file:///test.vil",
+            ["CUSTOM"]
+        );
+
+        configuredCustom.ShouldNotContain(diagnostic => diagnostic.Code.HasValue
+            && diagnostic.Code.Value.Equals((LspDiagnosticCode)"EV8014"));
+        omittedCustom.ShouldContain(diagnostic => diagnostic.Code.HasValue
+            && diagnostic.Code.Value.Equals((LspDiagnosticCode)"EV8014"));
+        replacedDefault.ShouldContain(diagnostic => diagnostic.Code.HasValue
+            && diagnostic.Code.Value.Equals((LspDiagnosticCode)"EV8014"));
+    }
+
+    [Test]
     public void Analyze_MapsUnusedVariableToEntireIdentifier()
     {
         const string source = "val unusedName = 1;";
@@ -265,14 +295,15 @@ public class LanguageServerTests
     }
 
     [Test]
-    public async Task ConfigureServices_RegistersSharedDocumentServices()
+    public async Task ConfigureServices_RegistersSharedServicesAndConfiguredBuiltIns()
     {
         var services = new ServiceCollection();
-        EvilLanguageServer.ConfigureServices(services);
+        EvilLanguageServer.ConfigureServices(services, ["CUSTOM"]);
 
         using var provider = services.BuildServiceProvider();
         var documentStore = provider.GetRequiredService<EvilDocumentStore>();
         var diagnostics = provider.GetRequiredService<DocumentDiagnosticsService>();
+        var published = new List<IReadOnlyList<LspDiagnostic>>();
 
         provider.GetRequiredService<EvilDocumentStore>().ShouldBeSameAs(documentStore);
         provider.GetRequiredService<DocumentDiagnosticsService>().ShouldBeSameAs(diagnostics);
@@ -280,13 +311,19 @@ public class LanguageServerTests
         await diagnostics.OpenAsync(
             "file:///injected-document.vil",
             1,
-            "val item = 1;",
-            _ => Task.CompletedTask
+            "val _port = CUSTOM.port;",
+            values =>
+            {
+                published.Add(values);
+                return Task.CompletedTask;
+            }
         );
 
         documentStore.TryGetSnapshot("file:///injected-document.vil", out var snapshot).ShouldBeTrue();
         snapshot.ShouldNotBeNull();
-        snapshot.Text.ShouldBe("val item = 1;");
+        snapshot.Text.ShouldBe("val _port = CUSTOM.port;");
+        published.Single().ShouldNotContain(diagnostic => diagnostic.Code.HasValue
+            && diagnostic.Code.Value.Equals((LspDiagnosticCode)"EV8014"));
     }
 
 }

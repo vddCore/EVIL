@@ -18,15 +18,56 @@ public class AnalysisTests
         string source,
         params IDiagnosticAnalyzer[] analyzers)
     {
+        return ParseAndAnalyze(source, null, analyzers);
+    }
+
+    private static (ProgramNode Program, DiagnosticBag Bag) ParseAndAnalyze(
+        string source,
+        IEnumerable<string>? builtInSymbols,
+        params IDiagnosticAnalyzer[] analyzers)
+    {
         var parserBag = new DiagnosticBag();
         var parser = new Parser(parserBag, "test.vil");
         var program = parser.Parse(source);
 
-        var driver = new AnalyzerDriver(analyzers);
+        var driver = new AnalyzerDriver(analyzers, builtInSymbols);
         var analysisBag = new DiagnosticBag();
         driver.Analyze(program, "test.vil", analysisBag);
 
         return (program, analysisBag);
+    }
+
+    [Test]
+    public void GlobalSymbolResolver_UsesConfiguredBuiltInsWithoutChangingDefaults()
+    {
+        var configuredResolver = new GlobalSymbolResolver(["CUSTOM"]);
+        var defaultResolver = new GlobalSymbolResolver();
+
+        configuredResolver.IsKnownNonNilSingleton("CUSTOM").ShouldBeTrue();
+        configuredResolver.IsDynamicAmbientGlobal("CUSTOM").ShouldBeFalse();
+        configuredResolver.IsKnownNonNilSingleton("math").ShouldBeFalse();
+        configuredResolver.IsDynamicAmbientGlobal("math").ShouldBeTrue();
+
+        defaultResolver.IsKnownNonNilSingleton("math").ShouldBeTrue();
+        defaultResolver.IsDynamicAmbientGlobal("CUSTOM").ShouldBeTrue();
+    }
+
+    [Test]
+    public void UncheckedGlobalDereferenceAnalyzer_UsesConfiguredBuiltIns()
+    {
+        var (_, configuredBag) = ParseAndAnalyze(
+            "val _port = CUSTOM.port;",
+            ["CUSTOM"],
+            new UncheckedGlobalDereferenceAnalyzer()
+        );
+        var (_, omittedBag) = ParseAndAnalyze(
+            "val _port = CUSTOM.port;",
+            ["OTHER"],
+            new UncheckedGlobalDereferenceAnalyzer()
+        );
+
+        configuredBag.Count.ShouldBe(0);
+        omittedBag.Diagnostics.ShouldContain(diagnostic => diagnostic.Id == "EV8014");
     }
 
     [Test]

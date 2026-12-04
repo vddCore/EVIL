@@ -1,6 +1,7 @@
 namespace EVIL.Core.Analysis;
 
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
@@ -10,6 +11,12 @@ using EVIL.Core.Grammar.AST.Statements;
 
 public sealed partial class GlobalSymbolResolver
 {
+    private static readonly string[] DefaultBuiltInSymbolNames =
+    [
+        "math", "io", "tbl", "arr", "str", "evil", "assert",
+        "dofile", "require", "print", "fs", "time", "core", "debug",
+        "convert"
+    ];
     public static readonly GlobalSymbolResolver Default = new();
 
     private static readonly Dictionary<Type, Func<string, AstNode, bool>> LexicalScopeScanners = new();
@@ -19,16 +26,17 @@ public sealed partial class GlobalSymbolResolver
         RegisterScanners();
     }
 
-    public static readonly HashSet<string> BuiltInSymbols = new(StringComparer.Ordinal)
-    {
-        "math", "io", "tbl", "arr", "str", "evil", "assert",
-        "dofile", "require", "print", "fs", "time", "core", "debug", 
-        "convert"
-    };
-    
+    public IReadOnlySet<string> BuiltInSymbols { get; }
+
     private readonly HashSet<string> _declaredTopLevelFunctions = new(StringComparer.Ordinal);
     private readonly HashSet<string> _declaredTopLevelVariables = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ambientConfiguredGlobals = new(StringComparer.Ordinal);
+
+    public GlobalSymbolResolver(IEnumerable<string>? builtInSymbols = null)
+    {
+        BuiltInSymbols = (builtInSymbols ?? DefaultBuiltInSymbolNames)
+            .ToFrozenSet(StringComparer.Ordinal);
+    }
 
     public void IndexProgram(ProgramNode program)
     {
@@ -58,7 +66,7 @@ public sealed partial class GlobalSymbolResolver
         }
     }
 
-    public static bool IsKnownNonNilSingleton(string identifier)
+    public bool IsKnownNonNilSingleton(string identifier)
         => BuiltInSymbols.Contains(identifier);
 
     public bool IsDeclaredTopLevelFunction(string identifier)

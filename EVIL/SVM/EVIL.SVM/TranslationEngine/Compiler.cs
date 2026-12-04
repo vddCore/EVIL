@@ -68,12 +68,13 @@ public partial class Compiler : AstVisitor
 
     public CompilerOptions Options { get; }
     public CompilerLog Log { get; }
-    public AnalyzerDriver AnalyzerDriver { get; set; } = AnalyzerDriver.CreateDefault();
+    public AnalyzerDriver AnalyzerDriver { get; set; }
     public bool HasReplResult { get; private set; }
 
     public Compiler(CompilerOptions? compilerOptions = null)
     {
         Options = (compilerOptions ??= CompilerOptions.Default);
+        AnalyzerDriver = AnalyzerDriver.CreateDefault(Options.BuiltInSymbols);
         Log = new CompilerLog(this);
     }
 

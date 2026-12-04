@@ -12,7 +12,12 @@ public sealed class AnalysisContext
     public IReadOnlyDictionary<Type, List<Action<SyntaxNodeAnalysisContext>>> SyntaxNodeActions => _syntaxNodeActions;
     public IReadOnlyList<Action<ProgramAnalysisContext>> ProgramActions => _programActions;
 
-    public GlobalSymbolResolver SymbolResolver { get; } = new();
+    public GlobalSymbolResolver SymbolResolver { get; }
+
+    public AnalysisContext(IEnumerable<string>? builtInSymbols = null)
+    {
+        SymbolResolver = new GlobalSymbolResolver(builtInSymbols);
+    }
 
     public void RegisterSyntaxNodeAction<TNode>(Action<SyntaxNodeAnalysisContext<TNode>> action) where TNode : AstNode
     {

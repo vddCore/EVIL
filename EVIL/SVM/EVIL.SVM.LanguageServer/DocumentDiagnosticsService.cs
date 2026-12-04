@@ -2,6 +2,7 @@ namespace EVIL.SVM.LanguageServer;
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using OmniSharp.Extensions.LanguageServer.Protocol.Models;
@@ -9,12 +10,16 @@ using OmniSharp.Extensions.LanguageServer.Protocol.Models;
 internal sealed class DocumentDiagnosticsService
 {
     private readonly EvilDocumentStore _documentStore;
+    private readonly string[]? _builtInSymbols;
 
     internal int TrackedDocumentCount => _documentStore.TrackedDocumentCount;
 
-    public DocumentDiagnosticsService(EvilDocumentStore documentStore)
+    public DocumentDiagnosticsService(
+        EvilDocumentStore documentStore,
+        IEnumerable<string>? builtInSymbols = null)
     {
         _documentStore = documentStore;
+        _builtInSymbols = builtInSymbols?.ToArray();
     }
 
     public Task OpenAsync(
@@ -103,7 +108,7 @@ internal sealed class DocumentDiagnosticsService
         Func<IReadOnlyList<Diagnostic>, Task> publish,
         CancellationToken cancellationToken)
     {
-        var diagnostics = EvilDiagnosticMapper.Analyze(text, uri);
+        var diagnostics = EvilDiagnosticMapper.Analyze(text, uri, _builtInSymbols);
 
         await state.PublishLock.WaitAsync(cancellationToken);
         

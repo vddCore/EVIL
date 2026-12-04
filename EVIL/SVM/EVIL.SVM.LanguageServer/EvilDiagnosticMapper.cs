@@ -12,9 +12,15 @@ using Range = OmniSharp.Extensions.LanguageServer.Protocol.Models.Range;
 
 internal static class EvilDiagnosticMapper
 {
-    public static IReadOnlyList<Diagnostic> Analyze(string text, string fileName)
+    public static IReadOnlyList<Diagnostic> Analyze(
+        string text,
+        string fileName,
+        IReadOnlyList<string>? builtInSymbols = null)
     {
-        var compiler = new Compiler(CompilerOptions.Default);
+        var compiler = new Compiler(CompilerOptions.Default with
+        {
+            BuiltInSymbols = builtInSymbols
+        });
 
         try
         {
