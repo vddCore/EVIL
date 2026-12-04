@@ -37,9 +37,22 @@ public partial class Parser
                     location = Match(Token.Number);
                 }
 
+                if (!double.TryParse(
+                        token.Value,
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out var number
+                    ))
+                {
+                    throw new ParserException(
+                        $"Malformed numeric constant '{token.Value}'.",
+                        token.Location with { FilePath = FilePath }
+                    );
+                }
+
                 return WithSourceRange(
                     new NumberConstant(
-                        sign * double.Parse(token.Value)
+                        sign * number
                     ) { Location = location },
                     startToken,
                     endToken
@@ -75,13 +88,23 @@ public partial class Parser
             case TokenType.HexInteger:
             {
                 var location = Match(Token.HexInteger);
+
+                if (!long.TryParse(
+                        token.Value,
+                        NumberStyles.HexNumber,
+                        CultureInfo.InvariantCulture,
+                        out var number
+                    ))
+                {
+                    throw new ParserException(
+                        $"Hexadecimal numeric constant '0x{token.Value}' is outside the supported range.",
+                        token.Location with { FilePath = FilePath }
+                    );
+                }
                 
                 return WithSourceRange(
                     new NumberConstant(
-                        long.Parse(
-                            token.Value,
-                            NumberStyles.HexNumber
-                        )
+                        number
                     ) { Location = location },
                     token,
                     token

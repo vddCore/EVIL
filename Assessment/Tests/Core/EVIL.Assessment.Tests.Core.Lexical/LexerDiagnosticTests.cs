@@ -56,6 +56,31 @@ public class LexerDiagnosticTests : LexerTestBase
         exception.ShouldNotBeNull();
     }
 
+    [TestCase("1e")]
+    [TestCase("1e+")]
+    public void MalformedExponent_IsReportedAndReturnsSafeToken(string source)
+    {
+        var diagnostics = new DiagnosticBag();
+        _lexer = new Lexer(diagnostics, "input.evil");
+
+        _lexer.LoadSource(source);
+
+        diagnostics.Count.ShouldBe(1);
+        diagnostics.Diagnostics[0].Id.ShouldBe("EV0101");
+        CurrentToken.Type.ShouldBe(TokenType.Number);
+        CurrentToken.Value.ShouldBe("0");
+    }
+
+    [TestCase("1e")]
+    [TestCase("1e+")]
+    public void MalformedExponent_WithoutDiagnosticSink_ThrowsLexerException(string source)
+    {
+        var exception = Assert.Throws<LexerException>(() => _lexer.LoadSource(source));
+
+        exception.ShouldNotBeNull();
+        exception.Message.ShouldBe("Malformed exponent.");
+    }
+
     [Test]
     public void UnterminatedBlockComment_IsReportedAtCommentStartToDiagnosticSink()
     {

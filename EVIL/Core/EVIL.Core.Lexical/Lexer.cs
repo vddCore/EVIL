@@ -648,13 +648,17 @@ public class Lexer
                     number += State.Character;
                     Advance();
                 }
-                else if (!char.IsDigit(State.Character))
+
+                if (!char.IsDigit(State.Character))
                 {
                     ReportLexerError(
                         CompilerDiagnostics.MalformedNumericConstant,
                         CurrentCharacterLocation(),
-                        "Malformed exponent."
+                        "Malformed exponent.",
+                        number
                     );
+
+                    return Token.CreateNumber("0");
                 }
             }
             else
