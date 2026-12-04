@@ -30,7 +30,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize()
+    public void SerializeDeserialize_WithChunk_PreservesStructureAndExecution()
     {
         var source = "#[jp2;gmd(2137)] fn main(a, b = 123, c = \"brokuł\") { " +
                      "  rw val f = 33.3, " +
@@ -65,7 +65,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerialize_UsesV6SectionDirectoryAndWholeFrameDigest()
+    public void Serialize_WithV6SectionDirectoryAndDigest_WritesExpectedFrame()
     {
         var chunk = new Chunk("directory");
         using var stream = new MemoryStream();
@@ -110,7 +110,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsTruncatedFrame()
+    public void Deserialize_WithTruncatedFrame_RejectsFrame()
     {
         var frame = Serialize(new Chunk("truncated"));
         using var stream = new MemoryStream(frame, 0, frame.Length - 1, false, true);
@@ -121,7 +121,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsFrameDigestMismatch()
+    public void Deserialize_WithDigestMismatch_RejectsFrame()
     {
         var frame = Serialize(new Chunk("digest"));
         frame[^1] ^= 0x80;
@@ -134,7 +134,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsOverlappingSectionRanges()
+    public void Deserialize_WithOverlappingSectionRanges_RejectsFrame()
     {
         var frame = Serialize(new Chunk("overlap"));
         var metadataOffset = BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(32, 4));
@@ -149,7 +149,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsUnknownHeaderFlags()
+    public void Deserialize_WithUnknownHeaderFlags_RejectsFrame()
     {
         var frame = Serialize(new Chunk("flags"));
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(20, 4), 1u << 31);
@@ -163,7 +163,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsExcessiveSectionCounts()
+    public void Deserialize_WithExcessiveSectionCounts_RejectsFrame()
     {
         var frame = Serialize(new Chunk("count"));
         var sectionCount = BinaryPrimitives.ReadUInt16LittleEndian(frame.AsSpan(6, 2));
@@ -191,7 +191,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsDuplicateSectionTags()
+    public void Deserialize_WithDuplicateSectionTags_RejectsFrame()
     {
         var frame = Serialize(new Chunk("duplicate-tag"));
         var stringPoolEntry = FindSectionEntry(frame, 2);
@@ -206,7 +206,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsMissingRequiredSection()
+    public void Deserialize_WithoutRequiredSection_RejectsFrame()
     {
         var frame = Serialize(new Chunk("missing-section"));
         var metadataEntry = FindSectionEntry(frame, 1);
@@ -222,7 +222,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsUnknownRequiredSection()
+    public void Deserialize_WithUnknownRequiredSection_RejectsFrame()
     {
         var frame = Serialize(new Chunk("unknown-required"));
         var metadataEntry = FindSectionEntry(frame, 1);
@@ -237,7 +237,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsOutOfFrameSectionRanges()
+    public void Deserialize_WithOutOfFrameSectionRanges_RejectsFrame()
     {
         var frame = Serialize(new Chunk("out-of-frame"));
         var codeEntry = FindSectionEntry(frame, 3);
@@ -248,7 +248,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsTrailingBytesInKnownSections()
+    public void Deserialize_WithTrailingBytesInKnownSection_RejectsFrame()
     {
         var frame = Serialize(new Chunk("section-trailing"));
         var metadataEntry = FindSectionEntry(frame, 1);
@@ -303,7 +303,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkDeserialize_RejectsInvalidMetadataReferences()
+    public void Deserialize_WithInvalidMetadataReferences_RejectsFrame()
     {
         var chunk = new Chunk("invalid-reference");
         chunk.AllocateParameter();
@@ -328,7 +328,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkReader_ReadsMultiByteOperandsAsLittleEndian()
+    public void Read_WithMultiByteOperands_UsesLittleEndian()
     {
         var reader = new CodeReader([
             0x78, 0x56, 0x34, 0x12,
@@ -343,7 +343,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize_PreservesArrayDeconstructionOperand()
+    public void SerializeDeserialize_WithArrayDeconstruction_PreservesOperand()
     {
         var originalChunk = _compiler.Compile("val [first, second] <- [1, 2];");
 
@@ -372,7 +372,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize_PreservesTableFieldKeys()
+    public void SerializeDeserialize_WithTableFieldKeys_PreservesKeys()
     {
         var originalChunk = _compiler.Compile(
             "val {name, points: score, ['total points']: total} <- source;"
@@ -405,7 +405,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize_PreservesProtectedRegions()
+    public void SerializeDeserialize_WithProtectedRegions_PreservesRegions()
     {
         var originalChunk = new Compiler().Compile("try { throw 1; } catch (e) { }");
 
@@ -427,7 +427,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize_PreservesGeneratedNamesAndDebugLocations()
+    public void SerializeDeserialize_WithGeneratedNamesAndDebugLocations_PreservesMetadata()
     {
         var compiler = new Compiler();
         var source = """
@@ -461,7 +461,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize_PreservesLocationFieldsUsingLegacyDebugWireFormat()
+    public void SerializeDeserialize_WithLocationFields_UsesLegacyDebugWireFormat()
     {
         using var originalChunk = new Chunk("debug_locations");
         originalChunk.CodeGenerator.Emit(OpCode.NOOP);
@@ -531,7 +531,7 @@ public class ChunkSerializationTests
     [TestCase(3)]
     [TestCase(4)]
     [TestCase(5)]
-    public void ChunkDeserialize_RejectsUnsupportedVersions(int version)
+    public void Deserialize_WithUnsupportedVersion_RejectsFrame(int version)
     {
         using var stream = new MemoryStream([
             (byte)'E', (byte)'V', (byte)'C', 0x06, (byte)version
@@ -545,7 +545,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void RootChunk_UsesReadableSourceBasedName()
+    public void Compile_WithSourceBasedName_UsesReadableRootName()
     {
         const string fileName = "src/demo.vil";
         var chunk = new Compiler().Compile("val value = 1;", fileName);
@@ -565,7 +565,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize_PreservesClosureOwnerIdentities()
+    public void SerializeDeserialize_WithClosureOwners_PreservesIdentities()
     {
         var originalChunk = new Compiler().Compile(
             "val value = 1; val closure = fn() -> value;",
@@ -585,7 +585,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void ChunkSerializeDeserialize_PreservesClosureContexts()
+    public void SerializeDeserialize_WithClosureContexts_PreservesValues()
     {
         var originalChunk = new Compiler().Compile("val value = 1;");
         var context = originalChunk.SetClosureContext("owner");
