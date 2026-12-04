@@ -11,7 +11,7 @@ public class DeadCodeEliminationTests : EvilTest
 {
 
     [Test]
-    public void DeadCodeElimination_Ret_StripsSubsequentSiblingStatements()
+    public void Run_WithReturnStatement_StripsFollowingSiblings()
     {
         var script = """
             fn test() {
@@ -85,7 +85,7 @@ public class DeadCodeEliminationTests : EvilTest
     }
 
     [Test]
-    public void DeadCodeElimination_Throw_StripsSubsequentSiblingStatements()
+    public void Run_WithThrowStatement_StripsFollowingSiblings()
     {
         var script = """
             fn test() {
@@ -151,7 +151,7 @@ public class DeadCodeEliminationTests : EvilTest
     }
 
     [Test]
-    public void DeadCodeElimination_Break_StripsSubsequentStatementsInLoop()
+    public void Run_WithBreakStatement_StripsFollowingLoopStatements()
     {
         var script = """
             fn test() {
@@ -225,7 +225,7 @@ public class DeadCodeEliminationTests : EvilTest
     }
 
     [Test]
-    public void DeadCodeElimination_Skip_StripsSubsequentStatementsInLoop()
+    public void Run_WithSkipStatement_StripsFollowingLoopStatements()
     {
         var script = """
             fn test() {
@@ -298,7 +298,7 @@ public class DeadCodeEliminationTests : EvilTest
     }
 
     [Test]
-    public void DeadCodeElimination_IfElse_BothBranchesExit_StripsSubsequentStatements()
+    public void Optimize_WithBothIfElseBranchesExiting_StripsFollowingStatements()
     {
         var script = """
             fn test(x) {
@@ -376,7 +376,7 @@ public class DeadCodeEliminationTests : EvilTest
     }
 
     [Test]
-    public void DeadCodeElimination_IfElse_OneBranchExits_PreservesSubsequentStatements()
+    public void Optimize_WithOneIfElseBranchExiting_PreservesFollowingStatements()
     {
         var script = """
             fn test(x) {
@@ -398,7 +398,7 @@ public class DeadCodeEliminationTests : EvilTest
     }
 
     [Test]
-    public void DeadCodeElimination_Retry_StripsSubsequentStatementsInCatchBlock()
+    public void Run_WithRetryInCatchBlock_StripsFollowingStatements()
     {
         var script = """
             fn test() {
