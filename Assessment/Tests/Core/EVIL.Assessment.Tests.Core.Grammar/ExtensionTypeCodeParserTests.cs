@@ -11,7 +11,7 @@ using Shouldly;
 public class ExtensionTypeCodeParserTests : ParserTestBase
 {
     [Test]
-    public void ExtensionTypeCode_ParsesAsTypeCodeConstant()
+    public void Parse_ExtensionTypeCode_ProducesTypeCodeConstant()
     {
         var program = BuildProgramTree("Extension;");
         var statement = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -22,7 +22,7 @@ public class ExtensionTypeCodeParserTests : ParserTestBase
 
     [TestCase("value is Extension", false)]
     [TestCase("value !is Extension", true)]
-    public void ExtensionTypeCode_ParsesInTypeChecks(string source, bool invert)
+    public void Parse_ExtensionTypeCodeInTypeCheck_PreservesTypeAndInversion(string source, bool invert)
     {
         var program = BuildProgramTree($"{source};");
         var statement = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -35,7 +35,7 @@ public class ExtensionTypeCodeParserTests : ParserTestBase
 
     [TestCase("value is Extension<SomeExtensionName>", false)]
     [TestCase("value !is Extension<SomeExtensionName>", true)]
-    public void IsExpression_ParsesNamedExtensionTypeChecks(string source, bool invert)
+    public void Parse_NamedExtensionTypeChecks_ResolvesReferenceAndInversion(string source, bool invert)
     {
         var program = BuildProgramTree($"{source};");
         var statement = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -48,7 +48,7 @@ public class ExtensionTypeCodeParserTests : ParserTestBase
     }
 
     [TestCase("value is NativeObject 'vendor.extension'", DynamicValueTypeCode.NativeObject)]
-    public void IsExpression_PreservesNativeObjectStringTypeCheck(
+    public void Parse_NativeObjectStringTypeCheck_PreservesManagedTypeName(
         string source,
         DynamicValueTypeCode type)
     {
@@ -61,7 +61,7 @@ public class ExtensionTypeCodeParserTests : ParserTestBase
     }
 
     [Test]
-    public void IsExpression_DoesNotAllowNamedTypeCheckForOtherTypeCodes()
+    public void Parse_NamedTypeCheckForNonExtensionType_ThrowsParserException()
     {
         Should.Throw<ParserException>(
             () => BuildProgramTree("value is Number 'vendor.extension';")
@@ -69,7 +69,7 @@ public class ExtensionTypeCodeParserTests : ParserTestBase
     }
 
     [Test]
-    public void TypeOf_ParsesNamedExtensionTypeReference()
+    public void Parse_NamedExtensionTypeOf_ProducesExtensionTypeReference()
     {
         var program = BuildProgramTree("typeof(Extension<SomeExtensionName>);");
         var statement = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -86,7 +86,7 @@ public class ExtensionTypeCodeParserTests : ParserTestBase
     [TestCase("value is Extension<1Name>")]
     [TestCase("value is Extension<Náme>")]
     [TestCase("typeof(Extension<'LegacyName'>)")]
-    public void ExtensionTypeReference_RejectsInvalidNames(string source)
+    public void Parse_InvalidExtensionTypeNames_ThrowsParserException(string source)
     {
         Should.Throw<ParserException>(() => BuildProgramTree($"{source};"));
     }
