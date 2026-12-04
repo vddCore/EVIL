@@ -251,6 +251,64 @@ public class DapServerTests
     }
 
     [Test]
+    public async Task DapServer_ServesBuiltInScriptSourcesThroughSourceReferences()
+    {
+        var programPath = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"dap_builtin_source_{Guid.NewGuid():N}.vil");
+        await File.WriteAllTextAsync(programPath, "require(\"missing_module\");");
+
+        using var inStream = new MemoryStream();
+        using var outStream = new MemoryStream();
+        WriteDapRequest(inStream, "initialize", new { adapterID = "evil-debug" });
+        WriteDapRequest(inStream, "launch", new { program = programPath }, seq: 2);
+        WriteDapRequest(inStream, "configurationDone", new { }, seq: 3);
+        inStream.Position = 0;
+
+        var server = new DapServer(inStream, outStream);
+
+        try
+        {
+            await server.RunAsync();
+
+            var stopped = await WaitForDapEventAsync(outStream, "stopped");
+            var threadId = stopped.GetProperty("body").GetProperty("threadId").GetInt32();
+            var stackTrace = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "stackTrace",
+                new { threadId },
+                4);
+            var builtInFrame = stackTrace.GetProperty("body").GetProperty("stackFrames")
+                .EnumerateArray()
+                .Single(frame => frame.GetProperty("source").GetProperty("name").GetString()
+                    ?.EndsWith("require.vil", StringComparison.Ordinal) == true);
+            var source = builtInFrame.GetProperty("source");
+            source.TryGetProperty("path", out _).ShouldBeFalse();
+            var sourceReference = source.GetProperty("sourceReference").GetInt32();
+            sourceReference.ShouldBeGreaterThan(0);
+
+            var sourceResponse = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "source",
+                new { sourceReference },
+                5);
+
+            sourceResponse.GetProperty("success").GetBoolean().ShouldBeTrue();
+            (sourceResponse.GetProperty("body").GetProperty("content").GetString() ?? string.Empty)
+                .ShouldContain("fn require(path)");
+        }
+        finally
+        {
+            await SendDapRequestAsync(server, inStream, outStream, "disconnect", new { }, 6);
+            File.Delete(programPath);
+        }
+    }
+
+    [Test]
     public async Task DapServer_SequentialLaunchesReplaceChunkIndexes()
     {
         var firstProgramPath = Path.Combine(

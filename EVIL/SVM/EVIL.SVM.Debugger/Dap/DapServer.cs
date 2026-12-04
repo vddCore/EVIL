@@ -48,7 +48,10 @@ public sealed class DapServer
     private readonly ConcurrentDictionary<int, ScriptStackFrame> _frameLookup = new();
     private readonly ConcurrentDictionary<int, Chunk> _chunkById = new();
     private readonly ConcurrentDictionary<Chunk, int> _idByChunk = new();
+    private readonly ConcurrentDictionary<string, int> _sourceReferenceByPath = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<int, string> _sourceContentByReference = new();
     private int _nextChunkId = 1;
+    private int _nextSourceReference;
 
     private readonly ConcurrentDictionary<int, VariableContainer> _variableReferenceLookup = new();
     private readonly Lock _variableReferenceCacheLock = new();
@@ -615,16 +618,30 @@ public sealed class DapServer
                     var sourcePath = string.IsNullOrEmpty(location.FilePath)
                         ? ssf.Chunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty
                         : location.FilePath;
+
+                    object source;
+                    if (TryGetBuiltInSourceReference(sourcePath) is { } sourceReference)
+                    {
+                        source = new
+                        {
+                            name = GetSourceName(sourcePath),
+                            sourceReference
+                        };
+                    }
+                    else
+                    {
+                        source = new
+                        {
+                            name = GetSourceName(sourcePath),
+                            path = sourcePath
+                        };
+                    }
                     
                     stackFrames.Add(new
                     {
                         id = fId,
                         name = ssf.Chunk.Name ?? "<anonymous>",
-                        source = new
-                        {
-                            name = Path.GetFileName(sourcePath),
-                            path = sourcePath
-                        },
+                        source,
                         line = location.Line > 0 ? location.Line : 1,
                         column = location.Column > 0 ? location.Column : 1,
                         instructionPointerReference = addr
@@ -640,6 +657,30 @@ public sealed class DapServer
                     }
                 );
                 
+                break;
+            }
+
+            case "source":
+            {
+                var sourceReference = GetArgumentInt(
+                    req.Arguments,
+                    "sourceReference",
+                    0
+                );
+
+                if (_sourceContentByReference.TryGetValue(sourceReference, out var content))
+                {
+                    SendSuccessResponse(req, new { content });
+                }
+                else
+                {
+                    SendErrorResponse(
+                        req.Seq,
+                        req.Command,
+                        $"Source reference '{sourceReference}' is not available."
+                    );
+                }
+
                 break;
             }
 
@@ -1923,6 +1964,44 @@ public sealed class DapServer
         _chunkById.Clear();
         _idByChunk.Clear();
         _nextChunkId = 1;
+        _sourceReferenceByPath.Clear();
+        _sourceContentByReference.Clear();
+        _nextSourceReference = 0;
+    }
+
+    private int? TryGetBuiltInSourceReference(string sourcePath)
+    {
+        const string prefix = "builtin::";
+        if (!sourcePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var sourceReference = _sourceReferenceByPath.GetOrAdd(sourcePath, path =>
+        {
+            var resourceName = path[prefix.Length..];
+            using var stream = typeof(EvilRuntime).Assembly.GetManifestResourceStream(resourceName);
+            if (stream == null)
+            {
+                return 0;
+            }
+
+            using var reader = new StreamReader(stream);
+            var content = reader.ReadToEnd();
+            var reference = Interlocked.Increment(ref _nextSourceReference);
+            _sourceContentByReference[reference] = content;
+            return reference;
+        });
+
+        return sourceReference > 0 ? sourceReference : null;
+    }
+
+    private static string GetSourceName(string sourcePath)
+    {
+        const string prefix = "builtin::";
+        return sourcePath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            ? Path.GetFileName(sourcePath[prefix.Length..])
+            : Path.GetFileName(sourcePath);
     }
 
     private void RegisterChunkTree(Chunk root)
