@@ -9,7 +9,7 @@ using Shouldly;
 public class SafeInvocationParserTests : ParserTestBase
 {
     [Test]
-    public void SafeMethodInvocation_ProducesConditionalSelfInvocationExpression()
+    public void Parse_SafeMethodInvocation_ProducesConditionalSelfInvocation()
     {
         var program = BuildProgramTree("obj?:method(1, 2);");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -22,7 +22,7 @@ public class SafeInvocationParserTests : ParserTestBase
     }
 
     [Test]
-    public void NormalMethodInvocation_ProducesNonConditionalSelfInvocationExpression()
+    public void Parse_NormalMethodInvocation_ProducesNonConditionalSelfInvocation()
     {
         var program = BuildProgramTree("obj:method(1, 2);");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -35,7 +35,7 @@ public class SafeInvocationParserTests : ParserTestBase
     }
 
     [Test]
-    public void SafeFunctionInvocation_ProducesConditionalInvocationExpression()
+    public void Parse_SafeFunctionInvocation_ProducesConditionalInvocation()
     {
         var program = BuildProgramTree("calc?(10, 20);");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -47,7 +47,7 @@ public class SafeInvocationParserTests : ParserTestBase
     }
 
     [Test]
-    public void NormalFunctionInvocation_ProducesNonConditionalInvocationExpression()
+    public void Parse_NormalFunctionInvocation_ProducesNonConditionalInvocation()
     {
         var program = BuildProgramTree("calc(10, 20);");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -59,7 +59,7 @@ public class SafeInvocationParserTests : ParserTestBase
     }
 
     [Test]
-    public void ChainedSafeInvocations_MaintainsCorrectAST()
+    public void Parse_ChainedSafeInvocations_PreservesConditionalAst()
     {
         var program = BuildProgramTree("factory?:create()?(arg);");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
