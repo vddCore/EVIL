@@ -9,7 +9,7 @@ using Shouldly;
 public class LspGlobalsConfigurationTests
 {
     [Test]
-    public void Load_ReturnsConfiguredNamesInOrder()
+    public void Load_WithValidConfiguration_ReturnsNamesInOrder()
     {
         var path = WriteConfiguration("[\"CUSTOM\", \"math\"]");
 
@@ -24,7 +24,7 @@ public class LspGlobalsConfigurationTests
     }
 
     [Test]
-    public void Load_ReportsMissingConfigurationPath()
+    public void Load_WhenConfigurationIsMissing_ReportsPath()
     {
         var path = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}", "globals.json");
 
@@ -42,7 +42,7 @@ public class LspGlobalsConfigurationTests
     [TestCase("[\"not valid\"]")]
     [TestCase("[\"9invalid\"]")]
     [TestCase("[1]")]
-    public void Load_ReportsMalformedOrInvalidConfiguration(string json)
+    public void Load_WithMalformedOrInvalidConfiguration_ReportsPath(string json)
     {
         var path = WriteConfiguration(json);
 
