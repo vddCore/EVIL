@@ -19,7 +19,7 @@ public class FiberSchedulerTests
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(5);
 
     [Test]
-    public void Fiber_UsesDefaultProcessingBatchQuantum()
+    public void Fiber_WithoutCustomQuantum_UsesDefaultProcessingBatchQuantum()
     {
         var fiber = new VirtualMachine().Scheduler.CreateFiber(false);
 
@@ -27,7 +27,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_ProcessesResumedFiberAfterIdleAndPreservesDeferredScheduling()
+    public async Task Scheduler_AfterIdleAndResume_ProcessesFiberAndPreservesDeferredScheduling()
     {
         var vm = new VirtualMachine();
         Exception? fiberCrash = null;
@@ -51,7 +51,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_ResumesAwaitingFiberAndRemovesCompletedDependency()
+    public async Task Scheduler_WhenAwaitingFiberResumes_RemovesCompletedDependency()
     {
         var vm = new VirtualMachine();
         var childChunk = new Compiler().Compile("fn child() -> true;", "scheduler_await.vil");
@@ -72,7 +72,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_ResolvesWaitForAllForMultipleParentsAndAlreadyFinishedTarget()
+    public async Task Scheduler_WithMultipleParentsAndFinishedTarget_ResolvesWaitForAll()
     {
         var vm = new VirtualMachine();
         var chunks = new Compiler().Compile(
@@ -124,7 +124,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_ProcessesPendingCrashBeforeFinishingFinalWaitForAllDependency()
+    public async Task Scheduler_WithPendingCrashBeforeFinalDependency_ProcessesCrashFirst()
     {
         var vm = new VirtualMachine();
         var chunks = new Compiler().Compile(
@@ -170,7 +170,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_StopWaitingForDetachesReverseWaiterEdge()
+    public async Task Scheduler_WhenStopWaitingForRuns_DetachesReverseWaiterEdge()
     {
         var vm = new VirtualMachine();
         var chunk = new Compiler().Compile(
@@ -199,7 +199,7 @@ public class FiberSchedulerTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task Scheduler_ResolvesWaitRegistrationRacingWithTargetTerminalState(bool targetCrashes)
+    public async Task Scheduler_WhenWaitRegistrationRacesTerminalState_ResolvesWait(bool targetCrashes)
     {
         const int raceCount = 16;
         var vm = new VirtualMachine();
@@ -295,7 +295,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_UsesStableRoundRobinTurnsAndRegistrySnapshotOrder()
+    public async Task Scheduler_WithStableRegistrySnapshot_ProcessesRoundRobinTurns()
     {
         var vm = new VirtualMachine();
         var invocationOrder = new ConcurrentQueue<Fiber>();
@@ -336,7 +336,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_DeduplicatesConcurrentResumeWhileFiberIsStepping()
+    public async Task Scheduler_WhenFiberSteps_DeduplicatesConcurrentResumes()
     {
         const int resumeCount = 8;
         var vm = new VirtualMachine();
@@ -425,7 +425,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_ProgressesWithManyPausedAndAwaitingFibers()
+    public async Task Scheduler_WithManyPausedAndAwaitingFibers_ContinuesProgress()
     {
         const int pausedFiberCount = 512;
         const int waitingFiberCount = 512;
@@ -464,7 +464,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_PropagatesYieldedChildCrashToParent()
+    public async Task Scheduler_WhenYieldedChildCrashes_PropagatesCrashToParent()
     {
         var vm = new VirtualMachine();
         var compiler = new Compiler();
@@ -490,7 +490,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_PropagatesYieldedChildCrashToProtectedParentHandler()
+    public async Task Scheduler_WhenYieldedChildCrashes_InvokesProtectedParentHandler()
     {
         var vm = new VirtualMachine();
         var compiler = new Compiler();
@@ -519,7 +519,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_StopReturnsAfterSchedulerHasNoRunnableWork()
+    public async Task Scheduler_WithNoRunnableWork_Stops()
     {
         var vm = new VirtualMachine();
 
@@ -560,7 +560,7 @@ public class FiberSchedulerTests
     }
     
        [Test]
-    public async Task Scheduler_PreservesFreshFiberUntilScheduledAndResumed()
+    public async Task Scheduler_ForFreshFiber_PreservesUntilScheduledAndResumed()
     {
         var vm = new VirtualMachine();
         var chunk = new Compiler().Compile("fn work() -> true;", "scheduler_phase_two.vil")["work"]!;
@@ -594,7 +594,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_StopWakesIdleScheduler()
+    public async Task Scheduler_WhenIdle_StopWakesScheduler()
     {
         var vm = new VirtualMachine();
         var schedulerTask = Task.Run(vm.Scheduler.Run);
@@ -615,7 +615,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_ContinuesAfterFiberCrashHandlerThrows()
+    public async Task Scheduler_WhenCrashHandlerThrows_ContinuesRunning()
     {
         var vm = new VirtualMachine();
         var chunk = new Compiler().Compile(
@@ -646,7 +646,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_ProcessesWorkWhileWakeAndRegistryMutationsRace()
+    public async Task Scheduler_WhenWakeAndRegistryMutationsRace_ProcessesWork()
     {
         const int mutationCount = 128;
         const int wakeCount = 512;
@@ -731,7 +731,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_RechecksAwaitingParentWhenTargetCompletesAfterParking()
+    public async Task Scheduler_WhenTargetCompletesAfterParking_RechecksAwaitingParent()
     {
         var vm = new VirtualMachine();
         var chunk = new Compiler().Compile("fn work() -> true;", "scheduler_await_wakeup.vil")["work"]!;
@@ -763,7 +763,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_PropagatesAwaitedTargetCrashAfterParking()
+    public async Task Scheduler_WhenAwaitedTargetCrashesAfterParking_PropagatesCrash()
     {
         var vm = new VirtualMachine();
         var chunk = new Compiler().Compile("fn work() { throw \"expected\"; }", "scheduler_await_crash.vil")["work"]!;
@@ -792,7 +792,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_KeepsFinishedImmuneFiberRegisteredWhileIdle()
+    public async Task Scheduler_WhenIdle_KeepsFinishedImmuneFiberRegistered()
     {
         var vm = new VirtualMachine();
         var chunk = new Compiler().Compile("fn work() { }", "scheduler_immune.vil")["work"]!;
@@ -815,7 +815,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_ProcessesConcurrentResumesAfterIdle()
+    public async Task Scheduler_AfterIdle_ProcessesConcurrentResumes()
     {
         const int fiberCount = 8;
         var vm = new VirtualMachine();
@@ -875,7 +875,7 @@ public class FiberSchedulerTests
     }
 
     [Test]
-    public async Task Scheduler_CollectsFibersCreatedConcurrentlyAfterIdle()
+    public async Task Scheduler_AfterIdle_CollectsConcurrentlyCreatedFibers()
     {
         const int creatorCount = 8;
         const int fibersPerCreator = 8;
