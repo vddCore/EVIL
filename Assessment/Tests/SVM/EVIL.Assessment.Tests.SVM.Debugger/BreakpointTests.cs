@@ -21,7 +21,7 @@ using Shouldly;
 public class BreakpointTests
 {
     [Test]
-    public async Task Debugger_UnhandledExceptionPausesAtThrowSiteWithLocals()
+    public async Task Pause_OnUnhandledException_StopsAtThrowSiteWithLocals()
     {
         const string source = """
             fn fail() {
@@ -428,7 +428,7 @@ public class BreakpointTests
     }
 
     [Test]
-    public async Task Debugger_HitCondition_Modulo_BreaksOnEveryNthHit()
+    public async Task HitCondition_WithModuloExpression_BreaksOnEveryNthHit()
     {
         var source = """
 
@@ -502,7 +502,7 @@ public class BreakpointTests
     }
 
     [Test]
-    public async Task Debugger_AddressBreakpoint_WithCondition_EvaluatesConditionCorrectly()
+    public async Task SetInstructionBreakpoint_WithCondition_EvaluatesCondition()
     {
         var (vm, _, compiler) = DebuggerTestEnvironment.Create();
         var session = new DebuggerSession(vm);
