@@ -29,7 +29,7 @@ public class RuntimeEnvironmentTests
     }
 
     [Test]
-    public async Task BuiltInFunctionsRegistered()
+    public async Task RegisterBuiltInFunctions_WithRuntime_RegistersRequiredGlobals()
     {
         _evilRuntime.RegisterBuiltInModules();
         _evilRuntime.RegisterBuiltInFunctions();
@@ -41,7 +41,7 @@ public class RuntimeEnvironmentTests
     }
 
     [Test]
-    public void GlobalNumberRegistered()
+    public void Register_WithNumber_StoresGlobalValue()
     {
         var value = _evilRuntime.Register("testvalue", 21.37);
 
@@ -53,7 +53,7 @@ public class RuntimeEnvironmentTests
 
 
     [Test]
-    public void GlobalStringRegistered()
+    public void Register_WithString_StoresGlobalValue()
     {
         var value = _evilRuntime.Register("testvalue", "blah");
 
@@ -64,7 +64,7 @@ public class RuntimeEnvironmentTests
     }
 
     [Test]
-    public void GlobalBooleanRegistered()
+    public void Register_WithBoolean_StoresGlobalValue()
     {
         var value = _evilRuntime.Register("testvalue", true);
 
@@ -75,7 +75,7 @@ public class RuntimeEnvironmentTests
     }
 
     [Test]
-    public void GlobalTableRegistered()
+    public void Register_WithTable_StoresGlobalValue()
     {
         var t = new Table();
             
@@ -88,7 +88,7 @@ public class RuntimeEnvironmentTests
     }
 
     [Test]
-    public void FullyQualifiedNumberRegistered()
+    public void Register_WithQualifiedName_StoresValueInNestedGlobal()
     {
         var value = _evilRuntime.Register("__rt.values.TEST_VALUE", 21.37);
 
