@@ -11,7 +11,7 @@ using Shouldly;
 public class NonNilAssertionParserTests : ParserTestBase
 {
     [Test]
-    public void SimpleNonNilAssertion_ProducesNonNilAssertionExpression()
+    public void Parse_SimpleNonNilAssertion_ProducesNonNilAssertionExpression()
     {
         var program = BuildProgramTree("x!;");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -22,7 +22,7 @@ public class NonNilAssertionParserTests : ParserTestBase
     }
 
     [Test]
-    public void ChainedNonNilAssertion_ProducesNestedNonNilAssertion()
+    public void Parse_ChainedNonNilAssertion_ProducesNestedNonNilAssertion()
     {
         var program = BuildProgramTree("x!!;");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -33,7 +33,7 @@ public class NonNilAssertionParserTests : ParserTestBase
     }
 
     [Test]
-    public void MemberAccessAfterNonNilAssertion_IndexesNonNilAssertion()
+    public void Parse_MemberAccessAfterNonNilAssertion_IndexesNonNilAssertion()
     {
         var program = BuildProgramTree("user!.name;");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -44,7 +44,7 @@ public class NonNilAssertionParserTests : ParserTestBase
     }
 
     [Test]
-    public void InvocationResultNonNilAssertion_ProducesNonNilAssertion()
+    public void Parse_InvocationResultNonNilAssertion_ProducesNonNilAssertion()
     {
         var program = BuildProgramTree("getUser()!;");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -54,7 +54,7 @@ public class NonNilAssertionParserTests : ParserTestBase
     }
 
     [Test]
-    public void LogicalNotCombinedWithNonNilAssertion_ParsesBoth()
+    public void Parse_LogicalNotWithNonNilAssertion_ProducesBothExpressions()
     {
         var program = BuildProgramTree("!x!;");
         var stmt = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
@@ -67,7 +67,7 @@ public class NonNilAssertionParserTests : ParserTestBase
     }
 
     [Test]
-    public void NonNilAssertionInBinaryExpression()
+    public void Parse_NonNilAssertionInBinaryExpression_ProducesBinaryLeftOperand()
     {
         var program = BuildProgramTree("val y = x! + 1;");
         var stmt = program.Statements[0].ShouldBeOfType<ValStatement>();
