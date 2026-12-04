@@ -16,7 +16,7 @@ public class LexerDiagnosticTests : LexerTestBase
     }
 
     [Test]
-    public void UnexpectedCharacter_IsReportedToDiagnosticSink()
+    public void LoadSource_UnexpectedCharacter_ReportsDiagnosticToSink()
     {
         var diagnostics = new DiagnosticBag();
         _lexer = new Lexer(diagnostics, "input.evil");
@@ -34,7 +34,7 @@ public class LexerDiagnosticTests : LexerTestBase
     }
 
     [Test]
-    public void EmptyHexadecimalLiteral_IsReportedAndReturnsSafeToken()
+    public void LoadSource_EmptyHexadecimalLiteral_ReportsErrorAndReturnsSafeToken()
     {
         var diagnostics = new DiagnosticBag();
         _lexer = new Lexer(diagnostics, "input.evil");
@@ -58,7 +58,7 @@ public class LexerDiagnosticTests : LexerTestBase
 
     [TestCase("1e")]
     [TestCase("1e+")]
-    public void MalformedExponent_IsReportedAndReturnsSafeToken(string source)
+    public void LoadSource_MalformedExponent_ReportsErrorAndReturnsSafeToken(string source)
     {
         var diagnostics = new DiagnosticBag();
         _lexer = new Lexer(diagnostics, "input.evil");
@@ -82,7 +82,7 @@ public class LexerDiagnosticTests : LexerTestBase
     }
 
     [Test]
-    public void UnterminatedBlockComment_IsReportedAtCommentStartToDiagnosticSink()
+    public void LoadSource_UnterminatedBlockComment_ReportsDiagnosticAtCommentStart()
     {
         var diagnostics = new DiagnosticBag();
         _lexer = new Lexer(diagnostics, "input.evil");
