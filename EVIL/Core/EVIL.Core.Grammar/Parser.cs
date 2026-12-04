@@ -150,11 +150,19 @@ public partial class Parser
 
     private T FunctionDescent<T>(Func<T> func) where T : AstNode
     {
+        var loopDescent = _loopDescent;
+        _loopDescent = 0;
         _functionDescent++;
-        var ret = func();
-        _functionDescent--;
 
-        return ret;
+        try
+        {
+            return func();
+        }
+        finally
+        {
+            _functionDescent--;
+            _loopDescent = loopDescent;
+        }
     }
 
     private T LoopDescent<T>(Func<T> func) where T : AstNode

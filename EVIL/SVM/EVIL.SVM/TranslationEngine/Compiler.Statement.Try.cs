@@ -13,7 +13,8 @@ public partial class Compiler
 
         Chunk.CodeGenerator.Emit(OpCode.ENTER, regionId);
 
-        _blockProtectors.Push(regionId);
+        _blockProtectors.Push((Chunk, regionId));
+        try
         {
             region.BodyStartAddress = Chunk.CodeGenerator.IP;
             Visit(tryStatement.InnerStatement);
@@ -61,7 +62,10 @@ public partial class Compiler
                 Chunk.CodeGenerator.Emit(OpCode.POP);
             }
         }
-        _blockProtectors.Pop();
+        finally
+        {
+            _blockProtectors.Pop();
+        }
             
         Chunk.UpdateLabel(statementEndLabel, Chunk.CodeGenerator.IP);
     }

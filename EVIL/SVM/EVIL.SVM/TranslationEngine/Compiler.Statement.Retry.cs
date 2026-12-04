@@ -8,7 +8,7 @@ public partial class Compiler
 {
     protected override void Visit(RetryStatement retryStatement)
     {
-        if (_blockProtectors.Count == 0)
+        if (_blockProtectors.Count == 0 || !ReferenceEquals(BlockProtector.Chunk, Chunk))
         {
             Log.TerminateWithFatal(
                 CompilerDiagnostics.UnexpectedSyntaxNode.Create(
@@ -20,7 +20,7 @@ public partial class Compiler
         
         Chunk.CodeGenerator.Emit(
             OpCode.RETRY,
-            BlockProtector
+            BlockProtector.RegionId
         );
     }
 }

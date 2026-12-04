@@ -31,7 +31,7 @@ public partial class Compiler : AstVisitor
 
     private readonly Stack<Chunk> _chunks = [];
     private readonly Dictionary<string, List<AttributeProcessor>> _attributeProcessors = [];
-    private readonly Stack<int> _blockProtectors = [];
+    private readonly Stack<(Chunk Chunk, int RegionId)> _blockProtectors = [];
     private readonly Stack<Loop> _loopDescent = [];
     private readonly List<Scope> _closedScopes = [];
 
@@ -60,7 +60,7 @@ public partial class Compiler : AstVisitor
 
     private Chunk Chunk => _chunks.Peek();
     private Loop Loop => _loopDescent.Peek();
-    private int BlockProtector => _blockProtectors.Peek();
+    private (Chunk Chunk, int RegionId) BlockProtector => _blockProtectors.Peek();
 
     private SourceLocation CurrentLocation { get; set; } = SourceLocation.None;
 

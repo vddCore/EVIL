@@ -7,6 +7,9 @@ using System.Reflection;
 using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
+using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
+using EVIL.Core.Grammar.AST.Statements;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.SVM.TranslationEngine;
@@ -49,6 +52,98 @@ public class CompilerDiagnosticTests
         GetCompilerCollectionCount(compiler, "_closedScopes").ShouldBe(0);
         GetCompilerCollectionCount(compiler, "_loopDescent").ShouldBe(0);
 
+        var recoveredChunk = compiler.Compile("fn recovered() -> 1;", "recovered.vil");
+        recoveredChunk.SubChunks.Select(chunk => chunk.Name).ShouldContain("recovered");
+    }
+
+    [TestCase(false, "break")]
+    [TestCase(true, "skip")]
+    public void Compiler_DirectAstLoopControlOutsideLoop_ReportsUnexpectedSyntaxNode(bool isSkip, string keyword)
+    {
+        var compiler = new Compiler();
+        Statement statement = isSkip ? new SkipStatement() : new BreakStatement();
+
+        Should.Throw<CompilerException>(() => compiler.Compile(new ProgramNode([statement])));
+
+        compiler.Log.Diagnostics.Single().Id.ShouldBe("EV1004");
+        compiler.Log.Diagnostics.Single().Message.ShouldBe($"'{keyword}' was not expected at this time.");
+    }
+
+    [TestCase(false, "break")]
+    [TestCase(true, "skip")]
+    public void Compiler_DirectAstLoopControlCannotTargetLoopFromAnotherChunk(bool isSkip, string keyword)
+    {
+        Statement statement = isSkip ? new SkipStatement() : new BreakStatement();
+        var nestedFunction = new FnExpression(null, new BlockStatement([statement]));
+        var outerLoop = new WhileStatement(
+            new BooleanConstant(true),
+            new ExpressionStatement(nestedFunction)
+        );
+        var compiler = new Compiler();
+
+        Should.Throw<CompilerException>(() => compiler.Compile(new ProgramNode([outerLoop])));
+
+        compiler.Log.Diagnostics.Single().Id.ShouldBe("EV1004");
+        compiler.Log.Diagnostics.Single().Message.ShouldBe($"'{keyword}' was not expected at this time.");
+    }
+
+    [TestCase("break")]
+    [TestCase("skip")]
+    public void Compiler_NestedFunctionCannotUseOuterLoopControl(string keyword)
+    {
+        var compiler = new Compiler();
+        var source = $"fn outer() {{ while (true) {{ loc fn nested() {{ {keyword}; }} }} }}";
+
+        Should.Throw<CompilerException>(() => compiler.Compile(source, "nested-loop-control.vil"));
+
+        compiler.Log.Diagnostics.Single().Id.ShouldBe("EV1000");
+        compiler.Log.Diagnostics.Single().Message.ShouldContain($"Unexpected '{keyword}' outside of a loop.");
+    }
+
+    [Test]
+    public void Compiler_DirectAstRetryCannotTargetTryFromAnotherChunk()
+    {
+        var nestedFunction = new FnStatement(
+            new IdentifierNode("nested"),
+            null,
+            null,
+            new BlockStatement([new RetryStatement()]),
+            true
+        );
+        var tryStatement = new TryStatement(new BlockStatement([nestedFunction]), null, null);
+        var compiler = new Compiler();
+
+        Should.Throw<CompilerException>(() => compiler.Compile(new ProgramNode([tryStatement])));
+
+        var diagnostic = compiler.Log.Diagnostics.First(diagnostic => diagnostic.Id == "EV1004");
+        diagnostic.Message.ShouldBe("'retry' was not expected at this time.");
+    }
+
+    [Test]
+    public void Compiler_ThrowingVisitorInsideTry_UnwindsContextAndCanBeReused()
+    {
+        var expectedException = new InvalidOperationException("intentional visitor failure");
+        var compiler = new ThrowingCompiler(expectedException);
+        var tryStatement = new TryStatement(
+            new WhileStatement(new BooleanConstant(true), new BlockStatement([])),
+            null,
+            null
+        );
+
+        var actualException = Should.Throw<InvalidOperationException>(
+            () => compiler.Compile(new ProgramNode([tryStatement]))
+        );
+
+        actualException.ShouldBeSameAs(expectedException);
+        GetCompilerCollectionCount(compiler, "_blockProtectors").ShouldBe(0);
+
+        compiler.Log.Clear();
+        Should.Throw<CompilerException>(
+            () => compiler.Compile(new ProgramNode([new RetryStatement()]))
+        );
+        compiler.Log.Diagnostics.Single().Id.ShouldBe("EV1004");
+
+        compiler.Log.Clear();
         var recoveredChunk = compiler.Compile("fn recovered() -> 1;", "recovered.vil");
         recoveredChunk.SubChunks.Select(chunk => chunk.Name).ShouldContain("recovered");
     }
