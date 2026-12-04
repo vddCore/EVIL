@@ -31,7 +31,7 @@ public class ReplCompilerTests
         => _vm.Stop();
 
     [Test]
-    public void RootDeclarationsAndFunctionsPersistAcrossSubmissions()
+    public void Submit_WithRootDeclarationsAndFunctions_PersistsBindings()
     {
         Execute("val answer = 40;");
         Execute("fn meaning() { ret answer + 2; }");
@@ -40,7 +40,7 @@ public class ReplCompilerTests
     }
 
     [Test]
-    public void RootDestructuringBindingsPersistAcrossSubmissions()
+    public void Submit_WithRootDestructuring_PersistsBindings()
     {
         Execute("val [first, second] <- [7, 9]; val {points: score} <- {points: 4};");
 
@@ -48,7 +48,7 @@ public class ReplCompilerTests
     }
 
     [Test]
-    public void ReplExpressionResultIsCapturedButStatementsAreNot()
+    public void Compile_WithExpressionAndStatementSubmissions_CapturesOnlyExpressionResult()
     {
         Execute("rw val value = 10;");
         _compiler.HasReplResult.ShouldBeFalse();
@@ -61,7 +61,7 @@ public class ReplCompilerTests
     }
 
     [Test]
-    public void RootBindingMutabilityIsPreservedAcrossSubmissions()
+    public void Submit_WithRootBinding_PreservesMutability()
     {
         Execute("rw val counter = 1;");
         Execute("counter += 1;");
@@ -73,7 +73,7 @@ public class ReplCompilerTests
     }
 
     [Test]
-    public void FailedCompilationDoesNotCommitNewSessionBindings()
+    public void Compile_WhenSubmissionFails_DoesNotCommitBindings()
     {
         Execute("val existing = 1;");
 
@@ -85,7 +85,7 @@ public class ReplCompilerTests
     }
 
     [Test]
-    public void NestedDeclarationsRemainLocalAndDoNotConflictWithLaterRootBindings()
+    public void Compile_AfterNestedDeclarations_AcceptsLaterRootBindings()
     {
         Execute("fn localValue() { val item = 11; ret item; }");
 
