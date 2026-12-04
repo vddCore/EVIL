@@ -7,7 +7,7 @@ using NUnit.Framework;
 public class DynamicValueEqualityTests
 {
     [Test]
-    public void EqualsUsesTheSameNativeObjectEqualityAsIsValueEqualTo()
+    public void Equals_WithNativeObjects_UsesSameEqualityAsIsValueEqualTo()
     {
         var left = DynamicValue.FromObject(new StringBuilder("same"));
         var right = DynamicValue.FromObject(new StringBuilder("same"));
