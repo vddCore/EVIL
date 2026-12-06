@@ -75,9 +75,11 @@ public abstract partial class ExecutionStateTestBase : EvilTest
 public class ExecutionErrorContextTests : ExecutionStateTestBase
 {
 
-    [Test]
-    public void Arithmetic_AddFailure_ReportsLocalAndParameterNames()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Arithmetic_AddFailure_ReportsLocalAndParameterNames(bool enableFusion)
     {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
         var exception = Assert.Throws<Exception>(() => EvilTestResult("""
             fn test(b) {
                 rw val a = b;
@@ -93,9 +95,11 @@ public class ExecutionErrorContextTests : ExecutionStateTestBase
         );
     }
 
-    [Test]
-    public void Arithmetic_AddFailure_ReportsCapturedUpvalueName()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Arithmetic_AddFailure_ReportsCapturedUpvalueName(bool enableFusion)
     {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
         var exception = Assert.Throws<Exception>(() => EvilTestResult("""
             fn outer() {
                 val captured = nil;

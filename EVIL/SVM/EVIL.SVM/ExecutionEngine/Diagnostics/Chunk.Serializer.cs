@@ -206,7 +206,7 @@ public sealed partial class Chunk
             {
                 CreateSection(MetadataSection, WriteMetadata),
                 CreateSection(StringPoolSection, WriteStringPool),
-                CreateSection(CodeSection, bw => bw.Write(_chunk.Code))
+                CreateSection(CodeSection, bw => bw.Write(_chunk.CanonicalCode))
             };
 
             if (_chunk.Flags.HasFlag(ChunkFlags.HasDebugInfo))

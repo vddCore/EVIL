@@ -126,7 +126,7 @@ public sealed class BytecodeOptimizationContext
         }
 
         var outputCode = outputStream.ToArray();
-        offsetMap[Chunk.Code.Length] = outputCode.Length;
+        offsetMap[Chunk.CanonicalCode.Length] = outputCode.Length;
 
         foreach (var instruction in Instructions)
         {

@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
+using EVIL.SVM.ExecutionEngine.Fusion;
 using EVIL.SVM.ExecutionEngine.Marshaling;
 using EVIL.SVM.ExecutionEngine.TypeSystem;
 using EVIL.VM.VIK;
@@ -53,6 +54,11 @@ internal class ExecutionUnit
         for (var stepIndex = 0; stepIndex < maxInstructions; stepIndex++)
         {
             var debugger = _fiber.DebuggerSession;
+            if (debugger != null && frame.UsesFusedExecutionPlan)
+            {
+                frame.UseUnfusedExecutionPlan();
+            }
+
             if (debugger != null)
             {
                 var ip = (int)frame.IP;
@@ -73,7 +79,23 @@ internal class ExecutionUnit
                     }
                     
                     frame = activeFrame;
+                    if (frame.UsesFusedExecutionPlan)
+                    {
+                        frame.UseUnfusedExecutionPlan();
+                    }
                 }
+            }
+
+            var nextOperation = frame.PeekExecutionOperation();
+            if (debugger is null
+                && nextOperation is { Kind: not ExecutionOperationKind.Bytecode }
+                && frame.IP == nextOperation.ByteOffset
+                && stepIndex + nextOperation.SourceInstructionCount <= maxInstructions)
+            {
+                var fusedOperation = frame.FetchFusedOperation()!;
+                ExecuteFusedReadAndLoadOne(frame, fusedOperation);
+                stepIndex += fusedOperation.SourceInstructionCount - 1;
+                continue;
             }
 
             var opCode = frame.FetchOpCode();
@@ -1171,11 +1193,11 @@ internal class ExecutionUnit
 
                 case OpCode.NJMP:
                 {
-                    var targetIp = frame.FetchInt32();
+                    var targetOperationIndex = frame.FetchBranchTargetOperationIndex();
 
                     if (PopValue() == DynamicValue.Nil)
                     {
-                        frame.JumpAbsolute(targetIp);
+                        frame.JumpToOperationIndex(targetOperationIndex);
                     }
 
                     break;
@@ -1183,11 +1205,11 @@ internal class ExecutionUnit
 
                 case OpCode.VJMP:
                 {
-                    var targetIp = frame.FetchInt32();
+                    var targetOperationIndex = frame.FetchBranchTargetOperationIndex();
 
                     if (PopValue() != DynamicValue.Nil)
                     {
-                        frame.JumpAbsolute(targetIp);
+                        frame.JumpToOperationIndex(targetOperationIndex);
                     }
 
                     break;
@@ -1195,11 +1217,11 @@ internal class ExecutionUnit
 
                 case OpCode.FJMP:
                 {
-                    var targetIp = frame.FetchInt32();
+                    var targetOperationIndex = frame.FetchBranchTargetOperationIndex();
 
                     if (!DynamicValue.IsTruth(PopValue()))
                     {
-                        frame.JumpAbsolute(targetIp);
+                        frame.JumpToOperationIndex(targetOperationIndex);
                     }
 
                     break;
@@ -1207,11 +1229,11 @@ internal class ExecutionUnit
 
                 case OpCode.TJMP:
                 {
-                    var targetIp = frame.FetchInt32();
+                    var targetOperationIndex = frame.FetchBranchTargetOperationIndex();
 
                     if (DynamicValue.IsTruth(PopValue()))
                     {
-                        frame.JumpAbsolute(targetIp);
+                        frame.JumpToOperationIndex(targetOperationIndex);
                     }
 
                     break;
@@ -1219,7 +1241,7 @@ internal class ExecutionUnit
 
                 case OpCode.JUMP:
                 {
-                    frame.JumpAbsolute(frame.FetchInt32());
+                    frame.JumpToOperationIndex(frame.FetchBranchTargetOperationIndex());
                     break;
                 }
 
@@ -1549,7 +1571,7 @@ internal class ExecutionUnit
                 case OpCode.GETPROP_B:
                 case OpCode.GETPROP:
                 {
-                    var opOffset = (int)(frame.IP - 1);
+                    var opOffset = (int)frame.PreviousOpCodeIP;
                     var strId = opCode == OpCode.GETPROP_B 
                         ? frame.FetchByte() 
                         : frame.FetchInt32();
@@ -1666,7 +1688,7 @@ internal class ExecutionUnit
                 case OpCode.SETPROP_B:
                 case OpCode.SETPROP:
                 {
-                    var opOffset = (int)(frame.IP - 1);
+                    var opOffset = (int)frame.PreviousOpCodeIP;
                     var strId = opCode == OpCode.SETPROP_B 
                         ? frame.FetchByte()
                         : frame.FetchInt32();
@@ -2241,6 +2263,49 @@ internal class ExecutionUnit
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static string? GetUpvalueOrigin(ScriptStackFrame frame, int index)
         => frame.Chunk.TryGetUpvalueName(index, out var name) ? $"upvalue {name}" : null;
+
+    private void ExecuteFusedReadAndLoadOne(
+        ScriptStackFrame frame,
+        DecodedExecutionOperation operation
+    )
+    {
+        var index = operation.FusedReadIndex;
+        switch (operation.FusedReadSource)
+        {
+            case FusedReadSource.Local:
+                PushValue(frame.Locals![index], GetLocalOrigin(frame, index));
+                break;
+
+            case FusedReadSource.Argument:
+                PushValue(frame.Arguments[index], GetParameterOrigin(frame, index));
+                break;
+
+            case FusedReadSource.Closure:
+                PushValue(frame.Upvalues![index].Get(), GetUpvalueOrigin(frame, index));
+                break;
+
+            default:
+                throw new InvalidOperationException(
+                    $"Unsupported fused read source: {operation.FusedReadSource}."
+                );
+        }
+
+        frame.AdvanceFusedOperationSource(operation, 1);
+        PushValue(GetFusedConstant(operation.FusedConstantOpCode));
+    }
+
+    private static DynamicValue GetFusedConstant(OpCode opCode)
+        => opCode switch
+        {
+            OpCode.LDNIL => DynamicValue.Nil,
+            OpCode.LDONE => DynamicValue.One,
+            OpCode.LDZERO => DynamicValue.Zero,
+            OpCode.LDTRUE => DynamicValue.True,
+            OpCode.LDFALSE => DynamicValue.False,
+            _ => throw new InvalidOperationException(
+                $"Unsupported fused constant opcode: {opCode}."
+            )
+        };
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static string DescribeOperand(DynamicValue value, string? origin)

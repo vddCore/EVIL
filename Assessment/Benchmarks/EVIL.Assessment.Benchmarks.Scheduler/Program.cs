@@ -197,6 +197,30 @@ internal static class Program
                     }
                     ret value;
                 }
+                """),
+            ("argument_access", $$"""
+                fn leaf(value) -> value + 1;
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{iterationsPerFiber}}) {
+                        value = leaf(value);
+                        i += 1;
+                    }
+                    ret value;
+                }
+                """),
+            ("closure_access", $$"""
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    val increment = fn() -> value + 1;
+                    while (i < {{iterationsPerFiber}}) {
+                        value = increment();
+                        i += 1;
+                    }
+                    ret value;
+                }
                 """)
         };
 
@@ -204,31 +228,40 @@ internal static class Program
         {
             for (var repetition = 1; repetition <= repetitions; repetition++)
             {
-                WriteExecutionWorkloadResult(
-                    "call_heavy_invocations",
-                    callHeavySource,
-                    activeFiberCount,
-                    repetition,
-                    callInvocationsPerFiber
-                );
-                
-                WriteExecutionWorkloadResult(
-                    $"recursive_calls_depth_{recursiveDepth}",
-                    recursiveSource,
-                    activeFiberCount,
-                    repetition,
-                    (recursiveDepth + 1) * recursiveIterationsPerFiber
-                );
-
-                foreach (var (workload, source) in executionWorkloads)
+                var fusionOrder = repetition % 2 == 0
+                    ? new[] { false, true }
+                    : new[] { true, false };
+                foreach (var enableFusion in fusionOrder)
                 {
                     WriteExecutionWorkloadResult(
-                        workload,
-                        source,
+                        "call_heavy_invocations",
+                        callHeavySource,
                         activeFiberCount,
                         repetition,
-                        iterationsPerFiber
+                        callInvocationsPerFiber,
+                        enableFusion
                     );
+
+                    WriteExecutionWorkloadResult(
+                        $"recursive_calls_depth_{recursiveDepth}",
+                        recursiveSource,
+                        activeFiberCount,
+                        repetition,
+                        (recursiveDepth + 1) * recursiveIterationsPerFiber,
+                        enableFusion
+                    );
+
+                    foreach (var (workload, source) in executionWorkloads)
+                    {
+                        WriteExecutionWorkloadResult(
+                            workload,
+                            source,
+                            activeFiberCount,
+                            repetition,
+                            iterationsPerFiber,
+                            enableFusion
+                        );
+                    }
                 }
             }
         }
@@ -447,11 +480,32 @@ internal static class Program
         string source,
         int fiberCount,
         int repetition,
-        int operationsPerFiber)
+        int operationsPerFiber,
+        bool enableFusion)
     {
         var vm = new VirtualMachine();
         var sourceChunk = new Compiler().Compile(source, $"scheduler_{workload}.vil");
         var workChunk = sourceChunk["work"]!;
+        var planAllocationStart = GC.GetTotalAllocatedBytes(true);
+        var planBuild = Stopwatch.StartNew();
+        _ = enableFusion ? workChunk.ExecutionPlan : workChunk.UnfusedExecutionPlan;
+        planBuild.Stop();
+        var planAllocatedBytes = GC.GetTotalAllocatedBytes() - planAllocationStart;
+        var planMode = enableFusion ? "fused" : "unfused";
+        WriteRow(
+            $"plan_build_{planMode}",
+            workload,
+            fiberCount,
+            repetition,
+            planBuild.Elapsed.TotalMilliseconds,
+            null,
+            null,
+            planAllocatedBytes,
+            null,
+            null,
+            null
+        );
+
         var crashCount = 0;
         Exception? fiberCrash = null;
         FiberCrashHandler crashHandler = (_, exception) =>
@@ -461,6 +515,7 @@ internal static class Program
         };
 
         var initializerFiber = vm.Scheduler.CreateFiber(false, crashHandler);
+        initializerFiber.EnableExecutionPlanFusion = enableFusion;
         initializerFiber.Schedule(sourceChunk, false);
         initializerFiber.Resume();
         for (var step = 0; initializerFiber.State == FiberState.Running && step < 100_000; step++)
@@ -481,9 +536,11 @@ internal static class Program
         for (var i = 0; i < fibers.Length; i++)
         {
             fibers[i] = CreatePausedFiber(vm, crashHandler);
+            fibers[i].EnableExecutionPlanFusion = enableFusion;
         }
 
         var warmupFiber = CreatePausedFiber(vm, crashHandler);
+        warmupFiber.EnableExecutionPlanFusion = enableFusion;
         var schedulerThread = StartScheduler(vm);
 
         try
@@ -527,7 +584,7 @@ internal static class Program
             var retainedManagedHeapBytes = MeasureRetainedManagedBytes();
 
             WriteRow(
-                "active_throughput",
+                $"warm_{planMode}",
                 workload,
                 fiberCount,
                 repetition,

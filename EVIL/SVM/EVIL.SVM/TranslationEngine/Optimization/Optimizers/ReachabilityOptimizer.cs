@@ -9,7 +9,8 @@ internal sealed class ReachabilityOptimizer : IBytecodeOptimizer
     public void Optimize(BytecodeOptimizationContext context)
     {
         var instructions = context.Instructions;
-        var codeLength = context.Chunk.Code.Length;
+        var codeLength = context.Chunk.CanonicalCode.Length;
+        
         if (instructions.Count == 0
             || instructions.Any(instruction => instruction.Mnemonic.StartsWith(
                 "INVALID",

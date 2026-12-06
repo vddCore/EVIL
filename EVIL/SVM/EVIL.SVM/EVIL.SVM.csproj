@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
     
-    <Version>18.0.0</Version>
+    <Version>18.1.0</Version>
     
     <IsPackable>false</IsPackable>
   </PropertyGroup>
@@ -21,6 +21,7 @@
     <InternalsVisibleTo Include="EVIL.Assessment.Tests.SVM.Runtime" />
     <InternalsVisibleTo Include="EVIL.Assessment.Tests.SVM.Serialization" />
     <InternalsVisibleTo Include="EVIL.SVM.Debugger" />
+    <InternalsVisibleTo Include="EVIL.Assessment.Benchmarks.Scheduler" />
   </ItemGroup>
 
   <ItemGroup>

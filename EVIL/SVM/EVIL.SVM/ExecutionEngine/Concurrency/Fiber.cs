@@ -47,6 +47,7 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
     internal volatile FiberState _state;
     internal int RegistryId { get; set; }
     internal bool SuppressDebuggerExceptionBreak { get; set; }
+    internal bool EnableExecutionPlanFusion { get; set; } = true;
 
     internal ChunkInvokeHandler? OnChunkInvoke { get; private set; }
     internal NativeFunctionInvokeHandler? OnNativeFunctionInvoke { get; private set; }

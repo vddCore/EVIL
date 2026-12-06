@@ -13,7 +13,11 @@ public static class InstructionDecoder
     public static ChunkDisassembly Decode(Chunk chunk)
     {
         ArgumentNullException.ThrowIfNull(chunk);
-        return Decode(chunk, chunk.Code);
+        
+        return Decode(
+            chunk,
+            chunk.CanonicalCode
+        );
     }
 
     public static ChunkDisassembly Decode(Chunk chunk, byte[] code)

@@ -9,13 +9,22 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.VM.VIK.TypeSystem;
 
 public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValueExtension
 {
+    public const byte FormatVersion = 6;
+    
     private byte[]? _cachedCode;
+    private byte[]? _publicCodeView;
+    
+    private ExecutionPlan? _executionPlan;
+    private ExecutionPlan? _unfusedExecutionPlan;
+    private readonly Lock _executionPlanLock = new();
+    
     private readonly MemoryStream _code;
     private bool _labelsBackpatched;
     private List<int> _labels;
@@ -31,11 +40,24 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     private PropertyInlineCache[]? _propertyInlineCaches;
     private readonly Serializer _serializer;
 
-    public const byte FormatVersion = 6;
+    internal Guid ClosureOwnerId { get; private init; }
+    internal byte[] CanonicalCode
+    {
+        get
+        {
+            lock (_executionPlanLock)
+            {
+                return _cachedCode ??= FinalizeAndGetCode();
+            }
+        }
+    }
+
+    internal ExecutionPlan ExecutionPlan => GetExecutionPlan(true);
+    internal ExecutionPlan UnfusedExecutionPlan => GetExecutionPlan(false);
 
     public string Name { get; set; }
-    internal Guid ClosureOwnerId { get; private init; }
     public Chunk? Parent { get; private init; }
+    public Upvalue[]? Upvalues { get; set; }
 
     public StringPool StringPool { get; }
     public CodeGenerator CodeGenerator { get; }
@@ -59,9 +81,18 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     public IReadOnlyDictionary<string, int> NamedSubChunkLookup => _namedSubChunkLookup;
     public IReadOnlyList<BlockProtectionInfo> ProtectedRegions => _protectedRegions;
 
-    public Upvalue[]? Upvalues { get; set; }
-    public byte[] Code => _cachedCode ??= FinalizeAndGetCode();
-
+    
+    public byte[] Code
+    {
+        get
+        {
+            lock (_executionPlanLock)
+            {
+                return _publicCodeView ??= (byte[])CanonicalCode.Clone();
+            }
+        }
+    }
+    
     public bool HasParameters => Flags.HasFlag(ChunkFlags.HasParameters);
     public bool HasLocals => Flags.HasFlag(ChunkFlags.HasLocals);
     public bool HasAttributes => Flags.HasFlag(ChunkFlags.HasAttributes);
@@ -142,12 +173,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         StringPool = new StringPool();
         CodeGenerator = new CodeGenerator(_code, _labels)
         {
-            CodeModified = () =>
-            {
-                _cachedCode = null;
-                _labelsBackpatched = false;
-                _switchTables.Clear();
-            },
+            CodeModified = OnCodeModified,
             LabelTargetEmitted = MarkLabelTargeted
         };
         DebugDatabase = new DebugDatabase();
@@ -155,7 +181,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
 
     public Chunk(string name, byte[] code)
     {
-        _cachedCode = code;
+        _cachedCode = (byte[])code.Clone();
         _code = new MemoryStream(code.Length);
         _code.Write(code);
         _code.Position = 0;
@@ -174,12 +200,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         StringPool = new StringPool();
         CodeGenerator = new CodeGenerator(_code, _labels)
         {
-            CodeModified = () =>
-            {
-                _cachedCode = null;
-                _labelsBackpatched = false;
-                _switchTables.Clear();
-            },
+            CodeModified = OnCodeModified,
             LabelTargetEmitted = MarkLabelTargeted
         };
         DebugDatabase = new DebugDatabase();
@@ -187,7 +208,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
 
     public Chunk(string name, byte[] code, string[] stringConstants)
     {
-        _cachedCode = code;
+        _cachedCode = (byte[])code.Clone();
         _code = new MemoryStream(code.Length);
         _code.Write(code);
         _code.Position = 0;
@@ -206,12 +227,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         StringPool = new StringPool(stringConstants);
         CodeGenerator = new CodeGenerator(_code, _labels)
         {
-            CodeModified = () =>
-            {
-                _cachedCode = null;
-                _labelsBackpatched = false;
-                _switchTables.Clear();
-            },
+            CodeModified = OnCodeModified,
             LabelTargetEmitted = MarkLabelTargeted
         };
         DebugDatabase = new DebugDatabase();
@@ -219,7 +235,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
 
     public Chunk(string name, byte[] code, StringPool stringPool)
     {
-        _cachedCode = code;
+        _cachedCode = (byte[])code.Clone();
         _code = new MemoryStream(code.Length);
         _code.Write(code);
         _code.Position = 0;
@@ -238,21 +254,29 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         StringPool = stringPool;
         CodeGenerator = new CodeGenerator(_code, _labels)
         {
-            CodeModified = () =>
-            {
-                _cachedCode = null;
-                _labelsBackpatched = false;
-                _switchTables.Clear();
-            },
+            CodeModified = OnCodeModified,
             LabelTargetEmitted = MarkLabelTargeted
         };
         DebugDatabase = new DebugDatabase();
     }
 
+    private void OnCodeModified()
+    {
+        lock (_executionPlanLock)
+        {
+            _cachedCode = null;
+            _publicCodeView = null;
+            _executionPlan = null;
+            _unfusedExecutionPlan = null;
+            _labelsBackpatched = false;
+            _switchTables.Clear();
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void EnsurePropertyInlineCaches(int opOffset)
     {
-        var newLen = Math.Max(opOffset + 1, Math.Max(Code.Length, 16));
+        var newLen = Math.Max(opOffset + 1, Math.Max(CanonicalCode.Length, 16));
         Array.Resize(ref _propertyInlineCaches, newLen);
     }
     
@@ -271,7 +295,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     {
         BackpatchLabels();
 
-        var code = Code;
+        var code = CanonicalCode;
         
         using var ms = new MemoryStream(code);
         ms.Seek(opCodeIp + 1, SeekOrigin.Begin);
@@ -415,7 +439,14 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         _code.Position = 0;
         _code.Write(rewrittenCode);
         _code.Position = rewrittenCode.Length;
-        _cachedCode = rewrittenCode;
+        
+        lock (_executionPlanLock)
+        {
+            _cachedCode = rewrittenCode;
+            _publicCodeView = null;
+            _executionPlan = null;
+            _unfusedExecutionPlan = null;
+        }
 
         for (var i = 0; i < _labels.Count; i++)
         {
@@ -449,7 +480,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
 
     public CodeReader SpawnCodeReader()
     {
-        return new CodeReader(Code);
+        return new CodeReader(CanonicalCode);
     }
 
     public void MarkThrowing()
@@ -636,12 +667,16 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
 
     public int CreateLabel(int ip)
     {
+        OnCodeModified();
+        
         _labels.Add(ip);
         return _labels.Count - 1;
     }
 
     public BlockProtectionInfo AllocateProtectedRegion()
     {
+        OnCodeModified();
+        
         var info = new BlockProtectionInfo();
         _protectedRegions.Add(info);
         
@@ -662,6 +697,8 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     public void UpdateLabel(int id, int ip)
     {
         _labels[id] = ip;
+        
+        OnCodeModified();
         LabelUpdated?.Invoke(id, ip);
     }
 
@@ -685,7 +722,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
     public byte[] ComputeChecksum()
     {
         var bytes = new List<byte>();
-        bytes.AddRange(Code);
+        bytes.AddRange(CanonicalCode);
         foreach (var subChunk in _subChunks)
         {
             bytes.AddRange(subChunk.ComputeChecksum());
@@ -718,6 +755,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
 
     public Chunk Clone()
     {
+        var codeView = Code;
         var contexts = new Dictionary<string, ClosureContext>(_closureContexts.Count);
         foreach (var kvp in _closureContexts)
         {
@@ -731,7 +769,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         
         var clone = new Chunk(
             Name,
-            Code,
+            CanonicalCode,
             StringPool
         )
         {
@@ -755,10 +793,24 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
             _attributes = _attributes,
             _parameterInitializers = _parameterInitializers,
             _protectedRegions = _protectedRegions,
-            _propertyInlineCaches = _propertyInlineCaches
+            _propertyInlineCaches = _propertyInlineCaches,
+            _publicCodeView = codeView
         };
 
         return clone;
+    }
+    
+    private ExecutionPlan GetExecutionPlan(bool applyFusion)
+    {
+        lock (_executionPlanLock)
+        {
+            if (applyFusion)
+            {
+                return _executionPlan ??= ExecutionPlanBuilder.Build(this, CanonicalCode, true);
+            }
+
+            return _unfusedExecutionPlan ??= ExecutionPlanBuilder.Build(this, CanonicalCode, false);
+        }
     }
 
     public void Dispose()
@@ -787,7 +839,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
                && _namedSubChunkLookup.SequenceEqual(other._namedSubChunkLookup)
                && _protectedRegions.SequenceEqual(other._protectedRegions)
                && StringPool.Equals(other.StringPool)
-               && Code.SequenceEqual(other.Code)
+               && CanonicalCode.SequenceEqual(other.CanonicalCode)
                && DebugDatabase.Equals(other.DebugDatabase);
     }
 
@@ -823,7 +875,7 @@ public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValu
         hashCode.Add(_namedSubChunkLookup);
         hashCode.Add(_protectedRegions);
         hashCode.Add(StringPool);
-        hashCode.Add(Code);
+        hashCode.Add(CanonicalCode);
         hashCode.Add(DebugDatabase);
 
         return hashCode.ToHashCode();

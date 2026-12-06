@@ -374,13 +374,23 @@ public sealed class CodeGenerator : IDisposable
     }
         
     public void Emit(double value)
-        => _writer.Write(value);
+    {
+        CodeModified?.Invoke();
+        
+        _writer.Write(value);
+    }
 
     public void Emit(long value) 
-        => _writer.Write(value);
+    {
+        CodeModified?.Invoke();
+        
+        _writer.Write(value);
+    }
 
     public void Emit(int value)
     {
+        CodeModified?.Invoke();
+        
         if (_nextOperandIsJumpFixup)
         {
             _jumpFixups.Add(IP);
@@ -393,6 +403,8 @@ public sealed class CodeGenerator : IDisposable
 
     public void EmitJumpTarget(int labelId)
     {
+        CodeModified?.Invoke();
+        
         _jumpFixups.Add(IP);
         LabelTargetEmitted?.Invoke(labelId);
         _writer.Write(labelId);
@@ -409,13 +421,23 @@ public sealed class CodeGenerator : IDisposable
     }
 
     public void Emit(bool value)
-        => _writer.Write(value);
+    {
+        CodeModified?.Invoke();
+        
+        _writer.Write(value);
+    }
 
     public void Emit(byte value)
-        => _writer.Write(value);
+    {
+        CodeModified?.Invoke();
+        
+        _writer.Write(value);
+    }
 
     public long Label(int offset = 0)
     {
+        CodeModified?.Invoke();
+        
         _labels.Add(IP + offset);
         return _labels[^1];
     }

@@ -14,25 +14,16 @@ public sealed class BytecodeControlFlowGraph
     internal BytecodeControlFlowGraph(Chunk chunk, ChunkDisassembly disassembly)
     {
         var instructions = disassembly.Instructions;
-        var codeLength = chunk.Code.Length;
-        
+        var codeLength = chunk.CanonicalCode.Length;
+
         var indexByOffset = instructions
             .Select((instruction, index) => (instruction.Offset, index))
             .ToDictionary(item => item.Offset, item => item.index);
-        
+
         var successors = Enumerable.Range(0, instructions.Count)
             .Select(_ => new HashSet<int>())
             .ToArray();
 
-        void AddTarget(int sourceIndex, int? targetOffset)
-        {
-            if (targetOffset is { } target
-                && target != codeLength
-                && indexByOffset.TryGetValue(target, out var targetIndex))
-            {
-                successors[sourceIndex].Add(targetIndex);
-            }
-        }
 
         for (var index = 0; index < instructions.Count; index++)
         {
@@ -42,7 +33,13 @@ public sealed class BytecodeControlFlowGraph
                 if (instruction.Offset >= region.BodyStartAddress
                     && instruction.Offset < region.BodyEndAddress)
                 {
-                    AddTarget(index, region.HandlerAddress);
+                    AddTarget(
+                        indexByOffset,
+                        successors,
+                        codeLength,
+                        index,
+                        region.HandlerAddress
+                    );
                 }
             }
 
@@ -50,39 +47,73 @@ public sealed class BytecodeControlFlowGraph
             {
                 case OpCode.JUMP:
                 {
-                    AddTarget(index, instruction.TargetOffset);
+                    AddTarget(
+                        indexByOffset,
+                        successors,
+                        codeLength,
+                        index,
+                        instruction.TargetOffset
+                    );
+
                     break;
                 }
-                
+
                 case OpCode.FJMP:
                 case OpCode.TJMP:
                 case OpCode.NJMP:
                 case OpCode.VJMP:
                 {
-                    AddTarget(index, instruction.TargetOffset);
-                    AddTarget(index, index + 1 < instructions.Count
-                        ? instructions[index + 1].Offset
-                        : codeLength);
+                    AddTarget(
+                        indexByOffset,
+                        successors,
+                        codeLength,
+                        index,
+                        instruction.TargetOffset
+                    );
+
+                    AddTarget(
+                        indexByOffset,
+                        successors,
+                        codeLength,
+                        index,
+                        index + 1 < instructions.Count
+                            ? instructions[index + 1].Offset
+                            : codeLength
+                    );
+
                     break;
                 }
-                
+
                 case OpCode.SWITCH:
                 {
                     foreach (var branchTarget in instruction.BranchTargets)
                     {
-                        AddTarget(index, branchTarget.TargetOffset);
+                        AddTarget(
+                            indexByOffset,
+                            successors,
+                            codeLength,
+                            index,
+                            branchTarget.TargetOffset
+                        );
                     }
 
                     break;
                 }
-                
+
                 case OpCode.RETRY:
                 {
                     var regionId = (int)instruction.Operands[0].RawValue;
                     if ((uint)regionId < (uint)chunk.ProtectedRegions.Count)
                     {
-                        AddTarget(index, chunk.ProtectedRegions[regionId].BodyStartAddress);
+                        AddTarget(
+                            indexByOffset,
+                            successors,
+                            codeLength,
+                            index,
+                            chunk.ProtectedRegions[regionId].BodyStartAddress
+                        );
                     }
+
                     break;
                 }
 
@@ -93,10 +124,16 @@ public sealed class BytecodeControlFlowGraph
 
                 default:
                 {
-                    AddTarget(index, index + 1 < instructions.Count
-                        ? instructions[index + 1].Offset
-                        : codeLength);
-                    
+                    AddTarget(
+                        indexByOffset,
+                        successors,
+                        codeLength,
+                        index, 
+                        index + 1 < instructions.Count
+                            ? instructions[index + 1].Offset
+                            : codeLength
+                    );
+
                     break;
                 }
             }
@@ -105,7 +142,7 @@ public sealed class BytecodeControlFlowGraph
         var predecessors = Enumerable.Range(0, instructions.Count)
             .Select(_ => new HashSet<int>())
             .ToArray();
-        
+
         for (var sourceIndex = 0; sourceIndex < successors.Length; sourceIndex++)
         {
             foreach (var targetIndex in successors[sourceIndex])
@@ -115,23 +152,34 @@ public sealed class BytecodeControlFlowGraph
         }
 
         Successors = Array.AsReadOnly(
-            successors.Select(
-                targets => (IReadOnlyList<int>)Array.AsReadOnly(
-                    targets.OrderBy(
-                        index => index
+            successors.Select(targets => (IReadOnlyList<int>)Array.AsReadOnly(
+                    targets.OrderBy(index => index
                     ).ToArray()
                 )
             ).ToArray()
         );
-        
+
         Predecessors = Array.AsReadOnly(
-            predecessors.Select(
-                sources => (IReadOnlyList<int>)Array.AsReadOnly(
-                    sources.OrderBy(
-                        index => index
+            predecessors.Select(sources => (IReadOnlyList<int>)Array.AsReadOnly(
+                    sources.OrderBy(index => index
                     ).ToArray()
                 )
             ).ToArray()
         );
+    }
+
+    private void AddTarget(
+        Dictionary<int, int> indexByOffset,
+        HashSet<int>[] successors,
+        int codeLength,
+        int sourceIndex,
+        int? targetOffset)
+    {
+        if (targetOffset is { } target
+            && target != codeLength
+            && indexByOffset.TryGetValue(target, out var targetIndex))
+        {
+            successors[sourceIndex].Add(targetIndex);
+        }
     }
 }

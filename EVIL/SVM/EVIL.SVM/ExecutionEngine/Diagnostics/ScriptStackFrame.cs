@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 
 using EVIL.Core.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Concurrency;
+using EVIL.SVM.ExecutionEngine.Fusion;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
 
@@ -159,7 +160,13 @@ public sealed record ScriptStackFrame : StackFrame
         }
 
         Upvalues = chunk.Upvalues;
-        _codeReader.Reset(chunk.Code);
+        
+        _codeReader.Reset(
+            chunk.CanonicalCode,
+            fiber.DebuggerSession is null && fiber.EnableExecutionPlanFusion
+                ? chunk.ExecutionPlan
+                : chunk.UnfusedExecutionPlan
+        );
     }
 
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue a)
@@ -206,7 +213,13 @@ public sealed record ScriptStackFrame : StackFrame
         }
 
         Upvalues = chunk.Upvalues;
-        _codeReader.Reset(chunk.Code);
+        
+        _codeReader.Reset(
+            chunk.CanonicalCode,
+            fiber.DebuggerSession is null && fiber.EnableExecutionPlanFusion
+                ? chunk.ExecutionPlan
+                : chunk.UnfusedExecutionPlan
+        );
     }
 
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue a, DynamicValue b)
@@ -254,7 +267,13 @@ public sealed record ScriptStackFrame : StackFrame
         }
 
         Upvalues = chunk.Upvalues;
-        _codeReader.Reset(chunk.Code);
+        
+        _codeReader.Reset(
+            chunk.CanonicalCode,
+            fiber.DebuggerSession is null && fiber.EnableExecutionPlanFusion
+                ? chunk.ExecutionPlan
+                : chunk.UnfusedExecutionPlan
+        );
     }
 
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue a, DynamicValue b, DynamicValue c)
@@ -304,7 +323,13 @@ public sealed record ScriptStackFrame : StackFrame
         }
 
         Upvalues = chunk.Upvalues;
-        _codeReader.Reset(chunk.Code);
+        
+        _codeReader.Reset(
+            chunk.CanonicalCode,
+            fiber.DebuggerSession is null && fiber.EnableExecutionPlanFusion
+                ? chunk.ExecutionPlan
+                : chunk.UnfusedExecutionPlan
+        );
     }
 
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue a, DynamicValue b, DynamicValue c, DynamicValue d)
@@ -354,7 +379,13 @@ public sealed record ScriptStackFrame : StackFrame
         }
 
         Upvalues = chunk.Upvalues;
-        _codeReader.Reset(chunk.Code);
+        
+        _codeReader.Reset(
+            chunk.CanonicalCode,
+            fiber.DebuggerSession is null && fiber.EnableExecutionPlanFusion
+                ? chunk.ExecutionPlan
+                : chunk.UnfusedExecutionPlan
+        );
     }
 
     internal void Reset(Fiber fiber, Chunk chunk, ValueStack stack, int argumentCount)
@@ -411,7 +442,13 @@ public sealed record ScriptStackFrame : StackFrame
         }
 
         Upvalues = chunk.Upvalues;
-        _codeReader.Reset(chunk.Code);
+        
+        _codeReader.Reset(
+            chunk.CanonicalCode,
+            fiber.DebuggerSession is null && fiber.EnableExecutionPlanFusion
+                ? chunk.ExecutionPlan
+                : chunk.UnfusedExecutionPlan
+        );
     }
 
     internal void Reset(Fiber fiber, Chunk chunk, DynamicValue[] args)
@@ -471,7 +508,13 @@ public sealed record ScriptStackFrame : StackFrame
         }
 
         Upvalues = chunk.Upvalues;
-        _codeReader.Reset(chunk.Code);
+        
+        _codeReader.Reset(
+            chunk.CanonicalCode,
+            fiber.DebuggerSession is null && fiber.EnableExecutionPlanFusion
+                ? chunk.ExecutionPlan
+                : chunk.UnfusedExecutionPlan
+        );
     }
 
     internal void ReleaseArrays(Fiber fiber)
@@ -867,8 +910,47 @@ public sealed record ScriptStackFrame : StackFrame
     internal OpCode FetchOpCode()
     {
         PreviousOpCodeIP = IP;
-        return (OpCode)_codeReader.ReadByte();
+        return _codeReader.FetchOpCode();
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal int FetchBranchTargetOperationIndex()
+        => _codeReader.ReadBranchTargetOperationIndex();
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void JumpToOperationIndex(int operationIndex)
+        => _codeReader.JumpToOperationIndex(operationIndex);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal DecodedExecutionOperation? PeekExecutionOperation()
+        => _codeReader.PeekExecutionOperation();
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal DecodedExecutionOperation? FetchFusedOperation()
+    {
+        var operation = _codeReader.FetchFusedOperation();
+        if (operation is not null)
+        {
+            PreviousOpCodeIP = operation.SourceInstructionOffsets[0];
+        }
+
+        return operation;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void AdvanceFusedOperationSource(
+        DecodedExecutionOperation operation,
+        int sourceInstructionIndex
+    )
+    {
+        PreviousOpCodeIP = operation.SourceInstructionOffsets[sourceInstructionIndex];
+        _codeReader.AdvanceFusedOperation(operation, sourceInstructionIndex);
+    }
+
+    internal bool UsesFusedExecutionPlan => _codeReader.UsesFusedExecutionPlan;
+
+    internal void UseUnfusedExecutionPlan()
+        => _codeReader.UseExecutionPlan(Chunk.UnfusedExecutionPlan);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal byte FetchByte()
