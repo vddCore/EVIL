@@ -1,4 +1,4 @@
-dofile("test2.vil");
+use "./test2.vil";
 
 fn imported_add(a, b) -> a + b;
 fn imported_sub(a, b) -> a - b;

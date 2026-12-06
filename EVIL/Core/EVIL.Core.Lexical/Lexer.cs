@@ -703,6 +703,8 @@ public class Lexer
             "do" => Token.Do,
             "rw" => Token.Rw,
             "val" => Token.Val,
+            "as" => Token.As,
+            "use" => Token.Use,
             "in" => Token.In,
             "if" => Token.If,
             "is" => Token.Is,

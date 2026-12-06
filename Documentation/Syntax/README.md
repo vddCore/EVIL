@@ -2,7 +2,7 @@
 
 This directory contains the formal lexical and syntactic grammar specifications for the **EVIL** programming language.
 
-The grammar is validated against the test suite in `Assessment/Tests/EVIL.Assessment.Tests.VM.Language/tests/*.vil` as well as the runtime built-ins in `EVIL/VM/EVIL.VM.Runtime/ScriptBuiltins/*.vil`.
+The grammar is validated against the language fixtures in `Assessment/Tests/SVM/EVIL.Assessment.Tests.SVM.Language/tests/*.vil`.
 
 ---
 
@@ -42,7 +42,7 @@ This compiles `evil.l` and `evil.y` with `gcc -O2` into the `evil_parser` execut
 make test
 ```
 
-This validates `evil_parser` against the test files in `Assessment/Tests/EVIL.Assessment.Tests.VM.Language/tests` and the 2 runtime builtins (`dofile.vil`, `require.vil`).
+This validates `evil_parser` against the language fixtures in `Assessment/Tests/SVM/EVIL.Assessment.Tests.SVM.Language/tests`.
 
 To run manually on individual files:
 
@@ -104,7 +104,21 @@ The grammar reflects the recursive descent precedence climbing parser in `EVIL/C
 
 ```
 program
-    : statement_list_opt
+    : use_statement_list_opt statement_list_opt
+    ;
+
+use_statement_list_opt
+    : /* empty */
+    | use_statement_list
+    ;
+
+use_statement_list
+    : use_statement
+    | use_statement_list use_statement
+    ;
+
+use_statement
+    : TOKEN_USE string_literal TOKEN_AS IDENTIFIER ';'
     ;
 
 statement
@@ -127,6 +141,11 @@ statement
 ```
 
 ### 2. Declarations and Functions
+
+- **Imports**: `use "module.name" as module;` and `use "./relative/path.vil" as library;`. `use` declarations must 
+               precede every other translation unit statement; specifiers are static strings, and aliases receive 
+               the module value supplied by the configured script-module resolver. The `use` declaration can omit
+               the alias if the only expected result are side effects of imported script's execution.
 
 - **Global & Local Functions**:
   - `fn name(params) { ... }`

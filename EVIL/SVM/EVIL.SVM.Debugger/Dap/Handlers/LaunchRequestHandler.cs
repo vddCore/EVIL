@@ -46,7 +46,6 @@ internal sealed class LaunchRequestHandler : IDapRequestHandler
             context.Vm = context.CreateVirtualMachine();
             context.Runtime = new EvilRuntime(context.Vm);
             context.Runtime.RegisterBuiltInModules();
-            context.Runtime.RegisterBuiltInFunctions();
             context.Runtime.RegisterBuiltInGlobals(program);
 
             context.Session = new DebuggerSession(context.Vm);

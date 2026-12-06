@@ -151,7 +151,10 @@ public readonly struct Token(TokenType type, TokenClass @class, string value)
     public static readonly Token Yield = new(TokenType.Yield, TokenClass.Keyword, "yield");
     public static readonly Token Rw = new(TokenType.Rw, TokenClass.Keyword, "rw");
     public static readonly Token Each = new(TokenType.Each, TokenClass.Keyword, "each");
-        
+
+    public static readonly Token As = new(TokenType.As, TokenClass.Keyword, "as");
+    public static readonly Token Use = new(TokenType.Use, TokenClass.Keyword, "use");
+    
     public static readonly Token NaN = new(TokenType.NaN, TokenClass.Alias, "NaN");
     public static readonly Token Infinity = new(TokenType.Infinity, TokenClass.Alias, "Infinity");
 

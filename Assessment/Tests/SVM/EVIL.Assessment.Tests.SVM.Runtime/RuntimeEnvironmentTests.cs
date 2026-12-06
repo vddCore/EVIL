@@ -1,12 +1,15 @@
 namespace EVIL.Assessment.Tests.SVM.Runtime;
 
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.Runtime;
+using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
+using Array = EVIL.VM.VIK.Collections.Array;
 
 public class RuntimeEnvironmentTests
 {
@@ -29,15 +32,63 @@ public class RuntimeEnvironmentTests
     }
 
     [Test]
-    public async Task RegisterBuiltInFunctions_WithRuntime_RegistersRequiredGlobals()
+    public void EvilRuntime_DoesNotRegisterLegacyImportGlobals()
     {
         _evilRuntime.RegisterBuiltInModules();
-        _evilRuntime.RegisterBuiltInFunctions();
 
-        await _vm.MainFiber.BlockUntilFinishedAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.That(_vm.Global["dofile"].Type, Is.EqualTo(DynamicValueType.Nil));
+        Assert.That(_vm.Global["require"].Type, Is.EqualTo(DynamicValueType.Nil));
+        Assert.That(_vm.ScriptModuleResolver, Is.Not.Null);
+    }
 
-        Assert.That(_vm.Global["dofile"].Type, Is.Not.EqualTo(DynamicValueType.Nil));
-        Assert.That(_vm.Global["require"].Type, Is.Not.EqualTo(DynamicValueType.Nil));
+    [Test]
+    public async Task Use_ResolvesModuleAndPathFromImportPaths()
+    {
+        var root = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            $"script_import_{Guid.NewGuid():N}"
+        );
+        var importPath = Path.Combine(root, "search");
+        var requesterPath = Path.Combine(root, "requester", "main.vil");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(importPath, "external"));
+            Directory.CreateDirectory(Path.GetDirectoryName(requesterPath)!);
+
+            File.WriteAllText(
+                Path.Combine(importPath, "external", "module.vil"),
+                "ret { answer: 42 };"
+            );
+            File.WriteAllText(
+                Path.Combine(importPath, "direct.vil"),
+                "ret { answer: 58 };"
+            );
+
+            var importPaths = new Array(1)
+            {
+                [0] = importPath
+            };
+            _vm.Global["__IMPORT_PATHS"] = importPaths;
+
+            _vm.MainFiber.Schedule(
+                new Compiler().Compile(
+                    "use \"external.module\" as module; " +
+                    "use \"./direct.vil\" as direct; " +
+                    "result = module.answer + direct.answer;",
+                    requesterPath
+                )
+            );
+            await _vm.MainFiber.BlockUntilFinishedAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.That(_vm.Global["result"].Number, Is.EqualTo(100));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
+        }
     }
 
     [Test]

@@ -8,12 +8,12 @@ public class TokenVocabularyTests : LexerTestBase
     public void LoadSource_ReservedWordsAndWordOperators_EmitsExpectedTokens()
     {
         _lexer.LoadSource(
-            "fn loc for while do rw val in if is elif else break skip by ret " +
+            "fn loc for while do rw val as use in if is elif else break skip by ret " +
             "true false nil typeof nameof try catch throw yield each array self error retry with"
         );
 
         Expect(
-            Fn, Loc, For, While, Do, Rw, Val, In, If, Is, Elif, Else, Break,
+            Fn, Loc, For, While, Do, Rw, Val, As, Use, In, If, Is, Elif, Else, Break,
             Skip, By, Ret, True, False, Nil, TypeOf, NameOf, Try, Catch, Throw, Yield,
             Each, Array, Self, Error, Retry, With, EOF
         );
@@ -40,12 +40,13 @@ public class TokenVocabularyTests : LexerTestBase
     public void LoadSource_IdentifiersAndKeywordLookalikes_EmitsIdentifierTokens()
     {
         _lexer.LoadSource(
-            "fnx xfn val1 _val in_ _in trueValue nilValue Function_ nan infinity"
+            "fnx xfn val1 _val asValue useful in_ _in trueValue nilValue Function_ nan infinity"
         );
 
         Expect(
             CreateIdentifier("fnx"), CreateIdentifier("xfn"),
             CreateIdentifier("val1"), CreateIdentifier("_val"),
+            CreateIdentifier("asValue"), CreateIdentifier("useful"),
             CreateIdentifier("in_"), CreateIdentifier("_in"),
             CreateIdentifier("trueValue"), CreateIdentifier("nilValue"),
             CreateIdentifier("Function_"), CreateIdentifier("nan"),

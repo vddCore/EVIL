@@ -86,6 +86,9 @@ public enum TokenType
 
     True,
     False,
+    
+    As,
+    Use,
 
     Fn,
     Loc,

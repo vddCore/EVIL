@@ -173,7 +173,6 @@ public class TestRunner
             ));
 
             Runtime.RegisterBuiltInModules();
-            Runtime.RegisterBuiltInFunctions();
             Runtime.RegisterModule<AssertModule>(out _);
             Runtime.RegisterModule<MarshalingTestModule>(out _);
 

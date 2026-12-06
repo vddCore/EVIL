@@ -13,8 +13,6 @@ using EVIL.SVM.Debugger;
 using EVIL.SVM.Debugger.Dap;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
-using EVIL.SVM.Runtime;
-using EVIL.SVM.TranslationEngine;
 using EVIL.Assessment.Tests.SVM.Debugger.Utilities;
 using NUnit.Framework;
 using Shouldly;
@@ -321,12 +319,12 @@ public partial class DapProtocolTests : DapServerTestBase
     }
 
     [Test]
-    public async Task Source_WithBuiltInScriptFrame_ReturnsReferencedContent()
+    public async Task Run_WithMissingUseImport_ReportsImportingSourceFrame()
     {
         var programPath = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
-            $"dap_builtin_source_{Guid.NewGuid():N}.vil");
-        await File.WriteAllTextAsync(programPath, "require(\"missing_module\");");
+            $"dap_missing_import_{Guid.NewGuid():N}.vil");
+        await File.WriteAllTextAsync(programPath, "use \"missing_module\" as missing;");
 
         using var inStream = new MemoryStream();
         using var outStream = new MemoryStream();
@@ -350,26 +348,12 @@ public partial class DapProtocolTests : DapServerTestBase
                 "stackTrace",
                 new { threadId },
                 4);
-            var builtInFrame = stackTrace.GetProperty("body").GetProperty("stackFrames")
+            var stackFrames = stackTrace.GetProperty("body").GetProperty("stackFrames")
                 .EnumerateArray()
-                .Single(frame => frame.GetProperty("source").GetProperty("name").GetString()
-                    ?.EndsWith("require.vil", StringComparison.Ordinal) == true);
-            var source = builtInFrame.GetProperty("source");
-            source.TryGetProperty("path", out _).ShouldBeFalse();
-            var sourceReference = source.GetProperty("sourceReference").GetInt32();
-            sourceReference.ShouldBeGreaterThan(0);
-
-            var sourceResponse = await SendDapRequestAsync(
-                server,
-                inStream,
-                outStream,
-                "source",
-                new { sourceReference },
-                5);
-
-            sourceResponse.GetProperty("success").GetBoolean().ShouldBeTrue();
-            (sourceResponse.GetProperty("body").GetProperty("content").GetString() ?? string.Empty)
-                .ShouldContain("fn require(path)");
+                .ToArray();
+            stackFrames.ShouldContain(frame =>
+                frame.GetProperty("source").GetProperty("path").GetString() == programPath
+            );
         }
         finally
         {

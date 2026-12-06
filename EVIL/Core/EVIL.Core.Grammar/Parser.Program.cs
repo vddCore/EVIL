@@ -12,6 +12,7 @@ public partial class Parser
     private ProgramNode Program()
     {
         var statementList = new List<Statement>();
+        var useSection = true;
 
         if (CurrentToken == Token.Empty)
         {
@@ -23,45 +24,52 @@ public partial class Parser
 
         while (CurrentToken.Type != TokenType.EOF)
         {
-            if (DiagnosticSink != null)
+            if (DiagnosticSink != null && DiagnosticSink.ErrorCount >= MaxErrors)
             {
-                if (DiagnosticSink.ErrorCount >= MaxErrors)
+                break;
+            }
+
+            try
+            {
+                var isUseStatement = CurrentToken.Type == TokenType.Use;
+                if (isUseStatement && !useSection)
                 {
-                    break;
+                    throw new ParserException(
+                        "`use' declarations must appear before every other statement.",
+                        CurrentToken.Location with { FilePath = FilePath }
+                    );
                 }
 
-                try
+                if (!isUseStatement)
                 {
-                    statementList.Add(Statement());
+                    useSection = false;
                 }
-                catch (ParserException pe)
-                {
-                    ReportParserException(pe);
-                    
-                    statementList.Add(
-                        new DiagnosticNode(
-                            pe.Message
-                        ) { Location = pe.Location }
-                    );
-                    
-                    Synchronize();
-                }
-                catch (LexerException le)
-                {
-                    ReportLexerException(le);
-                    
-                    statementList.Add(
-                        new DiagnosticNode(
-                            le.Message
-                        ) { Location = le.Location }
-                    );
-                    
-                    Synchronize();
-                }
+
+                statementList.Add(isUseStatement ? UseStatement() : Statement());
             }
-            else
+            catch (ParserException pe) when (DiagnosticSink != null)
             {
-                statementList.Add(Statement());
+                ReportParserException(pe);
+
+                statementList.Add(
+                    new DiagnosticNode(
+                        pe.Message
+                    ) { Location = pe.Location }
+                );
+
+                Synchronize();
+            }
+            catch (LexerException le) when (DiagnosticSink != null)
+            {
+                ReportLexerException(le);
+
+                statementList.Add(
+                    new DiagnosticNode(
+                        le.Message
+                    ) { Location = le.Location }
+                );
+
+                Synchronize();
             }
         }
 

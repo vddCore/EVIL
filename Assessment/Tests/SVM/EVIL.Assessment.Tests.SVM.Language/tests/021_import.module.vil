@@ -1,0 +1,13 @@
+use "test_module" as test_module;
+use "basename_module" as basename_module;
+
+#[test]
+fn module_function_invocation {
+  assert(test_module is Table);
+
+  val result = test_module.add(2, 3)
+             + test_module.sub(5, 1);
+
+  assert.equal(result, 9);
+  assert.equal(basename_module.answer, 42);
+}

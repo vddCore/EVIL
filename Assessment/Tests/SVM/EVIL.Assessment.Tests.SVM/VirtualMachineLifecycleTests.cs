@@ -7,7 +7,6 @@ using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Concurrency;
 using NUnit.Framework;
-using Shouldly;
 
 [TestFixture]
 public class VirtualMachineLifecycleTests

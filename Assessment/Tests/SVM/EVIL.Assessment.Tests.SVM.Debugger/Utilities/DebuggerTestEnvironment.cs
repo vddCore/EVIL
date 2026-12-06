@@ -11,7 +11,6 @@ internal static class DebuggerTestEnvironment
         var vm = new VirtualMachine();
         var runtime = new EvilRuntime(vm);
         runtime.RegisterBuiltInModules();
-        runtime.RegisterBuiltInFunctions();
         var compiler = new Compiler();
         return (vm, runtime, compiler);
     }

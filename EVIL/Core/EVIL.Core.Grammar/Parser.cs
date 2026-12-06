@@ -114,6 +114,7 @@ public partial class Parser
         return token.Type switch
         {
             TokenType.Semicolon => true,
+            TokenType.Use => true,
             TokenType.Val => true,
             TokenType.Rw => true,
             TokenType.Fn => true,

@@ -70,6 +70,14 @@ public partial class Parser
                 Match(Token.Semicolon);
                 break;
             }
+
+            case TokenType.Use:
+            {
+                throw new ParserException(
+                    "`use' declarations are only allowed at the beginning of a translation unit.",
+                    token.Location with { FilePath = FilePath }
+                );
+            }
             
             case TokenType.Try:
             {

@@ -119,6 +119,7 @@ public abstract class AstVisitor
     protected abstract void Visit(NonNilAssertionExpression nonNilAssertionExpression);
     protected abstract void Visit(TableSpreadExpression tableSpreadExpression);
     
+    protected virtual void Visit(UseStatement useStatement) { }
     protected virtual void Visit(IdentifierNode identifierNode) { }
     protected virtual void Visit(DiagnosticNode diagnosticNode) { }
     protected virtual void Visit(ParameterNode parameterNode) { }

@@ -10,13 +10,12 @@ using Shouldly;
 public class RuntimeExecutionTests
 {
     [Test]
-    public async Task Run_WithBuiltinFunctions_ExecutesScriptSuccessfully()
+    public async Task Run_WithBuiltInModules_ExecutesScriptSuccessfully()
     {
         var vm = new VirtualMachine();
 
         var runtime = new EvilRuntime(vm);
         runtime.RegisterBuiltInModules();
-        runtime.RegisterBuiltInFunctions();
 
         var compiler = new Compiler();
         var chunk = compiler.Compile(

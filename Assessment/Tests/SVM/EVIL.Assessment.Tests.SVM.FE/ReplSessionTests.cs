@@ -4,9 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using EVIL.SVM.FE;
 using EVIL.SVM.FE.REPL;
-using EVIL.SVM.FE.REPL.SyntaxHighlighting;
 using Shouldly;
 
 [TestFixture]

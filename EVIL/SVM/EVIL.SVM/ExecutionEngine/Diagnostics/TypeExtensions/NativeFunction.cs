@@ -1,6 +1,5 @@
 namespace EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 
-using System.Runtime.CompilerServices;
 using EVIL.VM.VIK.TypeSystem;
 
 public sealed class NativeFunction(NativeFunctionDelegate function) 

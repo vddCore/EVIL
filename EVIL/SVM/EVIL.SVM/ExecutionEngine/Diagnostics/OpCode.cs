@@ -123,5 +123,6 @@ public enum OpCode : byte
     LEAVE,
     LEAVE_H,
     ERRNEW,
-    SLICE
+    SLICE,
+    IMPORT
 }

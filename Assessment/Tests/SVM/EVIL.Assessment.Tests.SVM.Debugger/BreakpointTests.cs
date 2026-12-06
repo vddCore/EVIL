@@ -35,7 +35,6 @@ public class BreakpointTests
         var vm = new VirtualMachine(static (_, _) => { });
         var runtime = new EvilRuntime(vm);
         runtime.RegisterBuiltInModules();
-        runtime.RegisterBuiltInFunctions();
         
         var compiler = new Compiler();
         var chunk = compiler.Compile(source, "exception_break.vil");
@@ -225,7 +224,6 @@ public class BreakpointTests
         
         var runtime = new EvilRuntime(vm);
         runtime.RegisterBuiltInModules();
-        runtime.RegisterBuiltInFunctions();
         
         var compiler = new Compiler();
         var session = new DebuggerSession(vm);
@@ -306,7 +304,6 @@ public class BreakpointTests
         
         var runtime = new EvilRuntime(vm);
         runtime.RegisterBuiltInModules();
-        runtime.RegisterBuiltInFunctions();
         
         var compiler = new Compiler();
         var session = new DebuggerSession(vm);

@@ -72,7 +72,7 @@
     <None Update="tests\019_closures.vil">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="tests\020_import.dofile.vil">
+    <None Update="tests\020_import.path.vil">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="tests\lib\test.vil">
@@ -90,7 +90,10 @@
     <None Update="tests\024_override.vil">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="tests\021_import.require.vil">
+    <None Update="tests\021_import.module.vil">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="tests\basename_module\basename_module.vil">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="tests\test_module\submod\add.vil">

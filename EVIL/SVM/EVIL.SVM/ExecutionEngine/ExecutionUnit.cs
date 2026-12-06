@@ -12,6 +12,7 @@ using EVIL.SVM.ExecutionEngine.TypeSystem;
 using EVIL.VM.VIK;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.Concurrency;
+using EVIL.VM.VIK.Scripting;
 using EVIL.VM.VIK.TypeSystem;
 using Array = System.Array;
 
@@ -873,6 +874,38 @@ internal class ExecutionUnit
                     b = PopValue();
                     a = PopValue();
                     _global[b] = a;
+
+                    break;
+                }
+
+                case OpCode.IMPORT:
+                {
+                    var requestingTranslationUnit = PopValue().String;
+                    var specifier = PopValue().String;
+                    var resolver = _fiber.VirtualMachine.ScriptModuleResolver;
+
+                    if (specifier == null || requestingTranslationUnit == null)
+                    {
+                        throw new VirtualMachineException(
+                            "An import instruction requires string specifier and translation unit values."
+                        );
+                    }
+
+                    if (resolver == null)
+                    {
+                        throw new VirtualMachineException(
+                            "No script module resolver has been configured."
+                        );
+                    }
+
+                    PushValue(
+                        resolver.Resolve(
+                            new ScriptModuleRequest(
+                                specifier,
+                                requestingTranslationUnit
+                            )
+                        )
+                    );
 
                     break;
                 }

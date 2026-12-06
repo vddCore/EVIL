@@ -90,21 +90,6 @@ fn try_native_throws {
   assert.equal(result, "hello world");
 }
 
-#[test]
-fn try_require { 
-  rw val result = "hiii";
-
-  try { result = require("doesnt_exist"); }
-  catch (e) { result = e.msg; }
-
-  assert(
-    str.starts_with(
-      result, 
-      "require: Unable to find the requested file 'doesnt_exist' in any of the known lookup paths:"
-    )
-  );
-}
-
 loc fn throwing_by(value) -> by typeof(value) {
   Nil -> "It's a Nil!",
   Number -> "It's a Number!",

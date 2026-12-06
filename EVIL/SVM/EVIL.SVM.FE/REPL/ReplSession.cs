@@ -98,7 +98,6 @@ public sealed class ReplSession
         }
 
         SetStandardGlobals();
-        _runtime.RegisterBuiltInFunctions();
     }
 
     private void SetStandardGlobals()

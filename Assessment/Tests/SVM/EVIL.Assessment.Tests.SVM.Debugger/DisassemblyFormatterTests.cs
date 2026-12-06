@@ -301,7 +301,6 @@ public class DisassemblyFormatterTests : EvilTest
         var vm = new VirtualMachine();
         var runtime = new EvilRuntime(vm);
         runtime.RegisterBuiltInModules();
-        runtime.RegisterBuiltInFunctions();
         var compiler = new Compiler();
 
         var session = new DebuggerSession(vm);

@@ -19,11 +19,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="ScriptBuiltins\dofile.vil" />
-    <EmbeddedResource Include="ScriptBuiltins\require.vil" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Compile Update="Modules\DebugModule.GC.cs">
       <DependentUpon>DebugModule.cs</DependentUpon>
     </Compile>

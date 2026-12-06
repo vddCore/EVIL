@@ -5,6 +5,7 @@ using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
 using EVIL.SVM.ExecutionEngine.Marshaling;
 using EVIL.VM.VIK.Collections;
+using EVIL.VM.VIK.Scripting;
 
 public abstract class VirtualMachineBase
 {
@@ -13,6 +14,7 @@ public abstract class VirtualMachineBase
     public Fiber MainFiber { get; }
     public IDebuggerSession? DebuggerSession { get; set; }
     public MarshalingRegistry Marshal { get; }
+    public IScriptModuleResolver? ScriptModuleResolver { get; set; }
     
     protected VirtualMachineBase(
         FiberCrashHandler? crashHandler = null,

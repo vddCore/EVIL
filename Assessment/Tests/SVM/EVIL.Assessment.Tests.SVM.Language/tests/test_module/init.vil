@@ -1,4 +1,7 @@
+use "submod.add" as add;
+use "submod.sub" as sub;
+
 ret {
-  add: require("submod.add"),
-  sub: require("submod.sub")
+  add: add,
+  sub: sub
 };

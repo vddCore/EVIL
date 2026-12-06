@@ -16,7 +16,6 @@ public partial class Compiler
             if (declarator is IdentifierValDeclarator identifierDeclarator)
             {
                 var symbol = RegisterValSymbol(
-                    valStatement,
                     identifierDeclarator.Identifier,
                     valStatement.ReadWrite
                 );
@@ -47,7 +46,6 @@ public partial class Compiler
         {
             var binding = arrayPattern.Bindings[i];
             symbols[i] = RegisterValSymbol(
-                valStatement,
                 binding.Identifier,
                 valStatement.ReadWrite || binding.ReadWrite
             );
@@ -69,7 +67,6 @@ public partial class Compiler
         {
             var binding = tablePattern.Fields[i].Binding;
             symbols[i] = RegisterValSymbol(
-                valStatement,
                 binding.Identifier,
                 valStatement.ReadWrite || binding.ReadWrite
             );
@@ -134,7 +131,6 @@ public partial class Compiler
     }
 
     private Symbol RegisterValSymbol(
-        ValStatement valStatement,
         IdentifierNode identifier,
         bool readWrite)
     {

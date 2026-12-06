@@ -3,57 +3,27 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Reflection;
 using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Marshaling;
 using EVIL.SVM.Runtime.Extensions;
 using EVIL.SVM.Runtime.Modules;
-using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
 using Array = EVIL.VM.VIK.Collections.Array;
 
-public sealed class EvilRuntime(VirtualMachineBase vm)
+public sealed class EvilRuntime
 {
-    public MarshalingRegistry Marshaling => vm.Marshal;
+    private readonly VirtualMachineBase _vm;
 
-    private readonly Compiler _compiler = new(new CompilerOptions
+    public EvilRuntime(VirtualMachineBase vm)
     {
-        EnableAnalyzers = false
-    });
-
-    private Table Global => vm.Global;
-
-    public void RegisterBuiltInFunctions()
-    {
-        var scriptResourcePrefix = $"{typeof(EvilRuntime).Namespace}.ScriptBuiltins.";
-        var scriptNames = Assembly
-            .GetExecutingAssembly()
-            .GetManifestResourceNames()
-            .Where(x => x.StartsWith(scriptResourcePrefix, StringComparison.Ordinal));
-
-        foreach (var scriptName in scriptNames)
-        {
-            using var stream = Assembly
-                .GetExecutingAssembly()
-                .GetManifestResourceStream(scriptName)!;
-
-            using var streamReader = new StreamReader(stream);
-            var fileName = $"builtin::{scriptName}";
-                
-            try
-            {
-                var text = streamReader.ReadToEnd();
-                var root = _compiler.Compile(text, fileName);
-                vm.MainFiber.Schedule(root);
-            }
-            catch (CompilerException e)
-            {
-                throw new EvilRuntimeException($"Failed to compile the built-in script '{fileName}'.", e);  
-            }
-        }
+        _vm = vm;
+        vm.ScriptModuleResolver ??= new DefaultScriptModuleResolver(vm);
     }
+
+    public MarshalingRegistry Marshaling => _vm.Marshal;
+
+    private Table Global => _vm.Global;
 
     public List<RuntimeModule> RegisterBuiltInModules()
     {
@@ -77,14 +47,14 @@ public sealed class EvilRuntime(VirtualMachineBase vm)
 
     public void RegisterBuiltInGlobals(string scriptPath)
     {
-        vm.Global["_G"] = vm.Global;
+        _vm.Global["_G"] = _vm.Global;
 
-        vm.Global["__SCRIPT_HOME"] = (
+        _vm.Global["__SCRIPT_HOME"] = (
             Path.GetDirectoryName(scriptPath) ?? string.Empty
         ).Replace('\\', '/');
         
 
-        vm.Global["__SCRIPT_FILE"] = Path.GetFileName(scriptPath);
+        _vm.Global["__SCRIPT_FILE"] = Path.GetFileName(scriptPath);
 
         var importConfigPath = Path.Combine(
             AppContext.BaseDirectory,
@@ -112,7 +82,7 @@ public sealed class EvilRuntime(VirtualMachineBase vm)
                     .Replace("$APPDATA", appDataDir);
             }
 
-            vm.Global["__IMPORT_PATHS"] = array;
+            _vm.Global["__IMPORT_PATHS"] = array;
         }
     }
 

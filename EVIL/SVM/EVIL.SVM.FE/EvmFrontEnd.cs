@@ -334,22 +334,6 @@ public partial class EvmFrontEnd
 
         try
         {
-            _runtime.RegisterBuiltInFunctions();
-        }
-        catch (EvilRuntimeException e)
-        {
-            var msg = $"Internal error: {e.Message}";
-            if (e.InnerException is CompilerException ce)
-            {
-                msg += "See below for details:\n\n";
-                msg += $"{ce.Message}\n{ce.Log}";
-            }
-
-            Diagnostics.Terminate(msg);
-        }
-
-        try
-        {
             _runtime.RegisterBuiltInGlobals(scriptPath);
         }
         catch (EvilRuntimeException e)
