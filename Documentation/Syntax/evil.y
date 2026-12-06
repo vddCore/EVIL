@@ -175,6 +175,7 @@ use_statement_list
 
 use_statement
     : TOKEN_USE string_literal TOKEN_AS IDENTIFIER ';'
+    | TOKEN_USE string_literal ';'
     ;
 
 statement_list_opt
