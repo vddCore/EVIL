@@ -108,6 +108,7 @@ public abstract class AstVisitor
     protected abstract void Visit(ExpressionStatement expressionStatement);
     protected abstract void Visit(AttributeNode attributeNode);
     protected abstract void Visit(TypeOfExpression typeOfExpression);
+    protected abstract void Visit(NameOfExpression nameOfExpression);
     protected abstract void Visit(YieldExpression yieldExpression);
     protected abstract void Visit(ExpressionBodyStatement expressionBodyStatement);
     protected abstract void Visit(ExtraArgumentsExpression extraArgumentsExpression);

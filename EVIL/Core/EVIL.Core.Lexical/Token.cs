@@ -125,6 +125,7 @@ public readonly struct Token(TokenType type, TokenClass @class, string value)
     public static readonly Token Is = new(TokenType.Is, TokenClass.Operator, "is");
     public static readonly Token IsNot = new(TokenType.IsNot, TokenClass.Operator, "!is");
     public static readonly Token TypeOf = new(TokenType.TypeOf, TokenClass.Operator, "typeof");
+    public static readonly Token NameOf = new(TokenType.NameOf, TokenClass.Operator, "nameof");
     public static readonly Token Try = new(TokenType.Try, TokenClass.Keyword, "try");
     public static readonly Token Catch = new(TokenType.Catch, TokenClass.Keyword, "catch");
     public static readonly Token Throw = new(TokenType.Throw, TokenClass.Keyword, "throw");

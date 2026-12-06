@@ -383,6 +383,10 @@ public class AstWalker : AstVisitor
         Visit(typeOfExpression.Target);
     }
 
+    protected override void Visit(NameOfExpression nameOfExpression)
+    {
+    }
+
     protected override void Visit(ExtensionTypeReferenceExpression extensionTypeReferenceExpression)
     {
     }

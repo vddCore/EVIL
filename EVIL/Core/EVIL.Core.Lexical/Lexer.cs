@@ -716,6 +716,7 @@ public class Lexer
             "false" => Token.False,
             "nil" => Token.Nil,
             "typeof" => Token.TypeOf,
+            "nameof" => Token.NameOf,
             "try" => Token.Try,
             "catch" => Token.Catch,
             "throw" => Token.Throw,

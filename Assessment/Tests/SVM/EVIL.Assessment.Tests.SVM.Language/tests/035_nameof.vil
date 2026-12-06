@@ -1,0 +1,14 @@
+#[test]
+fn nameof_returns_identifier_name {
+  assert.equal(nameof(symbol), "symbol");
+}
+
+#[test]
+fn nameof_returns_final_member_name {
+  assert.equal(nameof(symbol.index.thing), "thing");
+}
+
+#[test]
+fn nameof_suppression_returns_identifier_name {
+  assert.equal(nameof!(missing), "missing");
+}

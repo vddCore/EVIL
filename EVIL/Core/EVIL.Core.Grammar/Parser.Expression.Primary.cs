@@ -75,6 +75,11 @@ public partial class Parser
                 return TypeOfExpression();
             }
 
+            case TokenType.NameOf:
+            {
+                return NameOfExpression();
+            }
+
             case TokenType.Yield:
             {
                 return YieldExpression();

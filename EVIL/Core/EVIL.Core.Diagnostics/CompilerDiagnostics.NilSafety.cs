@@ -49,4 +49,10 @@ public static partial class CompilerDiagnostics
         "Dereference of ambient global variable '{0}' without nil-check or safe navigation. Ambient globals may evaluate to nil at runtime and crash.",
         DiagnosticCategory.Inspection, DiagnosticSeverity.Warning
     );
+
+    public static readonly DiagnosticDescriptor NameOfUndefinedSymbol = new(
+        "EV8015", "Undefined Nameof Symbol",
+        "The name '{0}' used by nameof is not defined in the current scope.",
+        DiagnosticCategory.Inspection, DiagnosticSeverity.Warning
+    );
 }

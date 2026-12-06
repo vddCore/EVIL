@@ -55,7 +55,8 @@ public sealed class AnalyzerDriver
             .AddAnalyzer(new UncheckedNilInvocationAnalyzer())
             .AddAnalyzer(new NilComparisonTypeMismatchAnalyzer())
             .AddAnalyzer(new NilBranchExhaustivenessAnalyzer())
-            .AddAnalyzer(new UncheckedGlobalDereferenceAnalyzer());
+            .AddAnalyzer(new UncheckedGlobalDereferenceAnalyzer())
+            .AddAnalyzer(new NameOfUndefinedSymbolAnalyzer());
     }
 
     public void Analyze(ProgramNode program, string filePath, IDiagnosticSink sink)

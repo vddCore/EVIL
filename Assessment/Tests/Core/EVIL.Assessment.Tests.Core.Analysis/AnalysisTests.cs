@@ -71,10 +71,78 @@ public class AnalysisTests
     }
 
     [Test]
-    public void AnalyzerDriver_CreateDefault_IncludesAllSixteenAnalyzers()
+    public void NameOfUndefinedSymbolAnalyzer_ReportsEV8015_ForUnknownRoot()
+    {
+        var source = "val _name = nameof(missing.member);";
+        var (_, bag) = ParseAndAnalyze(source, new NameOfUndefinedSymbolAnalyzer());
+
+        bag.Count.ShouldBe(1);
+        var diagnostic = bag.Diagnostics.Single();
+        diagnostic.Id.ShouldBe("EV8015");
+        diagnostic.Severity.ShouldBe(DiagnosticSeverity.Warning);
+        diagnostic.Location.Column.ShouldBe(source.IndexOf("missing") + 1);
+    }
+
+    [Test]
+    public void NameOfUndefinedSymbolAnalyzer_NoWarning_WhenSuppressed()
+    {
+        var (_, bag) = ParseAndAnalyze(
+            "val _name = nameof!(missing.member);",
+            new NameOfUndefinedSymbolAnalyzer()
+        );
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void NameOfUndefinedSymbolAnalyzer_NoWarning_ForDeclaredAndBuiltInNames()
+    {
+        var source = """
+            val topLevelValue = 1;
+            fn topLevelFunction() { }
+            fn check(parameter) {
+              val localValue = 2;
+              val _names = [nameof(topLevelValue), nameof(topLevelFunction), nameof(parameter), nameof(localValue), nameof(math)];
+            }
+            """;
+        var (_, bag) = ParseAndAnalyze(source, new NameOfUndefinedSymbolAnalyzer());
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void NameOfUndefinedSymbolAnalyzer_NoWarning_ForConfiguredAmbientName()
+    {
+        const string source = "val _name = nameof(CONFIG);";
+        var parser = new Parser();
+        var program = parser.Parse(source);
+        var driver = new AnalyzerDriver([
+            new NameOfUndefinedSymbolAnalyzer(),
+            new ConfiguredAmbientGlobalAnalyzer(["CONFIG"])
+        ]);
+        var bag = new DiagnosticBag();
+
+        driver.Analyze(program, "test.vil", bag);
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void NameOfUndefinedSymbolAnalyzer_DoesNotReportRuntimeDereferenceWarning()
+    {
+        var (_, bag) = ParseAndAnalyze(
+            "val _name = nameof(CONFIG.port);",
+            new UncheckedGlobalDereferenceAnalyzer()
+        );
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void AnalyzerDriver_CreateDefault_IncludesAllSeventeenAnalyzers()
     {
         var driver = AnalyzerDriver.CreateDefault();
-        driver.Analyzers.Count.ShouldBe(16);
+        driver.Analyzers.Count.ShouldBe(17);
         driver.Analyzers.ShouldContain(a => a is MissingByElseArmAnalyzer);
         driver.Analyzers.ShouldContain(a => a is RedundantSelfParameterAnalyzer);
         driver.Analyzers.ShouldContain(a => a is UnusedVariableAnalyzer);
@@ -91,6 +159,7 @@ public class AnalysisTests
         driver.Analyzers.ShouldContain(a => a is NilComparisonTypeMismatchAnalyzer);
         driver.Analyzers.ShouldContain(a => a is NilBranchExhaustivenessAnalyzer);
         driver.Analyzers.ShouldContain(a => a is UncheckedGlobalDereferenceAnalyzer);
+        driver.Analyzers.ShouldContain(a => a is NameOfUndefinedSymbolAnalyzer);
     }
 
     [Test]

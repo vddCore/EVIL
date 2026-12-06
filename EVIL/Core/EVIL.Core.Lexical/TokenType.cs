@@ -107,6 +107,7 @@ public enum TokenType
     IsNot,
     Nil,
     TypeOf,
+    NameOf,
     Try,
     Catch,
     Throw,

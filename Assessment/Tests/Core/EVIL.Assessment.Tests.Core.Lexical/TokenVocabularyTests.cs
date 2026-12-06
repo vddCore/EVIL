@@ -9,12 +9,12 @@ public class TokenVocabularyTests : LexerTestBase
     {
         _lexer.LoadSource(
             "fn loc for while do rw val in if is elif else break skip by ret " +
-            "true false nil typeof try catch throw yield each array self error retry with"
+            "true false nil typeof nameof try catch throw yield each array self error retry with"
         );
 
         Expect(
             Fn, Loc, For, While, Do, Rw, Val, In, If, Is, Elif, Else, Break,
-            Skip, By, Ret, True, False, Nil, TypeOf, Try, Catch, Throw, Yield,
+            Skip, By, Ret, True, False, Nil, TypeOf, NameOf, Try, Catch, Throw, Yield,
             Each, Array, Self, Error, Retry, With, EOF
         );
     }
@@ -61,7 +61,7 @@ public class TokenVocabularyTests : LexerTestBase
             "+ - / * % & ~ | ^ << >> " +
             "... .. => -> <- -- ++ && || ! <==> <!=> == != > < >= <= " +
             "# $ @ ? ?? ?. ?[ ?: ?( ...? :: ; , . { } [ ] ( ) #[ " +
-            "array self error in !in is !is typeof"
+            "array self error in !in is !is typeof nameof"
         );
 
         Expect(
@@ -78,7 +78,7 @@ public class TokenVocabularyTests : LexerTestBase
             Elvis, ElvisArray, SafeColon, ElvisInvocation, SafeSpread,
             DoubleColon, Semicolon, Comma, Dot, LBrace, RBrace, LBracket,
             RBracket, LParenthesis, RParenthesis, AttributeList,
-            Array, Self, Error, In, NotIn, Is, IsNot, TypeOf, EOF
+            Array, Self, Error, In, NotIn, Is, IsNot, TypeOf, NameOf, EOF
         );
     }
 
