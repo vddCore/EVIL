@@ -1,4 +1,4 @@
-namespace EVIL.SVM.ExecutionEngine.Fusion;
+namespace EVIL.SVM.ExecutionEngine.Fusion.Operations;
 
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 

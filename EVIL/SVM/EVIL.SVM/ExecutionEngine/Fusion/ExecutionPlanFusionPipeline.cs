@@ -8,6 +8,9 @@ internal static class ExecutionPlanFusionPipeline
     private static readonly IExecutionPlanFusionRule[] Rules =
     [
         new EachHeaderFusionRule(),
+        new LocalIncrementFusionRule(),
+        new LessThanBranchFusionRule(),
+        new LocalAddOneFusionRule(),
         new GetLocalLoadOneFusionRule(),
         new GetArgumentLoadOneFusionRule(),
         new GetClosureLoadOneFusionRule()

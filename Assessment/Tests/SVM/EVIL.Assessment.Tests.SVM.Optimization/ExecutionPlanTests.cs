@@ -8,12 +8,275 @@ using System.Threading.Tasks;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.SVM.ExecutionEngine.Fusion;
+using EVIL.SVM.ExecutionEngine.Fusion.Operations;
 using EVIL.SVM.TranslationEngine;
 using NUnit.Framework;
 
 [TestFixture]
 public class ExecutionPlanTests
 {
+    [Test]
+    public void ExecutionPlan_FusesLessThanAndConditionalBranchAndMapsItsTarget()
+    {
+        var chunk = new Compiler().Compile(
+            "fn work() { rw val i = 0; val limit = 1; while (i < limit) { i++; } ret i; }",
+            "less_than_branch_candidate"
+        );
+        var workChunk = chunk["work"]!;
+        var operation = workChunk.ExecutionPlan.Operations
+            .OfType<LessThanBranchExecutionOperation>()
+            .Single();
+        var branchInstruction = operation.SourceInstructions[1];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operation.SourceInstructionCount, Is.EqualTo(2));
+            Assert.That(
+                operation.SourceInstructions.Select(instruction => instruction.OpCode),
+                Is.EqualTo(new[] { OpCode.CLT, OpCode.FJMP })
+            );
+            Assert.That(
+                operation.SourceInstructionOffsets
+                    .Select(workChunk.ExecutionPlan.GetOperationIndex)
+                    .Distinct()
+                    .Count(),
+                Is.EqualTo(1)
+            );
+            Assert.That(
+                branchInstruction.BranchTargets.Single().OperationIndex,
+                Is.EqualTo(workChunk.ExecutionPlan.GetOperationIndex(
+                    branchInstruction.BranchTargetByteOffsets.Single()
+                ))
+            );
+            Assert.That(
+                branchInstruction.BranchTargets.Single().OperationIndex,
+                Is.Not.EqualTo(workChunk.ExecutionPlan.GetOperationIndex(operation.ByteOffset))
+            );
+        }
+    }
+
+    [Test]
+    public void LessThanBranchFusion_DoesNotCrossInteriorTargetsOrProtectedRegionBoundaries()
+    {
+        using var branchChunk = new Chunk("less_than_branch_target_boundary_test");
+        var interiorTarget = branchChunk.CreateLabel();
+        var exitTarget = branchChunk.CreateLabel();
+        branchChunk.CodeGenerator.Emit(OpCode.JUMP);
+        branchChunk.CodeGenerator.EmitJumpTarget(interiorTarget);
+        branchChunk.CodeGenerator.Emit(OpCode.LDZERO);
+        branchChunk.CodeGenerator.Emit(OpCode.LDZERO);
+        branchChunk.CodeGenerator.Emit(OpCode.CLT);
+        branchChunk.UpdateLabel(interiorTarget, branchChunk.CodeGenerator.IP);
+        branchChunk.CodeGenerator.Emit(OpCode.FJMP);
+        branchChunk.CodeGenerator.EmitJumpTarget(exitTarget);
+        branchChunk.UpdateLabel(exitTarget, branchChunk.CodeGenerator.IP);
+        branchChunk.CodeGenerator.Emit(OpCode.RET);
+
+        using var protectedChunk = new Chunk("less_than_branch_protected_boundary_test");
+        var protectedExit = protectedChunk.CreateLabel();
+        protectedChunk.CodeGenerator.Emit(OpCode.LDZERO);
+        protectedChunk.CodeGenerator.Emit(OpCode.LDZERO);
+        protectedChunk.CodeGenerator.Emit(OpCode.CLT);
+        var protectedRegionStart = protectedChunk.CodeGenerator.IP;
+        protectedChunk.CodeGenerator.Emit(OpCode.FJMP);
+        protectedChunk.CodeGenerator.EmitJumpTarget(protectedExit);
+        var protectedRegionEnd = protectedChunk.CodeGenerator.IP;
+        protectedChunk.UpdateLabel(protectedExit, protectedChunk.CodeGenerator.IP);
+        protectedChunk.CodeGenerator.Emit(OpCode.RET);
+        var protectedRegion = protectedChunk.AllocateProtectedRegion();
+        protectedRegion.BodyStartAddress = protectedRegionStart;
+        protectedRegion.BodyEndAddress = protectedRegionEnd;
+        protectedRegion.HandlerAddress = protectedRegionEnd;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                branchChunk.ExecutionPlan.Operations.OfType<LessThanBranchExecutionOperation>(),
+                Is.Empty
+            );
+            Assert.That(
+                protectedChunk.ExecutionPlan.Operations.OfType<LessThanBranchExecutionOperation>(),
+                Is.Empty
+            );
+        }
+    }
+
+    [Test]
+    public void ExecutionPlan_FusesLocalIncrementAndMapsItsSourceInstructions()
+    {
+        var chunk = new Compiler().Compile(
+            "fn work() { rw val value = 0; value++; ret value; }",
+            "local_increment_candidate"
+        );
+        var workChunk = chunk["work"]!;
+        var operation = workChunk.ExecutionPlan.Operations
+            .OfType<LocalIncrementExecutionOperation>()
+            .Single();
+        var sourceOpCodes = operation.SourceInstructions
+            .Select(instruction => instruction.OpCode)
+            .ToArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operation.LocalIndex, Is.EqualTo(0));
+            Assert.That(operation.SourceInstructionCount, Is.EqualTo(3));
+            Assert.That(
+                sourceOpCodes,
+                Is.EqualTo(new[]
+                {
+                    OpCode.GETLOCAL_0,
+                    OpCode.INC,
+                    OpCode.SETLOCAL_0
+                })
+            );
+            Assert.That(
+                operation.SourceInstructionOffsets
+                    .Select(workChunk.ExecutionPlan.GetOperationIndex)
+                    .Distinct()
+                    .Count(),
+                Is.EqualTo(1)
+            );
+        }
+    }
+
+    [Test]
+    public void LocalIncrementFusion_DoesNotCrossBranchTargetsOrProtectedRegionBoundaries()
+    {
+        using var branchChunk = new Chunk("local_increment_branch_boundary_test");
+        var branchTarget = branchChunk.CreateLabel();
+        branchChunk.CodeGenerator.Emit(OpCode.GETLOCAL_0);
+        branchChunk.CodeGenerator.Emit(OpCode.JUMP);
+        branchChunk.CodeGenerator.EmitJumpTarget(branchTarget);
+        branchChunk.UpdateLabel(branchTarget, branchChunk.CodeGenerator.IP);
+        branchChunk.CodeGenerator.Emit(OpCode.INC);
+        branchChunk.CodeGenerator.Emit(OpCode.SETLOCAL_0);
+        branchChunk.CodeGenerator.Emit(OpCode.RET);
+
+        using var mismatchedLocalChunk = new Chunk("local_increment_mismatched_local_test");
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.GETLOCAL_0);
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.INC);
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.SETLOCAL_1);
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.RET);
+
+        using var protectedChunk = new Chunk("local_increment_protected_boundary_test");
+        protectedChunk.CodeGenerator.Emit(OpCode.GETLOCAL_0);
+        var protectedRegionStart = protectedChunk.CodeGenerator.IP;
+        protectedChunk.CodeGenerator.Emit(OpCode.INC);
+        var protectedRegionEnd = protectedChunk.CodeGenerator.IP;
+        protectedChunk.CodeGenerator.Emit(OpCode.SETLOCAL_0);
+        protectedChunk.CodeGenerator.Emit(OpCode.RET);
+        var protectedRegion = protectedChunk.AllocateProtectedRegion();
+        protectedRegion.BodyStartAddress = protectedRegionStart;
+        protectedRegion.BodyEndAddress = protectedRegionEnd;
+        protectedRegion.HandlerAddress = protectedRegionEnd;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                branchChunk.ExecutionPlan.Operations.OfType<LocalIncrementExecutionOperation>(),
+                Is.Empty
+            );
+            Assert.That(
+                mismatchedLocalChunk.ExecutionPlan.Operations.OfType<LocalIncrementExecutionOperation>(),
+                Is.Empty
+            );
+            Assert.That(
+                protectedChunk.ExecutionPlan.Operations.OfType<LocalIncrementExecutionOperation>(),
+                Is.Empty
+            );
+        }
+    }
+
+    [Test]
+    public void ExecutionPlan_FusesLocalAddOneAndMapsItsSourceInstructions()
+    {
+        var chunk = new Compiler().Compile(
+            "fn work() { rw val value = 0; value += 1; ret value; }",
+            "local_add_one_candidate"
+        );
+        var workChunk = chunk["work"]!;
+        var operation = workChunk.ExecutionPlan.Operations
+            .OfType<LocalAddOneExecutionOperation>()
+            .Single();
+        var sourceOpCodes = operation.SourceInstructions
+            .Select(instruction => instruction.OpCode)
+            .ToArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operation.LocalIndex, Is.EqualTo(0));
+            Assert.That(operation.SourceInstructionCount, Is.EqualTo(4));
+            Assert.That(
+                sourceOpCodes,
+                Is.EqualTo(new[]
+                {
+                    OpCode.GETLOCAL_0,
+                    OpCode.LDONE,
+                    OpCode.ADD,
+                    OpCode.SETLOCAL_0
+                })
+            );
+            Assert.That(
+                operation.SourceInstructionOffsets
+                    .Select(workChunk.ExecutionPlan.GetOperationIndex)
+                    .Distinct()
+                    .Count(),
+                Is.EqualTo(1)
+            );
+        }
+    }
+
+    [Test]
+    public void LocalAddOneFusion_DoesNotCrossBranchTargetsOrProtectedRegionBoundaries()
+    {
+        using var branchChunk = new Chunk("local_add_one_branch_boundary_test");
+        var branchTarget = branchChunk.CreateLabel();
+        branchChunk.CodeGenerator.Emit(OpCode.JUMP);
+        branchChunk.CodeGenerator.EmitJumpTarget(branchTarget);
+        branchChunk.CodeGenerator.Emit(OpCode.GETLOCAL_0);
+        branchChunk.UpdateLabel(branchTarget, branchChunk.CodeGenerator.IP);
+        branchChunk.CodeGenerator.Emit(OpCode.LDONE);
+        branchChunk.CodeGenerator.Emit(OpCode.ADD);
+        branchChunk.CodeGenerator.Emit(OpCode.SETLOCAL_0);
+        branchChunk.CodeGenerator.Emit(OpCode.RET);
+
+        using var mismatchedLocalChunk = new Chunk("local_add_one_mismatched_local_test");
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.GETLOCAL_0);
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.LDONE);
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.ADD);
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.SETLOCAL_1);
+        mismatchedLocalChunk.CodeGenerator.Emit(OpCode.RET);
+
+        using var protectedChunk = new Chunk("local_add_one_protected_boundary_test");
+        protectedChunk.CodeGenerator.Emit(OpCode.GETLOCAL_0);
+        var protectedRegionStart = protectedChunk.CodeGenerator.IP;
+        protectedChunk.CodeGenerator.Emit(OpCode.LDONE);
+        protectedChunk.CodeGenerator.Emit(OpCode.ADD);
+        protectedChunk.CodeGenerator.Emit(OpCode.SETLOCAL_0);
+        var protectedRegionEnd = protectedChunk.CodeGenerator.IP;
+        protectedChunk.CodeGenerator.Emit(OpCode.RET);
+        var protectedRegion = protectedChunk.AllocateProtectedRegion();
+        protectedRegion.BodyStartAddress = protectedRegionStart;
+        protectedRegion.BodyEndAddress = protectedRegionEnd;
+        protectedRegion.HandlerAddress = protectedRegionEnd;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                branchChunk.ExecutionPlan.Operations.OfType<LocalAddOneExecutionOperation>(),
+                Is.Empty
+            );
+            Assert.That(
+                mismatchedLocalChunk.ExecutionPlan.Operations.OfType<LocalAddOneExecutionOperation>(),
+                Is.Empty
+            );
+            Assert.That(
+                protectedChunk.ExecutionPlan.Operations.OfType<LocalAddOneExecutionOperation>(),
+                Is.Empty
+            );
+        }
+    }
+
     [Test]
     public void LocalAccessWorkload_ContainsGetLocalFollowedByLoadOne()
     {

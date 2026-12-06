@@ -21,7 +21,7 @@ internal sealed class ExecutionBenchmarks
         _options = options;
     }
 
-    public void Run()
+    public void Run(string? workloadFilter = null)
     {
         var eachValues = string.Join(", ", Enumerable.Range(1, SchedulerBenchmarkOptions.EachValuesPerIteration));
         var eachLoopWorkloads = new (string Name, string Source, int LocalStoreCount)[]
@@ -82,6 +82,123 @@ internal sealed class ExecutionBenchmarks
 
         var executionWorkloads = new (string Name, string Source)[]
         {
+            ("local_increment_loop", $$"""
+                fn work() {
+                    rw val i = 0;
+                    val limit = {{SchedulerBenchmarkOptions.IterationsPerFiber}};
+                    while (i < limit) {
+                        i++;
+                    }
+                    ret i;
+                }
+                """),
+            ("condition_branch_loop", $$"""
+                fn work() {
+                    rw val i = 0;
+                    val limit = {{SchedulerBenchmarkOptions.IterationsPerFiber}};
+                    while (i < limit) {
+                        i += 1;
+                    }
+                    ret i;
+                }
+                """),
+            ("variable_update", $$"""
+                fn work() {
+                    rw val value = 0;
+                    rw val i = 0;
+                    while (i < {{SchedulerBenchmarkOptions.IterationsPerFiber}}) {
+                        value += 1;
+                        value *= 2;
+                        value /= 2;
+                        i++;
+                    }
+                    ret value;
+                }
+                """),
+            ("comparison_branch", $$"""
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    val limit = {{SchedulerBenchmarkOptions.IterationsPerFiber / 2}};
+                    while (i < {{SchedulerBenchmarkOptions.IterationsPerFiber}}) {
+                        if (i < limit) {
+                            value += 1;
+                        } else {
+                            value -= 1;
+                        }
+                        i++;
+                    }
+                    ret value;
+                }
+                """),
+            ("property_access", $$"""
+                fn work() {
+                    val state = { counter: 0 };
+                    rw val i = 0;
+                    while (i < {{SchedulerBenchmarkOptions.IterationsPerFiber}}) {
+                        state.counter += 1;
+                        i++;
+                    }
+                    ret state.counter;
+                }
+                """),
+            ("index_access", $$"""
+                fn work() {
+                    val state = { 0 };
+                    rw val i = 0;
+                    while (i < {{SchedulerBenchmarkOptions.IterationsPerFiber}}) {
+                        state[0] += 1;
+                        i++;
+                    }
+                    ret state[0];
+                }
+                """),
+            ("call_setup", $$"""
+                fn update(value, amount) -> value + amount;
+                fn work() {
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{SchedulerBenchmarkOptions.IterationsPerFiber}}) {
+                        value = update(value, 1);
+                        i++;
+                    }
+                    ret value;
+                }
+                """),
+            ("mixed_fusion_candidates", $$"""
+                fn update(value, amount) -> value + amount;
+                fn work() {
+                    val state = { counter: 0 };
+                    rw val i = 0;
+                    rw val value = 0;
+                    while (i < {{SchedulerBenchmarkOptions.IterationsPerFiber}}) {
+                        value = update(value, 1);
+                        state.counter += 1;
+                        if (i < {{SchedulerBenchmarkOptions.IterationsPerFiber / 2}}) {
+                            value += state.counter;
+                        }
+                        i++;
+                    }
+                    ret value + state.counter;
+                }
+                """),
+            ("for_loop_control", $$"""
+                fn work() {
+                    for (rw val i = 0; i < {{SchedulerBenchmarkOptions.IterationsPerFiber}}; i++) {}
+                    ret i;
+                }
+                """),
+            ("for_loop_arithmetic", $$"""
+                fn work() {
+                    rw val value = 0;
+                    for (rw val i = 0; i < {{SchedulerBenchmarkOptions.IterationsPerFiber}}; i++) {
+                        value = value + 1;
+                        value = value * 2;
+                        value = value / 2;
+                    }
+                    ret value;
+                }
+                """),
             ("arithmetic", $$"""
                 fn work() {
                     rw val i = 0;
@@ -198,6 +315,15 @@ internal sealed class ExecutionBenchmarks
                 """)
         };
 
+        if (workloadFilter != null
+            && !executionWorkloads.Any(workload => workload.Name == workloadFilter))
+        {
+            throw new ArgumentException(
+                $"Unknown execution workload '{workloadFilter}'.",
+                nameof(workloadFilter)
+            );
+        }
+
         foreach (var activeFiberCount in new[] { 1, 8 })
         {
             for (var repetition = 1; repetition <= _options.Repetitions; repetition++)
@@ -207,26 +333,34 @@ internal sealed class ExecutionBenchmarks
                     : new[] { true, false };
                 foreach (var enableFusion in fusionOrder)
                 {
-                    WriteExecutionWorkloadResult(
-                        "call_heavy_invocations",
-                        callHeavySource,
-                        activeFiberCount,
-                        repetition,
-                        SchedulerBenchmarkOptions.CallInvocationsPerFiber,
-                        enableFusion
-                    );
+                    if (workloadFilter == null)
+                    {
+                        WriteExecutionWorkloadResult(
+                            "call_heavy_invocations",
+                            callHeavySource,
+                            activeFiberCount,
+                            repetition,
+                            SchedulerBenchmarkOptions.CallInvocationsPerFiber,
+                            enableFusion
+                        );
 
-                    WriteExecutionWorkloadResult(
-                        $"recursive_calls_depth_{SchedulerBenchmarkOptions.RecursiveDepth}",
-                        recursiveSource,
-                        activeFiberCount,
-                        repetition,
-                        (SchedulerBenchmarkOptions.RecursiveDepth + 1) * SchedulerBenchmarkOptions.RecursiveIterationsPerFiber,
-                        enableFusion
-                    );
+                        WriteExecutionWorkloadResult(
+                            $"recursive_calls_depth_{SchedulerBenchmarkOptions.RecursiveDepth}",
+                            recursiveSource,
+                            activeFiberCount,
+                            repetition,
+                            (SchedulerBenchmarkOptions.RecursiveDepth + 1) * SchedulerBenchmarkOptions.RecursiveIterationsPerFiber,
+                            enableFusion
+                        );
+                    }
 
                     foreach (var (workload, source) in executionWorkloads)
                     {
+                        if (workloadFilter != null && workload != workloadFilter)
+                        {
+                            continue;
+                        }
+
                         WriteExecutionWorkloadResult(
                             workload,
                             source,
@@ -237,17 +371,20 @@ internal sealed class ExecutionBenchmarks
                         );
                     }
 
-                    foreach (var (workload, source, localStoreCount) in eachLoopWorkloads)
+                    if (workloadFilter == null)
                     {
-                        WriteExecutionWorkloadResult(
-                            workload,
-                            source,
-                            activeFiberCount,
-                            repetition,
-                            SchedulerBenchmarkOptions.EachOuterIterations * SchedulerBenchmarkOptions.EachValuesPerIteration,
-                            enableFusion,
-                            localStoreCount
-                        );
+                        foreach (var (workload, source, localStoreCount) in eachLoopWorkloads)
+                        {
+                            WriteExecutionWorkloadResult(
+                                workload,
+                                source,
+                                activeFiberCount,
+                                repetition,
+                                SchedulerBenchmarkOptions.EachOuterIterations * SchedulerBenchmarkOptions.EachValuesPerIteration,
+                                enableFusion,
+                                localStoreCount
+                            );
+                        }
                     }
                 }
             }

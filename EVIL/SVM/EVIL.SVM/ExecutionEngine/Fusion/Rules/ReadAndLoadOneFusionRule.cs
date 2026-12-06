@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Fusion;
+using EVIL.SVM.ExecutionEngine.Fusion.Operations;
 
 internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
 {

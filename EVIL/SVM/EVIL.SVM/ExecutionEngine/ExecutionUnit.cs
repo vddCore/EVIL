@@ -8,6 +8,7 @@ using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.SVM.ExecutionEngine.Fusion;
+using EVIL.SVM.ExecutionEngine.Fusion.Operations;
 using EVIL.SVM.ExecutionEngine.Marshaling;
 using EVIL.SVM.ExecutionEngine.TypeSystem;
 using EVIL.VM.VIK;
@@ -98,6 +99,12 @@ internal class ExecutionUnit
                 {
                     ReadAndLoadConstantExecutionOperation readAndLoadOperation =>
                         ExecuteFusedReadAndLoadOne(frame, readAndLoadOperation),
+                    LocalIncrementExecutionOperation localIncrementOperation =>
+                        ExecuteFusedLocalIncrement(frame, localIncrementOperation),
+                    LessThanBranchExecutionOperation lessThanBranchOperation =>
+                        ExecuteFusedLessThanBranch(frame, lessThanBranchOperation),
+                    LocalAddOneExecutionOperation localAddOneOperation =>
+                        ExecuteFusedLocalAddOne(frame, localAddOneOperation),
                     EachHeaderExecutionOperation eachHeaderOperation =>
                         ExecuteFusedEachHeader(frame, eachHeaderOperation),
                     _ => throw new InvalidOperationException(
@@ -105,6 +112,24 @@ internal class ExecutionUnit
                     )
                 };
                 stepIndex += executedInstructionCount - 1;
+
+                if (_fiber.State != FiberState.Running)
+                {
+                    return;
+                }
+
+                var fusedCallStackCount = _callStack.Count;
+                if (fusedCallStackCount == 0)
+                {
+                    return;
+                }
+
+                if (fusedCallStackCount != currentDepth)
+                {
+                    frame = (_callStack.Peek() as ScriptStackFrame)!;
+                    currentDepth = fusedCallStackCount;
+                }
+
                 continue;
             }
 
@@ -216,28 +241,7 @@ internal class ExecutionUnit
 
                 case OpCode.ADD:
                 {
-                    b = PopValue(out var bOrigin);
-                    a = PopValue(out var aOrigin);
-
-                    if (a.Type == DynamicValueType.Table)
-                    {
-                        if (FindMetaFunction(a.Table!, MetamethodFlags.Add, Table.AddMetaKeyVal, out var chunk))
-                        {
-                            InvokeChunk(chunk, a, b);
-                            break;
-                        }
-                    }
-
-                    if (b.Type == DynamicValueType.Table)
-                    {
-                        if (FindMetaFunction(b.Table!, MetamethodFlags.Add, Table.AddMetaKeyVal, out var chunk))
-                        {
-                            InvokeChunk(chunk, a, b);
-                            break;
-                        }
-                    }
-
-                    PushValue(a.Add(b, aOrigin, bOrigin));
+                    ExecuteAdd(frame);
                     break;
                 }
 
@@ -759,28 +763,7 @@ internal class ExecutionUnit
 
                 case OpCode.CLT:
                 {
-                    b = PopValue(out var bOrigin);
-                    a = PopValue(out var aOrigin);
-
-                    if (a.Type == DynamicValueType.Table)
-                    {
-                        if (FindMetaFunction(a.Table!, MetamethodFlags.Lt, Table.LessThanMetaKeyVal, out var chunk))
-                        {
-                            InvokeChunk(chunk, a, b);
-                            break;
-                        }
-                    }
-
-                    if (b.Type == DynamicValueType.Table)
-                    {
-                        if (FindMetaFunction(b.Table!, MetamethodFlags.Lt, Table.LessThanMetaKeyVal, out var chunk))
-                        {
-                            InvokeChunk(chunk, a, b);
-                            break;
-                        }
-                    }
-
-                    PushValue(a.IsLessThan(b, aOrigin, bOrigin));
+                    ExecuteLessThan();
                     break;
                 }
 
@@ -1305,18 +1288,7 @@ internal class ExecutionUnit
 
                 case OpCode.INC:
                 {
-                    a = PopValue(out var origin);
-
-                    if (a.Type == DynamicValueType.Table)
-                    {
-                        if (FindMetaFunction(a.Table!, MetamethodFlags.Inc, Table.IncrementMetaKeyVal, out var chunk))
-                        {
-                            InvokeChunk(chunk, a);
-                            break;
-                        }
-                    }
-
-                    PushValue(a.Increment(origin));
+                    ExecuteIncrement();
                     break;
                 }
 
@@ -2303,6 +2275,126 @@ internal class ExecutionUnit
         frame.AdvanceFusedOperationSource(operation, 1);
         PushValue(GetFusedConstant(operation.ConstantOpCode));
         return operation.SourceInstructionCount;
+    }
+
+    private int ExecuteFusedLocalAddOne(
+        ScriptStackFrame frame,
+        LocalAddOneExecutionOperation operation
+    )
+    {
+        frame.AdvanceFusedOperationSource(operation, 0);
+        PushValue(frame.Locals![operation.LocalIndex], GetLocalOrigin(frame, operation.LocalIndex));
+        frame.AdvanceFusedOperationSource(operation, 1);
+        PushValue(DynamicValue.One);
+        frame.AdvanceFusedOperationSource(operation, 2);
+        if (!ExecuteAdd(frame))
+        {
+            return 3;
+        }
+
+        frame.AdvanceFusedOperationSource(operation, 3);
+        SetLocal(frame, operation.LocalIndex, PopValue());
+        return operation.SourceInstructionCount;
+    }
+
+    private int ExecuteFusedLocalIncrement(
+        ScriptStackFrame frame,
+        LocalIncrementExecutionOperation operation
+    )
+    {
+        frame.AdvanceFusedOperationSource(operation, 0);
+        PushValue(frame.Locals![operation.LocalIndex], GetLocalOrigin(frame, operation.LocalIndex));
+        frame.AdvanceFusedOperationSource(operation, 1);
+        if (!ExecuteIncrement())
+        {
+            return 2;
+        }
+
+        frame.AdvanceFusedOperationSource(operation, 2);
+        SetLocal(frame, operation.LocalIndex, PopValue());
+        return operation.SourceInstructionCount;
+    }
+
+    private bool ExecuteIncrement()
+    {
+        var value = PopValue(out var origin);
+
+        if (value.Type == DynamicValueType.Table
+            && FindMetaFunction(value.Table!, MetamethodFlags.Inc, Table.IncrementMetaKeyVal, out var chunk))
+        {
+            InvokeChunk(chunk, value);
+            return false;
+        }
+
+        PushValue(value.Increment(origin));
+        return true;
+    }
+
+    private int ExecuteFusedLessThanBranch(
+        ScriptStackFrame frame,
+        LessThanBranchExecutionOperation operation
+    )
+    {
+        frame.AdvanceFusedOperationSource(operation, 0);
+        if (!ExecuteLessThan())
+        {
+            return 1;
+        }
+
+        frame.AdvanceFusedOperationSource(operation, 1);
+        var targetOperationIndex = frame.FetchBranchTargetOperationIndex();
+        if (!DynamicValue.IsTruth(PopValue()))
+        {
+            frame.JumpToOperationIndex(targetOperationIndex);
+        }
+
+        return operation.SourceInstructionCount;
+    }
+
+    private bool ExecuteLessThan()
+    {
+        var b = PopValue(out var bOrigin);
+        var a = PopValue(out var aOrigin);
+
+        if (a.Type == DynamicValueType.Table
+            && FindMetaFunction(a.Table!, MetamethodFlags.Lt, Table.LessThanMetaKeyVal, out var leftChunk))
+        {
+            InvokeChunk(leftChunk, a, b);
+            return false;
+        }
+
+        if (b.Type == DynamicValueType.Table
+            && FindMetaFunction(b.Table!, MetamethodFlags.Lt, Table.LessThanMetaKeyVal, out var rightChunk))
+        {
+            InvokeChunk(rightChunk, a, b);
+            return false;
+        }
+
+        PushValue(a.IsLessThan(b, aOrigin, bOrigin));
+        return true;
+    }
+
+    private bool ExecuteAdd(ScriptStackFrame frame)
+    {
+        var b = PopValue(out var bOrigin);
+        var a = PopValue(out var aOrigin);
+
+        if (a.Type == DynamicValueType.Table
+            && FindMetaFunction(a.Table!, MetamethodFlags.Add, Table.AddMetaKeyVal, out var leftChunk))
+        {
+            InvokeChunk(leftChunk, a, b);
+            return false;
+        }
+
+        if (b.Type == DynamicValueType.Table
+            && FindMetaFunction(b.Table!, MetamethodFlags.Add, Table.AddMetaKeyVal, out var rightChunk))
+        {
+            InvokeChunk(rightChunk, a, b);
+            return false;
+        }
+
+        PushValue(a.Add(b, aOrigin, bOrigin));
+        return true;
     }
 
     private int ExecuteFusedEachHeader(

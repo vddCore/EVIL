@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Fusion;
+using EVIL.SVM.ExecutionEngine.Fusion.Operations;
 
 internal sealed class EachHeaderFusionRule : IExecutionPlanFusionRule
 {

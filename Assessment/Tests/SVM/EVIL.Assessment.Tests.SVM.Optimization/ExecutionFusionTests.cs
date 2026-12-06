@@ -1,12 +1,229 @@
 namespace EVIL.Assessment.Tests.SVM.Optimization;
 
+using System;
 using EVIL.Assessment.Tests.Base;
+using EVIL.VM.VIK.Collections;
 using EVIL.VM.VIK.TypeSystem;
 using NUnit.Framework;
 
 [TestFixture]
 public class ExecutionFusionTests : EvilTest
 {
+    [TestCase(true, 128, 0)]
+    [TestCase(true, 128, 4)]
+    [TestCase(true, 2, 4)]
+    [TestCase(true, 1, 4)]
+    [TestCase(false, 128, 0)]
+    [TestCase(false, 128, 4)]
+    public void LessThanBranch_PreservesLoopResults(bool enableFusion, int quantum, int limit)
+    {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
+        VM.MainFiber.ProcessingBatchQuantum = (ushort)quantum;
+
+        var result = EvilTestResult($$"""
+            fn test() {
+                rw val i = 0;
+                val limit = {{limit}};
+                while (i < limit) {
+                    i++;
+                }
+                ret i;
+            }
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Type, Is.EqualTo(DynamicValueType.Number));
+            Assert.That(result.Number, Is.EqualTo((double)limit));
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void LessThanBranch_PreservesMetamethodContinuation(bool enableFusion)
+    {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
+
+        var metamethodChunk = Compiler.Compile(
+            "fn lessThan(left, right) -> false;",
+            "less_than_branch_metamethod"
+        );
+        var metaTable = new Table();
+        metaTable.Set(
+            Table.LessThanMetaKeyVal,
+            DynamicValue.FromExtension(metamethodChunk["lessThan"]!)
+        );
+        VM.Global.Set("left", new Table { MetaTable = metaTable });
+        VM.Global.Set("right", new Table());
+
+        var result = EvilTestResult("""
+            fn test() {
+                rw val count = 0;
+                while (left < right) {
+                    count++;
+                }
+                ret count;
+            }
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Type, Is.EqualTo(DynamicValueType.Number));
+            Assert.That(result.Number, Is.EqualTo(0.0));
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void LessThanBranch_PreservesComparisonErrors(bool enableFusion)
+    {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
+
+        var exception = Assert.Throws<Exception>(() => EvilTestResult("""
+            fn test() {
+                while ("left" < 1) {}
+                ret 0;
+            }
+            """));
+
+        Assert.That(exception!.InnerException, Is.Not.Null);
+    }
+
+    [TestCase(true, 128)]
+    [TestCase(true, 3)]
+    [TestCase(true, 2)]
+    [TestCase(true, 1)]
+    [TestCase(false, 128)]
+    public void LocalIncrement_PreservesResults(bool enableFusion, int quantum)
+    {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
+        VM.MainFiber.ProcessingBatchQuantum = (ushort)quantum;
+
+        var result = EvilTestResult("""
+            fn test() {
+                rw val value = 41;
+                value++;
+                ret value;
+            }
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Type, Is.EqualTo(DynamicValueType.Number));
+            Assert.That(result.Number, Is.EqualTo(42.0));
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void LocalIncrement_PreservesMetamethodDispatch(bool enableFusion)
+    {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
+
+        var metamethodChunk = Compiler.Compile(
+            "fn increment(value) -> 42;",
+            "local_increment_metamethod"
+        );
+        var metaTable = new Table();
+        metaTable.Set(
+            Table.IncrementMetaKeyVal,
+            DynamicValue.FromExtension(metamethodChunk["increment"]!)
+        );
+        VM.Global.Set("target", new Table { MetaTable = metaTable });
+
+        var result = EvilTestResult("""
+            fn test() {
+                rw val value = target;
+                value++;
+                ret value;
+            }
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Type, Is.EqualTo(DynamicValueType.Number));
+            Assert.That(result.Number, Is.EqualTo(42.0));
+        }
+    }
+
+    [TestCase(true, 128)]
+    [TestCase(true, 4)]
+    [TestCase(true, 3)]
+    [TestCase(true, 1)]
+    [TestCase(false, 128)]
+    public void LocalAddOne_PreservesAssignmentResults(bool enableFusion, int quantum)
+    {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
+        VM.MainFiber.ProcessingBatchQuantum = (ushort)quantum;
+
+        var result = EvilTestResult("""
+            fn test() {
+                rw val value = 41;
+                value += 1;
+                ret value;
+            }
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Type, Is.EqualTo(DynamicValueType.Number));
+            Assert.That(result.Number, Is.EqualTo(42.0));
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void LocalAddOne_PreservesDynamicStringAddition(bool enableFusion)
+    {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
+
+        var result = EvilTestResult("""
+            fn test() {
+                rw val value = "value";
+                value += 1;
+                ret value;
+            }
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Type, Is.EqualTo(DynamicValueType.String));
+            Assert.That(result.String, Is.EqualTo("value1"));
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void LocalAddOne_PreservesMetamethodDispatch(bool enableFusion)
+    {
+        VM.MainFiber.EnableExecutionPlanFusion = enableFusion;
+
+        var metamethodChunk = Compiler.Compile(
+            "fn add(left, right) -> 42;",
+            "local_add_one_metamethod"
+        );
+        var metaTable = new Table();
+        metaTable.Set(
+            Table.AddMetaKeyVal,
+            DynamicValue.FromExtension(metamethodChunk["add"]!)
+        );
+        VM.Global.Set("target", new Table { MetaTable = metaTable });
+
+        var result = EvilTestResult("""
+            fn test() {
+                rw val value = target;
+                value += 1;
+                ret value;
+            }
+            """);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Type, Is.EqualTo(DynamicValueType.Number));
+            Assert.That(result.Number, Is.EqualTo(42.0));
+        }
+    }
+
     [Test]
     public void FusedLocalLoadAndOne_PreservesResultsWhenQuantumIsOne()
     {
