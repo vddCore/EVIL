@@ -21,6 +21,8 @@ void yyerror(const char *s);
 
 /* Keywords */
 %token TOKEN_FN "fn"
+%token TOKEN_USE "use"
+%token TOKEN_AS "as"
 %token TOKEN_LOC "loc"
 %token TOKEN_FOR "for"
 %token TOKEN_WHILE "while"
@@ -40,6 +42,7 @@ void yyerror(const char *s);
 %token TOKEN_FALSE "false"
 %token TOKEN_NIL "nil"
 %token TOKEN_TYPEOF "typeof"
+%token TOKEN_NAMEOF "nameof"
 %token TOKEN_TRY "try"
 %token TOKEN_CATCH "catch"
 %token TOKEN_THROW "throw"
@@ -157,7 +160,21 @@ void yyerror(const char *s);
 /* ========================================================================= */
 
 program
-    : statement_list_opt
+    : use_statement_list_opt statement_list_opt
+    ;
+
+use_statement_list_opt
+    : /* empty */
+    | use_statement_list
+    ;
+
+use_statement_list
+    : use_statement
+    | use_statement_list use_statement
+    ;
+
+use_statement
+    : TOKEN_USE string_literal TOKEN_AS IDENTIFIER ';'
     ;
 
 statement_list_opt
@@ -727,6 +744,7 @@ primary_expression
     | IDENTIFIER
     | TOKEN_SELF
     | typeof_expression
+    | nameof_expression
     | yield_expression
     | constant_expression
     ;
@@ -789,6 +807,16 @@ typeof_expression
     : TOKEN_TYPEOF '(' extension_type_reference ')'
     | TOKEN_TYPEOF '(' assignment_expression ')'
     | TOKEN_TYPEOF '!' '(' assignment_expression ')'
+    ;
+
+nameof_expression
+    : TOKEN_NAMEOF '(' name_reference ')'
+    | TOKEN_NAMEOF '!' '(' name_reference ')'
+    ;
+
+name_reference
+    : IDENTIFIER
+    | name_reference '.' IDENTIFIER
     ;
 
 extension_type_reference

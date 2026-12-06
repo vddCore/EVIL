@@ -12,9 +12,8 @@ TAB_C = evil.tab.c
 TAB_H = evil.tab.h
 LEX_C = lex.yy.c
 
-TEST_DIR = ../../Assessment/Tests/EVIL.Assessment.Tests.VM.Language/tests
+TEST_DIR = ../../Assessment/Tests/SVM/EVIL.Assessment.Tests.SVM.Language/tests
 TEST_FILES = $(shell find $(TEST_DIR) -name "*.vil" | sort)
-BUILTIN_FILES = $(shell find ../../EVIL/VM/EVIL.VM.Runtime/ScriptBuiltins -name "*.vil" 2>/dev/null | sort)
 
 .PHONY: all clean test help
 
@@ -30,8 +29,8 @@ $(TARGET): $(TAB_C) $(LEX_C) $(MAIN_SRC)
 	$(CC) $(CFLAGS) -o $@ $(TAB_C) $(LEX_C) $(MAIN_SRC)
 
 test: $(TARGET)
-	@echo "Running grammar validation against EVIL Ceres language test suite..."
-	@./$(TARGET) $(TEST_FILES) $(BUILTIN_FILES)
+	@echo "Running grammar validation against EVIL language fixtures..."
+	@./$(TARGET) $(TEST_FILES)
 
 clean:
 	rm -f $(TARGET) $(TAB_C) $(TAB_H) $(LEX_C) evil.output
@@ -39,5 +38,5 @@ clean:
 help:
 	@echo "EVIL Flex/Bison Grammar Makefile"
 	@echo "  make         - Build evil_parser"
-	@echo "  make test    - Build and test against all test files in EVIL.Ceres.LanguageTests"
+	@echo "  make test    - Build and test against all test files in EVIL.Assessment.Tests.SVM.Language/tests"
 	@echo "  make clean   - Remove generated files"

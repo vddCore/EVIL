@@ -48,7 +48,16 @@ extension_identifier
     = letter, { letter | digit } ;
 
 program
-    = { statement } ;
+    = { use_statement }, { statement } ;
+
+use_statement
+    = "use", string_specifier, "as", identifier, ";" ;
+
+string_specifier
+    = plain_string
+    | interpolated_string ;
+
+(* Interpolated string specifiers must not contain interpolation expressions. *)
 
 statement
     = fn_statement

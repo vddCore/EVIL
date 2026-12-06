@@ -49,6 +49,8 @@ NUMBER            ([0-9]+\.[0-9]+|\.[0-9]+)([eE][+-]?[0-9]+)?|[0-9]+\.[eE][+-]?[
 
     /* Keywords */
 "fn"                    { return TOKEN_FN; }
+"use"                   { return TOKEN_USE; }
+"as"                    { return TOKEN_AS; }
 "loc"                   { return TOKEN_LOC; }
 "for"                   { return TOKEN_FOR; }
 "while"                 { return TOKEN_WHILE; }
@@ -68,6 +70,7 @@ NUMBER            ([0-9]+\.[0-9]+|\.[0-9]+)([eE][+-]?[0-9]+)?|[0-9]+\.[eE][+-]?[
 "false"                 { return TOKEN_FALSE; }
 "nil"                   { return TOKEN_NIL; }
 "typeof"                { return TOKEN_TYPEOF; }
+"nameof"                { return TOKEN_NAMEOF; }
 "try"                   { return TOKEN_TRY; }
 "catch"                 { return TOKEN_CATCH; }
 "throw"                 { return TOKEN_THROW; }
