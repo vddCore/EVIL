@@ -40,7 +40,7 @@ public class ExecutionPlanTests
                 && instructions[index + 1].OpCode == OpCode.LDONE);
         var plan = targetChunk.ExecutionPlan;
         var fusedOperations = plan.Operations
-            .Where(operation => operation.Kind == ExecutionOperationKind.ReadAndLoadConstant)
+            .OfType<ReadAndLoadConstantExecutionOperation>()
             .ToArray();
         var fusedCount = fusedOperations.Length;
 
@@ -74,7 +74,8 @@ public class ExecutionPlanTests
         using var chunk = CreateReadAndOneChunk(readOpCode, operand);
 
         var fusedOperation = chunk.ExecutionPlan.Operations
-            .SingleOrDefault(operation => operation.Kind != ExecutionOperationKind.Bytecode);
+            .OfType<ReadAndLoadConstantExecutionOperation>()
+            .SingleOrDefault();
         var expectedReadSource = readOpCode is OpCode.GETARG_0
             or OpCode.GETARG_B
             or OpCode.GETARG
@@ -84,11 +85,21 @@ public class ExecutionPlanTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(fusedOperation, Is.Not.Null);
-            Assert.That(fusedOperation!.Kind, Is.EqualTo(ExecutionOperationKind.ReadAndLoadConstant));
-            Assert.That(fusedOperation.FusedReadSource, Is.EqualTo(expectedReadSource));
-            Assert.That(fusedOperation.FusedReadIndex, Is.EqualTo(operand));
-            Assert.That(fusedOperation.FusedConstantOpCode, Is.EqualTo(OpCode.LDONE));
+            Assert.That(fusedOperation, Is.TypeOf<ReadAndLoadConstantExecutionOperation>());
+            Assert.That(fusedOperation!.ReadSource, Is.EqualTo(expectedReadSource));
+            Assert.That(fusedOperation.ReadIndex, Is.EqualTo(operand));
+            Assert.That(fusedOperation.ConstantOpCode, Is.EqualTo(OpCode.LDONE));
             Assert.That(fusedOperation.SourceInstructionCount, Is.EqualTo(2));
+        }
+
+        var remappedOperation = (ReadAndLoadConstantExecutionOperation)
+            fusedOperation!.WithMappedBranchTargets(targetOffset => targetOffset);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(remappedOperation, Is.TypeOf<ReadAndLoadConstantExecutionOperation>());
+            Assert.That(remappedOperation.ReadSource, Is.EqualTo(expectedReadSource));
+            Assert.That(remappedOperation.ReadIndex, Is.EqualTo(operand));
+            Assert.That(remappedOperation.ConstantOpCode, Is.EqualTo(OpCode.LDONE));
         }
     }
 
@@ -112,14 +123,18 @@ public class ExecutionPlanTests
         {
             Assert.That(
                 argumentChunk.ExecutionPlan.Operations.Any(operation =>
-                    operation.Kind == ExecutionOperationKind.ReadAndLoadConstant
-                    && operation.FusedReadSource == FusedReadSource.Argument),
+                    operation is ReadAndLoadConstantExecutionOperation
+                    {
+                        ReadSource: FusedReadSource.Argument
+                    }),
                 Is.True
             );
             Assert.That(
                 closureChunk.ExecutionPlan.Operations.Any(operation =>
-                    operation.Kind == ExecutionOperationKind.ReadAndLoadConstant
-                    && operation.FusedReadSource == FusedReadSource.Closure),
+                    operation is ReadAndLoadConstantExecutionOperation
+                    {
+                        ReadSource: FusedReadSource.Closure
+                    }),
                 Is.True
             );
         }
@@ -133,7 +148,7 @@ public class ExecutionPlanTests
 
         Assert.That(
             chunk.ExecutionPlan.Operations.Any(operation =>
-                operation.Kind != ExecutionOperationKind.Bytecode),
+                operation is not DecodedBytecodeOperation),
             Is.False
         );
     }
@@ -159,12 +174,108 @@ public class ExecutionPlanTests
         {
             Assert.That(
                 branchChunk.ExecutionPlan.Operations.Any(operation =>
-                    operation.Kind != ExecutionOperationKind.Bytecode),
+                    operation is not DecodedBytecodeOperation),
                 Is.False
             );
             Assert.That(
                 protectedChunk.ExecutionPlan.Operations.Any(operation =>
-                    operation.Kind != ExecutionOperationKind.Bytecode),
+                    operation is not DecodedBytecodeOperation),
+                Is.False
+            );
+        }
+    }
+
+    [TestCase(false, 1)]
+    [TestCase(true, 2)]
+    public void ExecutionPlan_FusesEachHeaderAndMapsItsExit(
+        bool isKeyValue,
+        int expectedLocalStoreCount
+    )
+    {
+        var source = isKeyValue
+            ? "fn work() { val values = { 1 }; each (rw val key, value : values) {} }"
+            : "fn work() { val values = { 1 }; each (rw val value : values) {} }";
+        using var rootChunk = new Compiler().Compile(source, "each_header_fusion_test");
+        var chunk = rootChunk["work"]!;
+        var plan = chunk.ExecutionPlan;
+        var fusedOperation = plan.Operations.OfType<EachHeaderExecutionOperation>().Single();
+        var branchTarget = fusedOperation.SourceInstructions[1].BranchTargets.Single();
+        var remappedOperation = (EachHeaderExecutionOperation)
+            fusedOperation.WithMappedBranchTargets(targetOffset => targetOffset + 1_000);
+        var remappedBranchTarget = remappedOperation.SourceInstructions[1].BranchTargets.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(fusedOperation, Is.TypeOf<EachHeaderExecutionOperation>());
+            Assert.That(
+                fusedOperation.SourceInstructionCount,
+                Is.EqualTo(expectedLocalStoreCount + 2)
+            );
+            Assert.That(fusedOperation.SourceInstructions[0].OpCode, Is.EqualTo(OpCode.NEXT));
+            Assert.That(fusedOperation.SourceInstructions[1].OpCode, Is.EqualTo(OpCode.FJMP));
+            Assert.That(
+                fusedOperation.SourceInstructions.Skip(2).All(instruction =>
+                    IsSetLocal(instruction.OpCode)),
+                Is.True
+            );
+            Assert.That(fusedOperation.FirstLocalIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(
+                fusedOperation.SecondLocalIndex,
+                isKeyValue
+                    ? Is.GreaterThan(fusedOperation.FirstLocalIndex)
+                    : Is.Null
+            );
+            Assert.That(
+                fusedOperation.SourceInstructionOffsets.All(offset =>
+                    plan.GetOperationIndex(offset) == plan.GetOperationIndex(fusedOperation.ByteOffset)),
+                Is.True
+            );
+            Assert.That(
+                branchTarget.OperationIndex,
+                Is.EqualTo(plan.GetOperationIndex(branchTarget.ByteOffset))
+            );
+            Assert.That(
+                plan.Operations[branchTarget.OperationIndex].OpCode,
+                Is.EqualTo(OpCode.EEND)
+            );
+            Assert.That(remappedOperation, Is.TypeOf<EachHeaderExecutionOperation>());
+            Assert.That(remappedOperation.FirstLocalIndex, Is.EqualTo(fusedOperation.FirstLocalIndex));
+            Assert.That(remappedOperation.SecondLocalIndex, Is.EqualTo(fusedOperation.SecondLocalIndex));
+            Assert.That(remappedBranchTarget.ByteOffset, Is.EqualTo(branchTarget.ByteOffset));
+            Assert.That(
+                remappedBranchTarget.OperationIndex,
+                Is.EqualTo(branchTarget.ByteOffset + 1_000)
+            );
+            Assert.That(
+                chunk.UnfusedExecutionPlan.Operations.All(operation =>
+                    operation is DecodedBytecodeOperation),
+                Is.True
+            );
+        }
+    }
+
+    [Test]
+    public void ExecutionPlan_DoesNotFuseEachHeaderAcrossInteriorTargetsOrProtectedBoundaries()
+    {
+        using var branchChunk = CreateEachHeaderChunk(
+            branchTargetInsideHeader: true,
+            protectedBoundaryInsideHeader: false
+        );
+        using var protectedChunk = CreateEachHeaderChunk(
+            branchTargetInsideHeader: false,
+            protectedBoundaryInsideHeader: true
+        );
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                branchChunk.ExecutionPlan.Operations.Any(operation =>
+                    operation is EachHeaderExecutionOperation),
+                Is.False
+            );
+            Assert.That(
+                protectedChunk.ExecutionPlan.Operations.Any(operation =>
+                    operation is EachHeaderExecutionOperation),
                 Is.False
             );
         }
@@ -182,6 +293,9 @@ public class ExecutionPlanTests
         chunk.CodeGenerator.Emit(OpCode.RET);
 
         var plan = chunk.ExecutionPlan;
+        var remappedOperation = (DecodedBytecodeOperation)
+            plan.Operations[0].WithMappedBranchTargets(targetOffset => targetOffset + 100);
+        var remappedBranchTarget = remappedOperation.SourceInstructions[0].BranchTargets.Single();
 
         using (Assert.EnterMultipleScope())
         {
@@ -200,6 +314,9 @@ public class ExecutionPlanTests
                 Is.EqualTo(2)
             );
             Assert.That(plan.Operations[0].SourceInstructionOffsets, Is.EqualTo(new[] { 0 }));
+            Assert.That(remappedOperation, Is.TypeOf<DecodedBytecodeOperation>());
+            Assert.That(remappedBranchTarget.ByteOffset, Is.EqualTo(6));
+            Assert.That(remappedBranchTarget.OperationIndex, Is.EqualTo(106));
         }
     }
 
@@ -282,17 +399,17 @@ public class ExecutionPlanTests
         {
             Assert.That(
                 planWithoutRegion.Operations.Any(operation =>
-                    operation.Kind == ExecutionOperationKind.ReadAndLoadConstant),
+                    operation is ReadAndLoadConstantExecutionOperation),
                 Is.True
             );
             Assert.That(
                 branchChunk.ExecutionPlan.Operations.Any(operation =>
-                    operation.Kind == ExecutionOperationKind.ReadAndLoadConstant),
+                    operation is ReadAndLoadConstantExecutionOperation),
                 Is.False
             );
             Assert.That(
                 protectedChunk.ExecutionPlan.Operations.Any(operation =>
-                    operation.Kind == ExecutionOperationKind.ReadAndLoadConstant),
+                    operation is ReadAndLoadConstantExecutionOperation),
                 Is.False
             );
             Assert.That(protectedChunk.ExecutionPlan, Is.Not.SameAs(planWithoutRegion));
@@ -333,6 +450,54 @@ public class ExecutionPlanTests
             or OpCode.GETLOCAL_2
             or OpCode.GETLOCAL_3
             or OpCode.GETLOCAL_B;
+
+    private static bool IsSetLocal(OpCode opCode)
+        => opCode is OpCode.SETLOCAL
+            or OpCode.SETLOCAL_0
+            or OpCode.SETLOCAL_1
+            or OpCode.SETLOCAL_2
+            or OpCode.SETLOCAL_3
+            or OpCode.SETLOCAL_B;
+
+    private static Chunk CreateEachHeaderChunk(
+        bool branchTargetInsideHeader,
+        bool protectedBoundaryInsideHeader
+    )
+    {
+        var chunk = new Chunk("each_header_boundary_test");
+        var exit = chunk.CreateLabel();
+        var interior = chunk.CreateLabel();
+        if (branchTargetInsideHeader)
+        {
+            chunk.CodeGenerator.Emit(OpCode.JUMP);
+            chunk.CodeGenerator.EmitJumpTarget(interior);
+        }
+
+        chunk.CodeGenerator.Emit(OpCode.EACH);
+        chunk.CodeGenerator.Emit(OpCode.NEXT, 0);
+        chunk.CodeGenerator.Emit(OpCode.FJMP);
+        chunk.CodeGenerator.EmitJumpTarget(exit);
+        var localStoreOffset = chunk.CodeGenerator.IP;
+        if (branchTargetInsideHeader)
+        {
+            chunk.UpdateLabel(interior, localStoreOffset);
+        }
+        chunk.CodeGenerator.Emit(OpCode.SETLOCAL, 0);
+        var headerEndOffset = chunk.CodeGenerator.IP;
+        chunk.UpdateLabel(exit, headerEndOffset);
+        chunk.CodeGenerator.Emit(OpCode.EEND);
+        chunk.CodeGenerator.Emit(OpCode.RET);
+
+        if (protectedBoundaryInsideHeader)
+        {
+            var protectedRegion = chunk.AllocateProtectedRegion();
+            protectedRegion.BodyStartAddress = localStoreOffset;
+            protectedRegion.BodyEndAddress = localStoreOffset;
+            protectedRegion.HandlerAddress = localStoreOffset;
+        }
+
+        return chunk;
+    }
 
     private static Chunk CreateReadAndOneChunk(
         OpCode readOpCode,

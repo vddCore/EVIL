@@ -37,9 +37,8 @@ internal static class ExecutionPlanBuilder
             .ToHashSet();
         
         var operations = instructions
-            .Select(instruction => new DecodedExecutionOperation(
-                [new DecodedExecutionInstruction(instruction)],
-                ExecutionOperationKind.Bytecode
+            .Select(instruction => (DecodedExecutionOperation)new DecodedBytecodeOperation(
+                new DecodedExecutionInstruction(instruction)
             )
         ).ToArray();
 

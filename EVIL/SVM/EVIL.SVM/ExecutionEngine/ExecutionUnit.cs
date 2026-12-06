@@ -88,13 +88,23 @@ internal class ExecutionUnit
 
             var nextOperation = frame.PeekExecutionOperation();
             if (debugger is null
-                && nextOperation is { Kind: not ExecutionOperationKind.Bytecode }
+                && nextOperation is not null
+                && nextOperation is not DecodedBytecodeOperation
                 && frame.IP == nextOperation.ByteOffset
                 && stepIndex + nextOperation.SourceInstructionCount <= maxInstructions)
             {
                 var fusedOperation = frame.FetchFusedOperation()!;
-                ExecuteFusedReadAndLoadOne(frame, fusedOperation);
-                stepIndex += fusedOperation.SourceInstructionCount - 1;
+                var executedInstructionCount = fusedOperation switch
+                {
+                    ReadAndLoadConstantExecutionOperation readAndLoadOperation =>
+                        ExecuteFusedReadAndLoadOne(frame, readAndLoadOperation),
+                    EachHeaderExecutionOperation eachHeaderOperation =>
+                        ExecuteFusedEachHeader(frame, eachHeaderOperation),
+                    _ => throw new InvalidOperationException(
+                        $"Unsupported fused execution operation: {fusedOperation.GetType().Name}."
+                    )
+                };
+                stepIndex += executedInstructionCount - 1;
                 continue;
             }
 
@@ -2264,13 +2274,13 @@ internal class ExecutionUnit
     private static string? GetUpvalueOrigin(ScriptStackFrame frame, int index)
         => frame.Chunk.TryGetUpvalueName(index, out var name) ? $"upvalue {name}" : null;
 
-    private void ExecuteFusedReadAndLoadOne(
+    private int ExecuteFusedReadAndLoadOne(
         ScriptStackFrame frame,
-        DecodedExecutionOperation operation
+        ReadAndLoadConstantExecutionOperation operation
     )
     {
-        var index = operation.FusedReadIndex;
-        switch (operation.FusedReadSource)
+        var index = operation.ReadIndex;
+        switch (operation.ReadSource)
         {
             case FusedReadSource.Local:
                 PushValue(frame.Locals![index], GetLocalOrigin(frame, index));
@@ -2286,12 +2296,50 @@ internal class ExecutionUnit
 
             default:
                 throw new InvalidOperationException(
-                    $"Unsupported fused read source: {operation.FusedReadSource}."
+                    $"Unsupported fused read source: {operation.ReadSource}."
                 );
         }
 
         frame.AdvanceFusedOperationSource(operation, 1);
-        PushValue(GetFusedConstant(operation.FusedConstantOpCode));
+        PushValue(GetFusedConstant(operation.ConstantOpCode));
+        return operation.SourceInstructionCount;
+    }
+
+    private int ExecuteFusedEachHeader(
+        ScriptStackFrame frame,
+        EachHeaderExecutionOperation operation
+    )
+    {
+        ref var enumerator = ref frame.CurrentEnumerator;
+        var hasNext = enumerator.MoveNext();
+        if (hasNext)
+        {
+            PushValue(enumerator.CurrentValue);
+            if (operation.SecondLocalIndex.HasValue)
+            {
+                PushValue(enumerator.CurrentKey);
+            }
+        }
+
+        PushValue(hasNext);
+        frame.AdvanceFusedOperationSource(operation, 1);
+        var exitOperationIndex = frame.FetchBranchTargetOperationIndex();
+        if (!DynamicValue.IsTruth(PopValue()))
+        {
+            frame.JumpToOperationIndex(exitOperationIndex);
+            return 2;
+        }
+
+        frame.AdvanceFusedOperationSource(operation, 2);
+        SetLocal(frame, operation.FirstLocalIndex, PopValue());
+        if (!operation.SecondLocalIndex.HasValue)
+        {
+            return 3;
+        }
+
+        frame.AdvanceFusedOperationSource(operation, 3);
+        SetLocal(frame, operation.SecondLocalIndex.Value, PopValue());
+        return 4;
     }
 
     private static DynamicValue GetFusedConstant(OpCode opCode)

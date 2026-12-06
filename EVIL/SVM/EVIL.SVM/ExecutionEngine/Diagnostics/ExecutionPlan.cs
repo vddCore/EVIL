@@ -23,7 +23,7 @@ internal sealed class ExecutionPlan
         _byteOffsetToOperationIndex = byteOffsetToOperationIndex;
         HasFusion = Array.Exists(
             operations,
-            operation => operation.Kind != ExecutionOperationKind.Bytecode
+            operation => operation is not DecodedBytecodeOperation
         );
     }
 

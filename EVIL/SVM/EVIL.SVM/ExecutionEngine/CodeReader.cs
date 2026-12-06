@@ -81,7 +81,7 @@ public sealed class CodeReader
     {
         var operation = PeekExecutionOperation();
         if (operation is null
-            || operation.Kind == ExecutionOperationKind.Bytecode
+            || operation is DecodedBytecodeOperation
             || IP != operation.ByteOffset)
         {
             return null;

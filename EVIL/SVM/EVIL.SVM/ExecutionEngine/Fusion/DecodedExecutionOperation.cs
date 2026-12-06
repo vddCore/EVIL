@@ -5,30 +5,18 @@ using System.Collections.Generic;
 using System.Linq;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 
-internal sealed class DecodedExecutionOperation
+internal abstract class DecodedExecutionOperation
 {
     internal OpCode OpCode => SourceInstructions[0].OpCode;
     internal int ByteOffset => SourceInstructions[0].ByteOffset;
     internal int ByteLength => SourceInstructions[^1].ByteEnd - ByteOffset;
     internal int ByteEnd => ByteOffset + ByteLength;
     internal int SourceInstructionCount => SourceInstructions.Count;
-    
-    internal ExecutionOperationKind Kind { get; }
-    
+
     internal IReadOnlyList<int> SourceInstructionOffsets { get; }
     internal IReadOnlyList<DecodedExecutionInstruction> SourceInstructions { get; }
-    
-    internal FusedReadSource FusedReadSource { get; }
-    internal int FusedReadIndex { get; }
-    internal OpCode FusedConstantOpCode { get; }
 
-    internal DecodedExecutionOperation(
-        DecodedExecutionInstruction[] sourceInstructions,
-        ExecutionOperationKind kind,
-        FusedReadSource fusedReadSource = FusedReadSource.Local,
-        int fusedReadIndex = -1,
-        OpCode fusedConstantOpCode = OpCode.NOOP
-    )
+    protected DecodedExecutionOperation(DecodedExecutionInstruction[] sourceInstructions)
     {
         if (sourceInstructions.Length == 0)
         {
@@ -38,13 +26,10 @@ internal sealed class DecodedExecutionOperation
         SourceInstructions = Array.AsReadOnly(sourceInstructions);
         
         SourceInstructionOffsets = Array.AsReadOnly(
-            sourceInstructions.Select(instruction => instruction.ByteOffset).ToArray()
+            sourceInstructions.Select(
+                instruction => instruction.ByteOffset
+            ).ToArray()
         );
-        
-        Kind = kind;
-        FusedReadSource = fusedReadSource;
-        FusedReadIndex = fusedReadIndex;
-        FusedConstantOpCode = fusedConstantOpCode;
     }
 
     internal DecodedExecutionInstruction GetSourceInstruction(int byteOffset)
@@ -68,13 +53,11 @@ internal sealed class DecodedExecutionOperation
         var sourceInstructions = SourceInstructions
             .Select(instruction => instruction.WithMappedBranchTargets(mapTarget))
             .ToArray();
-        
-        return new DecodedExecutionOperation(
-            sourceInstructions,
-            Kind,
-            FusedReadSource,
-            FusedReadIndex,
-            FusedConstantOpCode
-        );
+
+        return WithSourceInstructions(sourceInstructions);
     }
+
+    protected abstract DecodedExecutionOperation WithSourceInstructions(
+        DecodedExecutionInstruction[] sourceInstructions
+    );
 }

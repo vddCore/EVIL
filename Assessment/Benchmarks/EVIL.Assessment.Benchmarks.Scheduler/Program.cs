@@ -12,6 +12,7 @@ using EVIL.SVM.ExecutionEngine;
 using EVIL.SVM.ExecutionEngine.Concurrency;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Debugging;
+using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 using EVIL.SVM.ExecutionEngine.Diagnostics.TypeExtensions;
 using EVIL.SVM.TranslationEngine;
 using EVIL.VM.VIK.Concurrency;
@@ -41,6 +42,35 @@ internal static class Program
         const int recursiveDepth = 1_200;
         const int recursiveIterationsPerFiber = 10;
         const int completionWaitIterations = 10_000;
+        const int eachOuterIterations = 10_000;
+        const int eachValuesPerIteration = 32;
+
+        var eachValues = string.Join(", ", Enumerable.Range(1, eachValuesPerIteration));
+        var eachLoopWorkloads = new (string Name, string Source, int LocalStoreCount)[]
+        {
+            ("each_value_only", $$"""
+                fn work() {
+                    val values = { {{eachValues}} };
+                    rw val pass = 0;
+                    while (pass < {{eachOuterIterations}}) {
+                        each (rw val value : values) {}
+                        pass += 1;
+                    }
+                    ret pass;
+                }
+                """, 1),
+            ("each_key_value", $$"""
+                fn work() {
+                    val values = { {{eachValues}} };
+                    rw val pass = 0;
+                    while (pass < {{eachOuterIterations}}) {
+                        each (rw val key, value : values) {}
+                        pass += 1;
+                    }
+                    ret pass;
+                }
+                """, 2)
+        };
 
         Console.WriteLine($"# runtime={RuntimeInformation.FrameworkDescription}");
         Console.WriteLine($"# os={RuntimeInformation.OSDescription}");
@@ -53,6 +83,8 @@ internal static class Program
         Console.WriteLine($"# call_heavy_invocations_per_fiber={callInvocationsPerFiber}");
         Console.WriteLine($"# recursive_depth={recursiveDepth}");
         Console.WriteLine($"# recursive_iterations_per_fiber={recursiveIterationsPerFiber}");
+        Console.WriteLine($"# each_outer_iterations_per_fiber={eachOuterIterations}");
+        Console.WriteLine($"# each_values_per_iteration={eachValuesPerIteration}");
         Console.WriteLine($"# latency_samples_per_repetition={latencySamples}");
         Console.WriteLine($"# completion_wait_iterations={completionWaitIterations}");
         Console.WriteLine("metric,workload,fiber_count,repetition,wall_ms,cpu_ms,cpu_percent,allocated_bytes,operations_per_second,p50_us,p95_us,retained_managed_heap_bytes");
@@ -260,6 +292,19 @@ internal static class Program
                             repetition,
                             iterationsPerFiber,
                             enableFusion
+                        );
+                    }
+
+                    foreach (var (workload, source, localStoreCount) in eachLoopWorkloads)
+                    {
+                        WriteExecutionWorkloadResult(
+                            workload,
+                            source,
+                            activeFiberCount,
+                            repetition,
+                            eachOuterIterations * eachValuesPerIteration,
+                            enableFusion,
+                            localStoreCount
                         );
                     }
                 }
@@ -481,11 +526,17 @@ internal static class Program
         int fiberCount,
         int repetition,
         int operationsPerFiber,
-        bool enableFusion)
+        bool enableFusion,
+        int expectedEachHeaderLocalStoreCount = 0)
     {
         var vm = new VirtualMachine();
         var sourceChunk = new Compiler().Compile(source, $"scheduler_{workload}.vil");
         var workChunk = sourceChunk["work"]!;
+        if (expectedEachHeaderLocalStoreCount > 0)
+        {
+            ValidateEachHeader(workChunk, expectedEachHeaderLocalStoreCount);
+        }
+
         var planAllocationStart = GC.GetTotalAllocatedBytes(true);
         var planBuild = Stopwatch.StartNew();
         _ = enableFusion ? workChunk.ExecutionPlan : workChunk.UnfusedExecutionPlan;
@@ -603,6 +654,45 @@ internal static class Program
             StopScheduler(vm, schedulerThread);
         }
     }
+
+    private static void ValidateEachHeader(Chunk chunk, int expectedLocalStoreCount)
+    {
+        var instructions = InstructionDecoder.Decode(chunk).Instructions;
+        for (var index = 0; index + 2 < instructions.Count; index++)
+        {
+            if (instructions[index].OpCode != OpCode.NEXT
+                || instructions[index + 1].OpCode != OpCode.FJMP
+                || instructions[index + 1].BranchTargets.Count == 0)
+            {
+                continue;
+            }
+
+            var localStoreCount = 0;
+            var nextIndex = index + 2;
+            while (nextIndex < instructions.Count && IsSetLocal(instructions[nextIndex].OpCode))
+            {
+                localStoreCount++;
+                nextIndex++;
+            }
+
+            if (localStoreCount == expectedLocalStoreCount)
+            {
+                return;
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Expected an each header with {expectedLocalStoreCount} local store(s) in chunk '{chunk.Name}'."
+        );
+    }
+
+    private static bool IsSetLocal(OpCode opCode)
+        => opCode is OpCode.SETLOCAL
+                    or OpCode.SETLOCAL_0
+                    or OpCode.SETLOCAL_1
+                    or OpCode.SETLOCAL_2
+                    or OpCode.SETLOCAL_3
+                    or OpCode.SETLOCAL_B;
 
     private static void WriteMixedAwaitResult(
         int runnableFiberCount,

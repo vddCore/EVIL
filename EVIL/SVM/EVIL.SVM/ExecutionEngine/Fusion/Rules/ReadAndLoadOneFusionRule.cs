@@ -23,8 +23,8 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
 
         var read = operations[index];
         var loadOne = operations[index + 1];
-        if (read.Kind != ExecutionOperationKind.Bytecode
-            || loadOne.Kind != ExecutionOperationKind.Bytecode
+        if (read is not DecodedBytecodeOperation
+            || loadOne is not DecodedBytecodeOperation
             || read.SourceInstructionCount != 1
             || loadOne.SourceInstructionCount != 1
             || loadOne.OpCode != OpCode.LDONE
@@ -46,9 +46,8 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
             return false;
         }
 
-        fusedOperation = new DecodedExecutionOperation(
+        fusedOperation = new ReadAndLoadConstantExecutionOperation(
             [.. read.SourceInstructions, .. loadOne.SourceInstructions],
-            ExecutionOperationKind.ReadAndLoadConstant,
             ReadSource,
             readIndex,
             loadOne.OpCode

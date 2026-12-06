@@ -7,6 +7,7 @@ internal static class ExecutionPlanFusionPipeline
 {
     private static readonly IExecutionPlanFusionRule[] Rules =
     [
+        new EachHeaderFusionRule(),
         new GetLocalLoadOneFusionRule(),
         new GetArgumentLoadOneFusionRule(),
         new GetClosureLoadOneFusionRule()
@@ -22,6 +23,7 @@ internal static class ExecutionPlanFusionPipeline
         for (var index = 0; index < operations.Count;)
         {
             var matched = false;
+
             foreach (var rule in Rules)
             {
                 if (!rule.TryFuse(operations, index, context, out var fusedOperation))
