@@ -30,6 +30,7 @@ public sealed partial class GlobalSymbolResolver
 
     private readonly HashSet<string> _declaredTopLevelFunctions = new(StringComparer.Ordinal);
     private readonly HashSet<string> _declaredTopLevelVariables = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _declaredImportedAliases = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ambientConfiguredGlobals = new(StringComparer.Ordinal);
 
     public GlobalSymbolResolver(IEnumerable<string>? builtInSymbols = null)
@@ -42,6 +43,7 @@ public sealed partial class GlobalSymbolResolver
     {
         _declaredTopLevelFunctions.Clear();
         _declaredTopLevelVariables.Clear();
+        _declaredImportedAliases.Clear();
 
         foreach (var stmt in program.Statements)
         {
@@ -62,6 +64,10 @@ public sealed partial class GlobalSymbolResolver
                 {
                     _declaredTopLevelVariables.Add(identifier.Name);
                 }
+            }
+            else if (stmt is UseStatement { Alias: not null } use)
+            {
+                _declaredImportedAliases.Add(use.Alias.Name);
             }
         }
     }
@@ -117,7 +123,7 @@ public sealed partial class GlobalSymbolResolver
             return false;
         }
 
-        if (fromNode == null && IsDeclaredTopLevelVariable(identifier))
+        if (fromNode == null && (IsDeclaredTopLevelVariable(identifier) || IsDeclaredImportedAlias(identifier)))
         {
             return false;
         }
@@ -147,8 +153,12 @@ public sealed partial class GlobalSymbolResolver
             IsExpression => true,
             NonNilAssertionExpression => true,
             SymbolReferenceExpression sym => IsKnownNonNilSingleton(sym.Identifier) 
-                                          || IsDeclaredTopLevelFunction(sym.Identifier),
+                                          || IsDeclaredTopLevelFunction(sym.Identifier)
+                                          || IsDeclaredImportedAlias(sym.Identifier),
             _ => false
         };
     }
+
+    private bool IsDeclaredImportedAlias(string identifier)
+        => _declaredImportedAliases.Contains(identifier);
 }

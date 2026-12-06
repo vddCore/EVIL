@@ -6,6 +6,7 @@ using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar;
 using EVIL.Core.Analysis;
 using EVIL.Core.Analysis.Analyzers;
+using EVIL.Core.Grammar.AST.Expressions;
 using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.Core.Grammar.AST.Statements;
 using NUnit.Framework;
@@ -50,6 +51,48 @@ public class AnalysisTests
 
         defaultResolver.IsKnownNonNilSingleton("math").ShouldBeTrue();
         defaultResolver.IsDynamicAmbientGlobal("CUSTOM").ShouldBeTrue();
+    }
+
+    [Test]
+    public void GlobalSymbolResolver_WithAliasedUse_RecognizesImportedSymbol()
+    {
+        var program = new Parser().Parse("use \"module\" as imported; val _value = imported;");
+        var resolver = new GlobalSymbolResolver();
+        resolver.IndexProgram(program);
+
+        resolver.IsDynamicAmbientGlobal("imported").ShouldBeFalse();
+        resolver.IsDynamicAmbientGlobal("imported", program).ShouldBeFalse();
+        GlobalSymbolResolver.IsInLexicalScope("imported", program).ShouldBeTrue();
+        resolver.IsGuaranteedSafe(new SymbolReferenceExpression("imported")).ShouldBeTrue();
+        resolver.IsDeclaredTopLevelVariable("imported").ShouldBeFalse();
+    }
+
+    [Test]
+    public void GlobalSymbolResolver_WithUnaliasedUse_DoesNotDeclareImportedSymbol()
+    {
+        var program = new Parser().Parse("use \"module\";");
+        var resolver = new GlobalSymbolResolver();
+        resolver.IndexProgram(program);
+
+        resolver.IsDynamicAmbientGlobal("module").ShouldBeTrue();
+        GlobalSymbolResolver.IsInLexicalScope("module", program).ShouldBeFalse();
+        resolver.IsGuaranteedSafe(new SymbolReferenceExpression("module")).ShouldBeFalse();
+    }
+
+    [Test]
+    public void GlobalSymbolResolver_ReindexingProgram_DoesNotRetainImportedAliases()
+    {
+        var parser = new Parser();
+        var resolver = new GlobalSymbolResolver();
+        resolver.IndexProgram(parser.Parse("use \"module\" as imported;"));
+
+        var nextProgram = parser.Parse("val ordinary = nil;");
+        resolver.IndexProgram(nextProgram);
+
+        resolver.IsDynamicAmbientGlobal("imported").ShouldBeTrue();
+        GlobalSymbolResolver.IsInLexicalScope("imported", nextProgram).ShouldBeFalse();
+        resolver.IsGuaranteedSafe(new SymbolReferenceExpression("imported")).ShouldBeFalse();
+        resolver.IsGuaranteedSafe(new SymbolReferenceExpression("ordinary")).ShouldBeFalse();
     }
 
     [Test]
@@ -106,6 +149,17 @@ public class AnalysisTests
             }
             """;
         var (_, bag) = ParseAndAnalyze(source, new NameOfUndefinedSymbolAnalyzer());
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void NameOfUndefinedSymbolAnalyzer_NoWarning_ForAliasedUse()
+    {
+        var (_, bag) = ParseAndAnalyze(
+            "use \"module\" as imported; val _name = nameof(imported.member);",
+            new NameOfUndefinedSymbolAnalyzer()
+        );
 
         bag.Count.ShouldBe(0);
     }
@@ -730,6 +784,30 @@ public class AnalysisTests
     }
 
     [Test]
+    public void RedundantSafeNavigationAnalyzer_ReportsEV8008_OnAliasedUse()
+    {
+        var (_, bag) = ParseAndAnalyze(
+            "use \"module\" as imported; val _value = imported?.member;",
+            new RedundantSafeNavigationAnalyzer()
+        );
+
+        bag.Count.ShouldBe(1);
+        bag.Diagnostics.Single().Id.ShouldBe("EV8008");
+        bag.Diagnostics.Single().Message.ShouldContain("imported");
+    }
+
+    [Test]
+    public void RedundantSafeNavigationAnalyzer_NoWarning_OnPotentiallyNilTopLevelValue()
+    {
+        var (_, bag) = ParseAndAnalyze(
+            "val potentiallyNil = nil; val _value = potentiallyNil?.member;",
+            new RedundantSafeNavigationAnalyzer()
+        );
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
     public void RedundantSafeNavigationAnalyzer_ReportsEV8008_OnNonNilAssertion()
     {
         var source = "val user = nil; val _x = user!?.prop;";
@@ -1010,6 +1088,17 @@ public class AnalysisTests
     {
         var source = "val _x = math.sqrt;";
         var (_, bag) = ParseAndAnalyze(source, new UncheckedGlobalDereferenceAnalyzer());
+
+        bag.Count.ShouldBe(0);
+    }
+
+    [Test]
+    public void UncheckedGlobalDereferenceAnalyzer_NoWarning_OnAliasedUse()
+    {
+        var (_, bag) = ParseAndAnalyze(
+            "use \"module\" as imported; val _member = imported.member;",
+            new UncheckedGlobalDereferenceAnalyzer()
+        );
 
         bag.Count.ShouldBe(0);
     }

@@ -188,6 +188,11 @@ public sealed partial class GlobalSymbolResolver
             {
                 return true;
             }
+            else if (stmt is UseStatement { Alias: not null } use
+                     && use.Alias.Name == identifier)
+            {
+                return true;
+            }
         }
 
         return false;
