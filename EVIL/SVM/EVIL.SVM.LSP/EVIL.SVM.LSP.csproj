@@ -6,6 +6,7 @@
     <IsPackable>false</IsPackable>
     <PackageId>EVIL.SVM.LSP</PackageId>
     <AssemblyName>evil-lsp</AssemblyName>
+    <Version>2.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
