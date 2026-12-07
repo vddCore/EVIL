@@ -8,6 +8,7 @@ public partial class Parser
     private DoWhileStatement DoWhileStatement()
     {
         var location = Match(Token.Do);
+        var label = OptionalLoopLabel();
         var statements = LoopDescent(Statement);
             
         Match(Token.While);
@@ -17,7 +18,8 @@ public partial class Parser
 
         return new DoWhileStatement(
             conditionExpression,
-            statements
+            statements,
+            label
         ) { Location = location };
     }
 }

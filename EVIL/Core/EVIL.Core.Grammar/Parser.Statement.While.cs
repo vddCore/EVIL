@@ -11,12 +11,14 @@ public partial class Parser
         Match(Token.LParenthesis);
         var condition = AssignmentExpression();
         Match(Token.RParenthesis);
+        var label = OptionalLoopLabel();
 
         var statement = LoopDescent(Statement);
             
         return new WhileStatement(
             condition,
-            statement
+            statement,
+            label
         ) { Location = location };
     }
 }

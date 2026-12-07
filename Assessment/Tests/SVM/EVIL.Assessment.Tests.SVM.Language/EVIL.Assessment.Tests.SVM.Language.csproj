@@ -141,6 +141,9 @@
     <None Update="tests\034_dotnet_marshaling.vil">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="tests\036_labeled_loop_transfers.vil">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
 </Project>

@@ -17,6 +17,10 @@ public partial class Parser
             
         var location = Match(Token.Break);
         
-        return new BreakStatement { Location = location };
+        var label = CurrentToken.Type == TokenType.Identifier 
+            ? Identifier()
+            : null;
+
+        return new BreakStatement(label) { Location = location };
     }
 }

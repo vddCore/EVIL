@@ -38,6 +38,7 @@ public partial class Parser
         try
         {
             var programNode = Program();
+            
             if (DiagnosticSink == null || DiagnosticSink.ErrorCount < MaxErrors)
             {
                 Match(Token.EOF);
@@ -47,7 +48,11 @@ public partial class Parser
         }
         catch (ParserException exception) when (CurrentToken.Type == TokenType.EOF && !exception.IsIncomplete)
         {
-            throw new ParserException(exception.Message, exception.Location, isIncomplete: true);
+            throw new ParserException(
+                exception.Message,
+                exception.Location,
+                isIncomplete: true
+            );
         }
     }
 

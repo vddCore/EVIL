@@ -7,10 +7,16 @@ public partial class Compiler
 {
     protected override void Visit(WhileStatement whileStatement)
     {
-        InNewLoopDo(Loop.LoopKind.While, () =>
+        InNewLoopDo(Loop.LoopKind.While, whileStatement.Label?.Name, () =>
         {
             var bodyLabel = Chunk.CreateLabel();
-            EmitConditionBranch(whileStatement.Condition, bodyLabel, Loop.EndLabel, true);
+            
+            EmitConditionBranch(
+                whileStatement.Condition,
+                bodyLabel,
+                Loop.EndLabel,
+                true
+            );
 
             Chunk.UpdateLabel(bodyLabel, Chunk.CodeGenerator.IP);
             Visit(whileStatement.Statement);

@@ -25,6 +25,8 @@ public partial class Parser
             iterationStatements = ForStatementList();
         }
         Match(Token.RParenthesis);
+        
+        var label = OptionalLoopLabel();
 
         var statements = LoopDescent(
             Statement
@@ -34,7 +36,8 @@ public partial class Parser
             assignments,
             condition,
             iterationStatements,
-            statements
+            statements,
+            label
         ) { Location = location };
     }
 

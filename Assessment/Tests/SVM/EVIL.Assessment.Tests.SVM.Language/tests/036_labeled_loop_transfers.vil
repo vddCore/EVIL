@@ -1,0 +1,114 @@
+#[test]
+fn labeled_while_breaks_outer_loop {
+  rw val iterations = 0;
+
+  while (iterations < 3) :: outer {
+    while (true) :: inner {
+      iterations++;
+      break outer;
+    }
+  }
+
+  assert.equal(iterations, 1);
+}
+
+#[test]
+fn labeled_do_while_skip_targets_outer_condition {
+  rw val iterations = 0;
+
+  do :: outer {
+    iterations++;
+    while (true) :: inner {
+      skip outer;
+    }
+  } while (iterations < 3);
+
+  assert.equal(iterations, 3);
+}
+
+#[test]
+fn labeled_for_breaks_outer_loop {
+  rw val visits = 0;
+
+  for (rw val i = 0; i < 3; i++) :: outer {
+    for (rw val j = 0; j < 3; j++) :: inner {
+      visits++;
+      break outer;
+    }
+  }
+
+  assert.equal(visits, 1);
+}
+
+#[test]
+fn labeled_skip_exits_each_and_advances_outer_for {
+  val values = [1, 2, 3];
+  rw val visits = 0;
+
+  for (rw val i = 0; i < 3; i++) :: outer {
+    each (rw val value : values) :: inner {
+      visits++;
+      skip outer;
+    }
+  }
+
+  assert.equal(visits, 3);
+}
+
+#[test]
+fn labeled_each_breaks_outer_loop {
+  val values = [1, 2, 3];
+  rw val visits = 0;
+
+  each (rw val value : values) :: outer {
+    visits++;
+    while (true) :: inner {
+      break outer;
+    }
+  }
+
+  assert.equal(visits, 1);
+}
+
+#[test]
+fn same_name_label_targets_nearest_loop {
+  rw val outerIterations = 0, innerIterations = 0;
+
+  while (outerIterations < 2) :: same {
+    outerIterations++;
+    while (true) :: same {
+      innerIterations++;
+      break same;
+    }
+  }
+
+  assert.equal(outerIterations, 2);
+  assert.equal(innerIterations, 2);
+}
+
+#[test]
+fn unlabeled_transfers_still_target_innermost_loop {
+  rw val breakOuter = 0, breakInner = 0;
+
+  while (breakOuter < 2) {
+    breakOuter++;
+    while (true) {
+      breakInner++;
+      break;
+    }
+  }
+
+  rw val skipOuter = 0, skipInner = 0;
+  while (skipOuter < 2) {
+    skipOuter++;
+    while (skipInner < 2) {
+      skipInner++;
+      skip;
+    }
+  }
+
+  assert.equal(breakOuter, 2);
+  assert.equal(breakInner, 2);
+  assert.equal(skipOuter, 2);
+  assert.equal(skipInner, 2);
+}

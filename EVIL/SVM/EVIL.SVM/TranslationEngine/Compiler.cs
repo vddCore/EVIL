@@ -317,9 +317,9 @@ public partial class Compiler : AstVisitor
         return result.Id;
     }
 
-    private void InNewLoopDo(Loop.LoopKind kind, Action action, bool needsExtraLabel)
+    private void InNewLoopDo(Loop.LoopKind kind, string? name, Action action, bool needsExtraLabel)
     {
-        _loopDescent.Push(new Loop(Chunk, kind, needsExtraLabel));
+        _loopDescent.Push(new Loop(Chunk, kind, needsExtraLabel, name));
         try
         {
             action();
@@ -327,6 +327,57 @@ public partial class Compiler : AstVisitor
         finally
         {
             _loopDescent.Pop();
+        }
+    }
+    
+    private Loop ResolveLoop(IdentifierNode? label, AstNode statement, string keyword)
+    {
+        if (_loopDescent.Count == 0 || !ReferenceEquals(Loop.Chunk, Chunk))
+        {
+            Log.TerminateWithFatal(
+                CompilerDiagnostics.UnexpectedSyntaxNode.Create(
+                    GetLocation(statement),
+                    keyword
+                )
+            );
+        }
+
+        if (label == null)
+        {
+            return Loop;
+        }
+
+        var target = _loopDescent.FirstOrDefault(loop =>
+            ReferenceEquals(loop.Chunk, Chunk)
+            && loop.Name == label.Name
+        );
+
+        if (target == null)
+        {
+            Log.TerminateWithFatal(
+                CompilerDiagnostics.UnknownLoopLabel.Create(
+                    GetLocation(label),
+                    label.Name
+                )
+            );
+        }
+
+        return target;
+    }
+
+    private void CloseEachLoopsUntil(Loop target)
+    {
+        foreach (var loop in _loopDescent)
+        {
+            if (ReferenceEquals(loop, target))
+            {
+                break;
+            }
+
+            if (loop.Kind == Loop.LoopKind.Each)
+            {
+                Chunk.CodeGenerator.Emit(OpCode.EEND);
+            }
         }
     }
 

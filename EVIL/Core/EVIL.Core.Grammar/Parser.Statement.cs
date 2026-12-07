@@ -1,6 +1,7 @@
 ﻿namespace EVIL.Core.Grammar;
 
 using EVIL.Core.Grammar.AST.Base;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.Core.Grammar.AST.Statements;
 using EVIL.Core.Lexical;
 
@@ -136,5 +137,20 @@ public partial class Parser
         }
 
         return node;
+    }
+    
+    // i seriously have no idea where else
+    // can i put this without making a new file
+    // for one method.
+    //
+    private IdentifierNode? OptionalLoopLabel()
+    {
+        if (CurrentToken != Token.DoubleColon)
+        {
+            return null;
+        }
+
+        Match(Token.DoubleColon);
+        return Identifier();
     }
 }

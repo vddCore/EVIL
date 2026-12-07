@@ -37,4 +37,8 @@ public static partial class CompilerDiagnostics
         DiagnosticCategory.Syntax, DiagnosticSeverity.Error
     );
 
+    public static readonly DiagnosticDescriptor UnknownLoopLabel = new(
+        "EV1007", "Unknown Loop Label", "Loop label unresolved: '{0}'.",
+        DiagnosticCategory.Syntax, DiagnosticSeverity.Error
+    );
 }

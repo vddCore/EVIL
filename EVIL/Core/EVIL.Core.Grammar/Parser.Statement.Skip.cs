@@ -16,6 +16,11 @@ public partial class Parser
         }
 
         var location = Match(Token.Skip);
-        return new SkipStatement { Location = location };
+        
+        var label = CurrentToken.Type == TokenType.Identifier 
+            ? Identifier()
+            : null;
+        
+        return new SkipStatement(label) { Location = location };
     }
 }

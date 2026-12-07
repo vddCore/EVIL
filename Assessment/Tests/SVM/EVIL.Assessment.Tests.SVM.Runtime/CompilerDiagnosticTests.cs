@@ -69,6 +69,19 @@ public class CompilerDiagnosticTests
         compiler.Log.Diagnostics.Single().Message.ShouldBe($"'{keyword}' was not expected at this time.");
     }
 
+    [TestCase("break")]
+    [TestCase("skip")]
+    public void Compile_WithUnknownLoopLabel_ReportsUnknownLoopLabel(string transfer)
+    {
+        var compiler = new Compiler();
+        var source = $"while (true)::active {{ {transfer} missing; }}";
+
+        Should.Throw<CompilerException>(() => compiler.Compile(source, "unknown-loop-label.vil"));
+
+        compiler.Log.Diagnostics.Single().Id.ShouldBe("EV1007");
+        compiler.Log.Diagnostics.Single().Message.ShouldBe("No active loop has the label 'missing'.");
+    }
+
     [TestCase(false, "break")]
     [TestCase(true, "skip")]
     public void Compile_WithLoopControlFromAnotherChunk_RejectsOuterTarget(bool isSkip, string keyword)

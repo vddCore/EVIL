@@ -12,7 +12,7 @@ public partial class Compiler
             foreach (var statement in forStatement.Assignments)
                 Visit(statement);
 
-            InNewLoopDo(Loop.LoopKind.For, () =>
+            InNewLoopDo(Loop.LoopKind.For, forStatement.Label?.Name, () =>
             {
                 Visit(forStatement.Condition);
                 Chunk.CodeGenerator.Emit(OpCode.FJMP, Loop.EndLabel);

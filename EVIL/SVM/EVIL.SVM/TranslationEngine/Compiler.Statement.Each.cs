@@ -90,7 +90,7 @@ public partial class Compiler
             Visit(eachStatement.Iterable);
             Chunk.CodeGenerator.Emit(OpCode.EACH);
                 
-            InNewLoopDo(Loop.LoopKind.Each, () =>
+            InNewLoopDo(Loop.LoopKind.Each, eachStatement.Label?.Name, () =>
             {
                 Chunk.UpdateLabel(Loop.StartLabel, Chunk.CodeGenerator.IP);
                 Chunk.CodeGenerator.Emit(OpCode.NEXT, isKeyValue ? 1 : 0);

@@ -35,14 +35,16 @@ public partial class Parser
         var iterable = AssignmentExpression();
             
         Match(Token.RParenthesis);
-            
+        var label = OptionalLoopLabel();
+
         var statement = LoopDescent(Statement);
 
         return new EachStatement(
             keyIdentifier,
             valueIdentifier,
             iterable,
-            statement
+            statement,
+            label
         ) { Location = location };
     }
 }

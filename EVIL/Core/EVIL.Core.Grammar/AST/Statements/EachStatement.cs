@@ -5,6 +5,7 @@ using EVIL.Core.Grammar.AST.Miscellaneous;
 
 public sealed class EachStatement : Statement
 {
+    public IdentifierNode? Label { get; }
     public IdentifierNode KeyIdentifier { get; }
     public IdentifierNode? ValueIdentifier { get; }
         
@@ -15,14 +16,16 @@ public sealed class EachStatement : Statement
         IdentifierNode keyIdentifier,
         IdentifierNode? valueIdentifier,
         Expression iterable,
-        Statement statement)
+        Statement statement,
+        IdentifierNode? label = null)
     {
+        Label = label;
         KeyIdentifier = keyIdentifier;
         ValueIdentifier = valueIdentifier;
         Iterable = iterable;
         Statement = statement;
 
-        Reparent(KeyIdentifier);
+        Reparent(Label, KeyIdentifier);
         Reparent(ValueIdentifier);
         Reparent(Iterable, Statement);
     }

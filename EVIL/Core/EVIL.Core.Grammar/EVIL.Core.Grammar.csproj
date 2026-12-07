@@ -205,6 +205,12 @@
     <Compile Update="Parser.Expression.ExtensionTypeReference.cs">
       <DependentUpon>Parser.cs</DependentUpon>
     </Compile>
+    <Compile Update="Parser.Expression.NameOf.cs">
+      <DependentUpon>Parser.cs</DependentUpon>
+    </Compile>
+    <Compile Update="Parser.Statement.Use.cs">
+      <DependentUpon>Parser.cs</DependentUpon>
+    </Compile>
   </ItemGroup>
 
   <ItemGroup>

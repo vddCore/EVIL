@@ -14,15 +14,17 @@ internal class Loop
         
     public Chunk Chunk { get; }
     public LoopKind Kind { get; }
+    public string? Name { get; }
 
     public int StartLabel { get; }
     public int EndLabel { get; }
     public int ExtraLabel { get; }
 
-    internal Loop(Chunk chunk, LoopKind kind, bool needsExtraLabel)
+    internal Loop(Chunk chunk, LoopKind kind, bool needsExtraLabel, string? name)
     {
         Chunk = chunk;
         Kind = kind;
+        Name = name;
             
         StartLabel = Chunk.CreateLabel();
         EndLabel = Chunk.CreateLabel();
