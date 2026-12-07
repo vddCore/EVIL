@@ -12,6 +12,11 @@ internal static class DefaultBytecodeOptimizers
         yield return new ConstantBranchOptimizer();
         yield return new SafeNavigationChainOptimizer();
         yield return new PeepholeOptimizer();
+        yield return new BranchThreadingOptimizer();
+        yield return new ConditionalJumpFoldingOptimizer();
+        yield return new NegatedBranchOptimizer();
+        yield return new RepeatedLocalReadOptimizer();
+        yield return new RedundantStackOptimizer();
         yield return new ReachabilityOptimizer();
     }
 }

@@ -78,6 +78,9 @@ internal static class BytecodeInstructionEncoder
     }
 
     public static byte[] EncodeJump(Chunk chunk, int targetOffset)
+        => EncodeJump(chunk, OpCode.JUMP, targetOffset);
+
+    public static byte[] EncodeJump(Chunk chunk, OpCode opCode, int targetOffset)
     {
         using var temporaryChunk = new Chunk(
             chunk.Name,
@@ -86,7 +89,7 @@ internal static class BytecodeInstructionEncoder
         );
         
         temporaryChunk.CodeGenerator.Emit(
-            OpCode.JUMP
+            opCode
         );
         
         temporaryChunk.CodeGenerator.Emit(
