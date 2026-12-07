@@ -22,11 +22,10 @@ internal sealed class ReadAndLoadConstantExecutionOperation : DecodedExecutionOp
 
     protected override DecodedExecutionOperation WithSourceInstructions(
         DecodedExecutionInstruction[] sourceInstructions
-    )
-        => new ReadAndLoadConstantExecutionOperation(
-            sourceInstructions,
-            ReadSource,
-            ReadIndex,
-            ConstantOpCode
-        );
+    ) => new ReadAndLoadConstantExecutionOperation(
+        sourceInstructions,
+        ReadSource,
+        ReadIndex,
+        ConstantOpCode
+    );
 }

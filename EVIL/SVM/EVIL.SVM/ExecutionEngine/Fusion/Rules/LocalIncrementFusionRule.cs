@@ -12,8 +12,7 @@ internal sealed class LocalIncrementFusionRule : IExecutionPlanFusionRule
         IReadOnlyList<DecodedExecutionOperation> operations,
         int index,
         ExecutionPlanFusionContext context,
-        out DecodedExecutionOperation fusedOperation
-    )
+        out DecodedExecutionOperation fusedOperation)
     {
         fusedOperation = null!;
         if (index < 0 || operations.Count - index < 3)
@@ -24,6 +23,7 @@ internal sealed class LocalIncrementFusionRule : IExecutionPlanFusionRule
         var localRead = operations[index];
         var increment = operations[index + 1];
         var localStore = operations[index + 2];
+        
         if (!IsSingleBytecodeInstruction(localRead)
             || !IsSingleBytecodeInstruction(increment)
             || !IsSingleBytecodeInstruction(localStore)

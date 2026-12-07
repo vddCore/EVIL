@@ -24,6 +24,7 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
 
         var read = operations[index];
         var loadOne = operations[index + 1];
+        
         if (read is not DecodedBytecodeOperation
             || loadOne is not DecodedBytecodeOperation
             || read.SourceInstructionCount != 1
@@ -61,7 +62,8 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
         DecodedExecutionInstruction instruction,
         FusedReadSource readSource,
         out int index)
-        => readSource switch
+    {
+        return readSource switch
         {
             FusedReadSource.Local => TryGetReadIndex(
                 instruction,
@@ -73,6 +75,7 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
                 OpCode.GETLOCAL,
                 out index
             ),
+            
             FusedReadSource.Argument => TryGetReadIndex(
                 instruction,
                 OpCode.GETARG_0,
@@ -83,6 +86,7 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
                 OpCode.GETARG,
                 out index
             ),
+            
             FusedReadSource.Closure => TryGetReadIndex(
                 instruction,
                 OpCode.GETCLOSURE_0,
@@ -95,6 +99,7 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
             ),
             _ => SetInvalidIndex(out index)
         };
+    }
 
     private static bool TryGetReadIndex(
         DecodedExecutionInstruction instruction,
@@ -132,7 +137,9 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
 
         if (instruction.OpCode == byteOperand || instruction.OpCode == intOperand)
         {
-            index = Convert.ToInt32(instruction.Operands[0].RawValue);
+            index = Convert.ToInt32(
+                instruction.Operands[0].RawValue
+            );
             return true;
         }
 
@@ -149,8 +156,7 @@ internal abstract class ReadAndLoadOneFusionRule : IExecutionPlanFusionRule
     private static bool HasProtectedRegionBoundary(
         IReadOnlySet<int> boundaries,
         int firstInstructionOffset,
-        int secondInstructionOffset
-    )
+        int secondInstructionOffset)
     {
         foreach (var boundary in boundaries)
         {

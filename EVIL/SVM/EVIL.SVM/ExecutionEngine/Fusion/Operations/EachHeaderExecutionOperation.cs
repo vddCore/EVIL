@@ -19,10 +19,9 @@ internal sealed class EachHeaderExecutionOperation : DecodedExecutionOperation
 
     protected override DecodedExecutionOperation WithSourceInstructions(
         DecodedExecutionInstruction[] sourceInstructions
-    )
-        => new EachHeaderExecutionOperation(
-            sourceInstructions,
-            FirstLocalIndex,
-            SecondLocalIndex
-        );
+    ) => new EachHeaderExecutionOperation(
+        sourceInstructions,
+        FirstLocalIndex,
+        SecondLocalIndex
+    );
 }

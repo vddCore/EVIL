@@ -25,6 +25,7 @@ internal sealed class LocalAddOneFusionRule : IExecutionPlanFusionRule
         var loadOne = operations[index + 1];
         var add = operations[index + 2];
         var localStore = operations[index + 3];
+        
         if (!IsSingleBytecodeInstruction(localRead)
             || !IsSingleBytecodeInstruction(loadOne)
             || !IsSingleBytecodeInstruction(add)
@@ -68,7 +69,10 @@ internal sealed class LocalAddOneFusionRule : IExecutionPlanFusionRule
     }
 
     private static bool IsSingleBytecodeInstruction(DecodedExecutionOperation operation)
-        => operation is DecodedBytecodeOperation && operation.SourceInstructionCount == 1;
+    {
+        return operation is DecodedBytecodeOperation 
+            && operation.SourceInstructionCount == 1;
+    }
 
     private static bool TryGetLocalIndex(
         DecodedExecutionInstruction instruction,

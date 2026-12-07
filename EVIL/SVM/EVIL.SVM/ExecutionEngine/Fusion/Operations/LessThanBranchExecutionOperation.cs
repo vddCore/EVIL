@@ -12,6 +12,5 @@ internal sealed class LessThanBranchExecutionOperation : DecodedExecutionOperati
 
     protected override DecodedExecutionOperation WithSourceInstructions(
         DecodedExecutionInstruction[] sourceInstructions
-    )
-        => new LessThanBranchExecutionOperation(sourceInstructions);
+    ) => new LessThanBranchExecutionOperation(sourceInstructions);
 }

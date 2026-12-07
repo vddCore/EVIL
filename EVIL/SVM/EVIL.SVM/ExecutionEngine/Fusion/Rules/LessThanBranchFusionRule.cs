@@ -11,8 +11,7 @@ internal sealed class LessThanBranchFusionRule : IExecutionPlanFusionRule
         IReadOnlyList<DecodedExecutionOperation> operations,
         int index,
         ExecutionPlanFusionContext context,
-        out DecodedExecutionOperation fusedOperation
-    )
+        out DecodedExecutionOperation fusedOperation)
     {
         fusedOperation = null!;
         if (index < 0 || operations.Count - index < 2)
@@ -22,6 +21,7 @@ internal sealed class LessThanBranchFusionRule : IExecutionPlanFusionRule
 
         var comparison = operations[index];
         var conditionalBranch = operations[index + 1];
+        
         if (!IsSingleBytecodeInstruction(comparison, OpCode.CLT)
             || !IsSingleBytecodeInstruction(conditionalBranch, OpCode.FJMP)
             || conditionalBranch.SourceInstructions[0].BranchTargetByteOffsets.Count != 1)
@@ -51,17 +51,17 @@ internal sealed class LessThanBranchFusionRule : IExecutionPlanFusionRule
 
     private static bool IsSingleBytecodeInstruction(
         DecodedExecutionOperation operation,
-        OpCode opCode
-    )
-        => operation is DecodedBytecodeOperation
-            && operation.SourceInstructionCount == 1
-            && operation.OpCode == opCode;
+        OpCode opCode)
+    {
+        return operation is DecodedBytecodeOperation
+               && operation.SourceInstructionCount == 1
+               && operation.OpCode == opCode;
+    }
 
     private static bool HasProtectedRegionBoundary(
         IReadOnlySet<int> boundaries,
         int firstInstructionOffset,
-        int operationEndOffset
-    )
+        int operationEndOffset)
     {
         foreach (var boundary in boundaries)
         {

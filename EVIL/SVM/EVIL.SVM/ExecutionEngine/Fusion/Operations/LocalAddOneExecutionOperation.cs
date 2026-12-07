@@ -16,6 +16,5 @@ internal sealed class LocalAddOneExecutionOperation : DecodedExecutionOperation
 
     protected override DecodedExecutionOperation WithSourceInstructions(
         DecodedExecutionInstruction[] sourceInstructions
-    )
-        => new LocalAddOneExecutionOperation(sourceInstructions, LocalIndex);
+    ) => new LocalAddOneExecutionOperation(sourceInstructions, LocalIndex);
 }

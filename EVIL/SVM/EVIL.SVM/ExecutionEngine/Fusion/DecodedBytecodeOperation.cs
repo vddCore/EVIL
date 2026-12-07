@@ -10,7 +10,8 @@ internal sealed class DecodedBytecodeOperation : DecodedExecutionOperation
     }
 
     protected override DecodedExecutionOperation WithSourceInstructions(
-        DecodedExecutionInstruction[] sourceInstructions
-    )
-        => new DecodedBytecodeOperation(sourceInstructions[0]);
+        DecodedExecutionInstruction[] sourceInstructions)
+    {
+        return new DecodedBytecodeOperation(sourceInstructions[0]);
+    }
 }

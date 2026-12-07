@@ -16,6 +16,5 @@ internal sealed class LocalIncrementExecutionOperation : DecodedExecutionOperati
 
     protected override DecodedExecutionOperation WithSourceInstructions(
         DecodedExecutionInstruction[] sourceInstructions
-    )
-        => new LocalIncrementExecutionOperation(sourceInstructions, LocalIndex);
+    ) => new LocalIncrementExecutionOperation(sourceInstructions, LocalIndex);
 }

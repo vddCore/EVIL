@@ -34,7 +34,10 @@ internal sealed class EachHeaderFusionRule : IExecutionPlanFusionRule
         }
 
         var isKeyValue = nextMode == 1;
-        var localStoreCount = isKeyValue ? 2 : 1;
+        var localStoreCount = isKeyValue 
+            ? 2
+            : 1;
+        
         if (index + 2 + localStoreCount > operations.Count)
         {
             return false;
@@ -59,8 +62,7 @@ internal sealed class EachHeaderFusionRule : IExecutionPlanFusionRule
         {
             next.SourceInstructions[0],
             conditionalExit.SourceInstructions[0]
-        }
-        .Concat(localStoreInstructions.SelectMany(
+        }.Concat(localStoreInstructions.SelectMany(
             operation => operation.SourceInstructions
         )).ToArray();
 
@@ -92,9 +94,11 @@ internal sealed class EachHeaderFusionRule : IExecutionPlanFusionRule
     private static bool IsSingleBytecodeInstruction(
         DecodedExecutionOperation operation,
         OpCode opCode)
-        => operation is DecodedBytecodeOperation
-            && operation.SourceInstructionCount == 1
-            && operation.OpCode == opCode;
+    {
+        return operation is DecodedBytecodeOperation
+               && operation.SourceInstructionCount == 1
+               && operation.OpCode == opCode;
+    }
 
     private static bool TryGetLocalIndex(
         DecodedExecutionInstruction instruction,
@@ -138,8 +142,7 @@ internal sealed class EachHeaderFusionRule : IExecutionPlanFusionRule
     private static bool HasProtectedRegionBoundary(
         IReadOnlySet<int> boundaries,
         int firstInstructionOffset,
-        int operationEndOffset
-    )
+        int operationEndOffset)
     {
         foreach (var boundary in boundaries)
         {
