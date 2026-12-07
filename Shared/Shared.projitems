@@ -20,5 +20,24 @@
     <Content Include="$(MSBuildThisFileDirectory)docs\nuget.readme.md" />
     <Content Include="$(MSBuildThisFileDirectory)highlighters\evil_katepart.xml" />
     <Content Include="$(MSBuildThisFileDirectory)highlighters\evil_npp.xml" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\.git" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\.gitattributes" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\.github\workflows\build-artifact.yml" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\.gitignore" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\.vscodeignore" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\.vscode\launch.json" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\extension.js" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\images\evil_logo.png" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\interpolation-expression.js" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\language-configuration.json" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\LICENSE.md" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\package-lock.json" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\package.json" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\README.md" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\syntaxes\codeblock.json" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\syntaxes\evil.tmLanguage.json" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\test\grammar.test.js" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\test\interpolation-expression.test.js" />
+    <Content Include="$(MSBuildThisFileDirectory)highlighters\vscode\test\manifest.test.js" />
   </ItemGroup>
 </Project>
