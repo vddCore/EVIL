@@ -229,18 +229,25 @@ ret_statement
 
 skip_statement
     : TOKEN_SKIP ';'
+    | TOKEN_SKIP IDENTIFIER ';'
     ;
 
 break_statement
     : TOKEN_BREAK ';'
+    | TOKEN_BREAK IDENTIFIER ';'
     ;
 
 while_statement
-    : TOKEN_WHILE '(' assignment_expression ')' statement
+    : TOKEN_WHILE '(' assignment_expression ')' loop_label_opt statement
     ;
 
 do_while_statement
-    : TOKEN_DO statement TOKEN_WHILE '(' assignment_expression ')' ';'
+    : TOKEN_DO loop_label_opt statement TOKEN_WHILE '(' assignment_expression ')' ';'
+    ;
+
+loop_label_opt
+    : /* empty */
+    | TOKEN_DOUBLE_COLON IDENTIFIER
     ;
 
 /* Val Statement */
@@ -297,13 +304,13 @@ table_pattern_field
 
 /* Each Statement */
 each_statement
-    : TOKEN_EACH '(' TOKEN_RW TOKEN_VAL IDENTIFIER ':' assignment_expression ')' statement
-    | TOKEN_EACH '(' TOKEN_RW TOKEN_VAL IDENTIFIER ',' IDENTIFIER ':' assignment_expression ')' statement
+    : TOKEN_EACH '(' TOKEN_RW TOKEN_VAL IDENTIFIER ':' assignment_expression ')' loop_label_opt statement
+    | TOKEN_EACH '(' TOKEN_RW TOKEN_VAL IDENTIFIER ',' IDENTIFIER ':' assignment_expression ')' loop_label_opt statement
     ;
 
 /* For Statement */
 for_statement
-    : TOKEN_FOR '(' for_init_list_opt ';' assignment_expression ';' for_step_list_opt ')' statement
+    : TOKEN_FOR '(' for_init_list_opt ';' assignment_expression ';' for_step_list_opt ')' loop_label_opt statement
     ;
 
 for_init_list_opt

@@ -142,6 +142,7 @@ NUMBER            ([0-9]+\.[0-9]+|\.[0-9]+)([eE][+-]?[0-9]+)?|[0-9]+\.[eE][+-]?[
 "?:"                    { return TOKEN_SAFE_COLON; }
 "?("                    { return TOKEN_ELVIS_INVOCATION; }
 "??"                    { return TOKEN_DOUBLE_QUESTION; }
+    /* Shared by targeted function identifiers and loop labels. */
 "::"                    { return TOKEN_DOUBLE_COLON; }
 
     /* Compound Assignment Operators */
