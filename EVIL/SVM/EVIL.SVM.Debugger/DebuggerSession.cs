@@ -21,6 +21,9 @@ public sealed class DebuggerSession : IDebuggerSession
     private SourceLocation _stepStartLocation = SourceLocation.None;
     private Chunk? _stepStartChunk;
     private Fiber? _stepTargetFiber;
+    private Breakpoint? _activeBreakpoint;
+    private ScriptStackFrame? _breakpointFrame;
+    private int _breakpointIP = -1;
     private volatile Fiber? _activeFiber;
     private volatile bool _pauseRequested;
     private int _pauseReason = (int)StopReason.Pause;
@@ -212,6 +215,19 @@ public sealed class DebuggerSession : IDebuggerSession
         RequestPause(StopReason.Pause);
     }
 
+    public SourceLocation GetLocationForFrame(ScriptStackFrame frame, int ip)
+    {
+        if (_isPaused
+            && ReferenceEquals(_breakpointFrame, frame)
+            && _breakpointIP == ip
+            && _activeBreakpoint?.Location.Line > 0)
+        {
+            return _activeBreakpoint!.Location;
+        }
+
+        return frame.Chunk.DebugDatabase.GetLocationForIP(ip);
+    }
+
     public void PauseOnEntry()
     {
         RequestPause(StopReason.Entry);
@@ -248,6 +264,13 @@ public sealed class DebuggerSession : IDebuggerSession
         out StopReason reason)
     {
         reason = StopReason.Step;
+        
+        if (!_isPaused)
+        {
+            _activeBreakpoint = null;
+            _breakpointFrame = null;
+            _breakpointIP = -1;
+        }
 
         var isBuiltIn = frame.Chunk.DebugDatabase.DefinedAt.FilePath?.StartsWith(
             "builtin::",
@@ -272,11 +295,15 @@ public sealed class DebuggerSession : IDebuggerSession
             fiber,
             frame,
             this,
-            out _
+            out var hitBreakpoint
         );
         
         if (shouldBreak)
         {
+            _activeBreakpoint = hitBreakpoint;
+            _breakpointFrame = frame;
+            _breakpointIP = ip;
+            
             reason = StopReason.Breakpoint;
             return true;
         }
@@ -370,6 +397,10 @@ public sealed class DebuggerSession : IDebuggerSession
         OnStopped?.Invoke(fiber, frame, reason);
 
         _resumeEvent.Wait();
+
+        _activeBreakpoint = null;
+        _breakpointFrame = null;
+        _breakpointIP = -1;
 
         _isPaused = false;
         OnResumed?.Invoke(fiber);

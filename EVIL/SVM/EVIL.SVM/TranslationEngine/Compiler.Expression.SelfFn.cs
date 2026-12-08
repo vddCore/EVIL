@@ -23,7 +23,11 @@ public partial class Compiler
 
                 Visit(selfFnExpression.Statement);
                     
-                FinalizeChunk();
+                FinalizeChunk(
+                    GetFunctionExitLocation(
+                        selfFnExpression.Statement
+                    )
+                );
             });
         });
 

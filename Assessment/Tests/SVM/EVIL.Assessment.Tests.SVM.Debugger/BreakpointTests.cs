@@ -2,6 +2,7 @@ namespace EVIL.Assessment.Tests.SVM.Debugger;
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using EVIL.Assessment.Tests.SVM.Debugger.Utilities;
@@ -138,6 +139,115 @@ public class BreakpointTests
 
         hitCount.ShouldBe(1);
         hitLocation.Line.ShouldBe(4);
+    }
+
+    [Test]
+    public void Compiler_MapsClosingBraceToExplicitReturnWithoutReplacingRetLocation()
+    {
+        const string fileName = "closing_brace_mapping.vil";
+        const string source = """
+                           fn answer() {
+                               ret 42;
+                           }
+                           """;
+
+        var compiler = new Compiler();
+        var rootChunk = compiler.Compile(source, fileName);
+        var functionChunk = rootChunk["answer"];
+        functionChunk.ShouldNotBeNull();
+
+        var debugDatabase = functionChunk!.DebugDatabase;
+        var closingBraceIp = debugDatabase.GetFirstIPForLine(3);
+        var retInstruction = InstructionDecoder.Decode(functionChunk)
+                                             .Instructions
+                                             .Single(instruction =>
+                                                 instruction.OpCode == OpCode.RET
+                                                 && instruction.Location.Line == 2
+                                             );
+
+        closingBraceIp.ShouldBe(retInstruction.Offset);
+        debugDatabase.GetFirstIPForLine(2).ShouldBeGreaterThanOrEqualTo(0);
+        debugDatabase.GetLocationForIP(retInstruction.Offset)
+                     .Line
+                     .ShouldBe(2);
+
+        using var serialized = new MemoryStream();
+        rootChunk.Serialize(serialized);
+        serialized.Position = 0;
+        using var deserializedRoot = Chunk.Deserialize(serialized, out _, out _);
+
+        var deserializedFunctionChunk = deserializedRoot["answer"]!;
+        deserializedFunctionChunk.DebugDatabase
+                                 .GetFirstIPForLine(3)
+                                 .ShouldBe(retInstruction.Offset);
+        deserializedFunctionChunk.DebugDatabase
+                                 .GetLocationForIP(retInstruction.Offset)
+                                 .Line
+                                 .ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Debugger_BreakpointOnClosingBrace_StopsBeforeRetAndResumesNormally()
+    {
+        const string fileName = "closing_brace_breakpoint.vil";
+        const string source = """
+                           fn answer() {
+                               val marker = 42;
+                               ret marker;
+                           }
+                           result = answer();
+                           """;
+
+        var (vm, _, compiler) = DebuggerTestEnvironment.Create();
+        var session = new DebuggerSession(vm);
+        var chunk = compiler.Compile(source, fileName);
+        var stopped = new TaskCompletionSource<(
+            string FunctionName,
+            int FrameCount,
+            SourceLocation ReportedLocation,
+            SourceLocation InstructionLocation,
+            double Marker
+        )>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        session.AddBreakpoint(new SourceLocation(fileName, 4, 0));
+        session.OnStopped += (fiber, frame, _) =>
+        {
+            stopped.TrySetResult((
+                frame.Chunk.Name ?? string.Empty,
+                fiber.CallStack.Count,
+                session.GetLocationForFrame(frame, (int)frame.IP),
+                frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP),
+                session.GetFrameLocals(frame)["marker"].Number
+            ));
+
+            session.Continue();
+        };
+
+        vm.MainFiber.Schedule(chunk);
+        vm.Run();
+
+        try
+        {
+            var stop = await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            stop.FunctionName.ShouldBe("answer");
+            stop.FrameCount.ShouldBeGreaterThan(1);
+            stop.ReportedLocation.Line.ShouldBe(4);
+            stop.InstructionLocation.Line.ShouldBe(3);
+            stop.Marker.ShouldBe(42);
+
+            await vm.MainFiber
+                    .BlockUntilFinishedAsync()
+                    .WaitAsync(TimeSpan.FromSeconds(10));
+
+            vm.MainFiber.State.ShouldBe(FiberState.Finished);
+            vm.Global["result"].Number.ShouldBe(42);
+        }
+        finally
+        {
+            session.Continue();
+            vm.Stop();
+        }
     }
 
     [Test]

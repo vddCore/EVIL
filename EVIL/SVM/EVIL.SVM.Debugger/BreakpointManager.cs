@@ -161,6 +161,12 @@ public sealed class BreakpointManager
     }
 
     private bool BindBreakpoint(Breakpoint breakpoint)
+        => TryBindBreakpoint(breakpoint, includeFunctionExitMappings: false)
+           || TryBindBreakpoint(breakpoint, includeFunctionExitMappings: true);
+
+    private bool TryBindBreakpoint(
+        Breakpoint breakpoint,
+        bool includeFunctionExitMappings)
     {
         var isBound = false;
         var matchingDepth = -1;
@@ -173,7 +179,7 @@ public sealed class BreakpointManager
                 break;
             }
 
-            if (TryBindBreakpoint(breakpoint, chunk))
+            if (TryBindBreakpoint(breakpoint, chunk, includeFunctionExitMappings))
             {
                 isBound = true;
                 matchingDepth = chunkDepth;
@@ -196,7 +202,10 @@ public sealed class BreakpointManager
         return depth;
     }
 
-    private bool TryBindBreakpoint(Breakpoint bp, Chunk chunk)
+    private bool TryBindBreakpoint(
+        Breakpoint bp,
+        Chunk chunk,
+        bool includeFunctionExitMappings)
     {
         var chunkFile = NormalizePath(
             chunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty
@@ -210,7 +219,8 @@ public sealed class BreakpointManager
         }
 
         var targetIP = chunk.DebugDatabase.GetFirstIPForLine(
-            bp.Location.Line
+            bp.Location.Line,
+            includeFunctionExitMappings
         );
         
         if (targetIP < 0)

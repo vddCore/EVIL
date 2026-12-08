@@ -33,19 +33,26 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
     public void AddDebugRecord(SourceLocation location, int ip)
     {
         _instructionLocations[ip] = location;
+        AddLineMapping(location.Line, ip);
+    }
 
-        if (!_records.TryGetValue(location.Line, out var addresses))
+    public void AddSourceMapping(SourceLocation location, int ip)
+        => AddLineMapping(location.Line, ip);
+
+    private void AddLineMapping(int line, int ip)
+    {
+        if (!_records.TryGetValue(line, out var addresses))
         {
             addresses = [];
-            _records.Add(location.Line, addresses);
+            _records.Add(line, addresses);
         }
 
         addresses.Add(ip);
 
-        if (!_lineRecords.TryGetValue(location.Line, out var list))
+        if (!_lineRecords.TryGetValue(line, out var list))
         {
             list = [];
-            _lineRecords.Add(location.Line, list);
+            _lineRecords.Add(line, list);
         }
 
         if (!list.Contains(ip))
@@ -72,14 +79,35 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
     public bool TryGetStatementAtIP(int ip, out StatementDebugRecord record)
         => _statementRecords.TryGetValue(ip, out record!);
 
-    public int GetFirstIPForLine(int line)
+    public int GetFirstIPForLine(int line, bool includeFunctionExitMappings = true)
     {
         if (_lineRecords.TryGetValue(line, out var ips) && ips.Count > 0)
         {
-            return ips[0];
+            if (includeFunctionExitMappings)
+            {
+                return ips[0];
+            }
+
+            foreach (var ip in ips)
+            {
+                var hasInstructionLocation = _instructionLocations.TryGetValue(ip, out var location)
+                                          && location.Line == line;
+                
+                var hasStatementLocation = _statementRecords.TryGetValue(ip, out var statement)
+                                        && statement.Location.Line == line;
+
+                if (hasInstructionLocation || hasStatementLocation)
+                {
+                    return ip;
+                }
+            }
+
+            return -1;
         }
 
-        if (_records.TryGetValue(line, out var set) && set.Count > 0)
+        if (includeFunctionExitMappings
+            && _records.TryGetValue(line, out var set)
+            && set.Count > 0)
         {
             return set.Min();
         }
@@ -278,6 +306,10 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
         var statementRecords = _statementRecords.Values
             .OrderBy(record => record.IP)
             .ToArray();
+        
+        var lineMappings = _records
+            .SelectMany(record => record.Value.Select(ip => (record.Key, IP: ip)))
+            .ToArray();
 
         _records.Clear();
         _statementRecords.Clear();
@@ -302,6 +334,21 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
             }
 
             AddStatementRecord(newIp, statement.Location, statement.IsStepBoundary);
+        }
+
+        foreach (var (line, ip) in lineMappings)
+        {
+            if (offsetMap.TryGetValue(ip, out var newIp) && (uint)newIp < (uint)codeLength)
+            {
+                AddSourceMapping(
+                    new SourceLocation(
+                        DefinedAt.FilePath,
+                        line,
+                        0
+                    ),
+                    newIp
+                );
+            }
         }
     }
 
@@ -377,6 +424,7 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
 
         var recordCount = reader.ReadCount(8);
         var seenLines = new HashSet<int>();
+        var firstInstructionLocations = new Dictionary<int, SourceLocation>();
         for (var i = 0; i < recordCount; i++)
         {
             var line = reader.ReadInt32();
@@ -402,14 +450,14 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
                     );
                 }
 
-                AddDebugRecord(
-                    new SourceLocation(
-                        DefinedAt.FilePath,
-                        line,
-                        0
-                    ),
-                    address
+                var location = new SourceLocation(
+                    DefinedAt.FilePath,
+                    line,
+                    0
                 );
+                
+                AddSourceMapping(location, address);
+                firstInstructionLocations.TryAdd(address, location);
             }
         }
 
@@ -445,6 +493,11 @@ public sealed class DebugDatabase : IEquatable<DebugDatabase>
                 ),
                 isStep
             );
+        }
+
+        foreach (var (ip, location) in firstInstructionLocations)
+        {
+            _instructionLocations.TryAdd(ip, location);
         }
 
         var localNameCount = reader.ReadCount(9);

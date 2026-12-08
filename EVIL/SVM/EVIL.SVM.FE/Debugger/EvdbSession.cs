@@ -60,7 +60,11 @@ public sealed class EvdbSession
         ActiveFrame = frame;
         _selectedFrameIndex = 0;
 
-        var location = frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP);
+        var location = _debugger.GetLocationForFrame(
+            frame,
+            (int)frame.IP
+        );
+        
         var line = GetLine(location);
         var file = GetFilePath(frame, location);
 
@@ -309,7 +313,7 @@ public sealed class EvdbSession
         {
             if (ActiveFrame != null)
             {
-                var location = ActiveFrame.Chunk.DebugDatabase.GetLocationForIP((int)ActiveFrame.IP);
+                var location = _debugger.GetLocationForFrame(ActiveFrame, (int)ActiveFrame.IP);
                 var curLine = GetLine(location);
                 var curFile = GetFilePath(ActiveFrame, location);
                 if (curLine > 0)
@@ -670,7 +674,7 @@ public sealed class EvdbSession
             return;
         }
 
-        var location = frame.Chunk.DebugDatabase.GetLocationForIP((int)frame.IP);
+        var location = _debugger.GetLocationForFrame(frame, (int)frame.IP);
         var curLine = GetLine(location);
         var curFile = GetFilePath(frame, location);
 

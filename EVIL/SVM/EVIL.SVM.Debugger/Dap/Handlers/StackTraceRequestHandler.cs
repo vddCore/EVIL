@@ -27,15 +27,25 @@ internal sealed class StackTraceRequestHandler : IDapRequestHandler
         foreach (var frame in frames)
         {
             var frameId = context.Inspection.RegisterFrame(frame);
-            var chunkId = context.Chunks.GetOrRegisterChunk(frame.Chunk, context.RootChunk);
+            var chunkId = context.Chunks.GetOrRegisterChunk(
+                frame.Chunk,
+                context.RootChunk
+            );
+            
             var ip = (int)(hasExceptionContext ? frame.PreviousOpCodeIP : frame.IP);
+            
             var instructionPointerReference = chunkId == 0
                 ? $"0x{ip:X4}"
                 : $"0x{((ulong)(uint)chunkId << 32) | (uint)ip:X8}";
-            var location = frame.Chunk.DebugDatabase.GetLocationForIP(ip);
+            
+            var location = context.Session != null && !hasExceptionContext
+                ? context.Session.GetLocationForFrame(frame, ip)
+                : frame.Chunk.DebugDatabase.GetLocationForIP(ip);
+            
             var sourcePath = string.IsNullOrEmpty(location.FilePath)
                 ? frame.Chunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty
                 : location.FilePath;
+            
             var sourceName = sourcePath.StartsWith("builtin::", StringComparison.OrdinalIgnoreCase)
                 ? Path.GetFileName(sourcePath["builtin::".Length..])
                 : Path.GetFileName(sourcePath);

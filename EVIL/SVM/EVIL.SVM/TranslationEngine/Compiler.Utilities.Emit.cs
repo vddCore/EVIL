@@ -43,7 +43,7 @@ public partial class Compiler
         }
     }
 
-    private void FinalizeChunk()
+    private void FinalizeChunk(SourceLocation? functionExitLocation = null)
     {
         var returnsReplExpression = ReferenceEquals(
             Chunk,
@@ -63,9 +63,30 @@ public partial class Compiler
 
         try
         {
+            var mapsExistingExit = false;
+            if (functionExitLocation is { } existingExitLocation
+                && Chunk.CodeGenerator.TryPeekOpCode(out var lastOpCode)
+                && lastOpCode is OpCode.RET or OpCode.TAILINVOKE)
+            {
+                Chunk.DebugDatabase.AddSourceMapping(
+                    existingExitLocation,
+                    Chunk.CodeGenerator.IP - 1
+                );
+
+                mapsExistingExit = true;
+            }
+
             if (!returnsReplExpression)
             {
                 Chunk.CodeGenerator.Emit(OpCode.LDNIL);
+            }
+
+            if (functionExitLocation is { } fallbackExitLocation && !mapsExistingExit)
+            {
+                Chunk.DebugDatabase.AddSourceMapping(
+                    fallbackExitLocation,
+                    Chunk.CodeGenerator.IP
+                );
             }
 
             Chunk.CodeGenerator.Emit(OpCode.RET);

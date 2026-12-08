@@ -25,7 +25,11 @@ public partial class Compiler
                     }
 
                     Visit(fnIndexedStatement.InnerStatement);
-                    FinalizeChunk();
+                    FinalizeChunk(
+                        GetFunctionExitLocation(
+                            fnIndexedStatement.InnerStatement
+                        )
+                    );
                         
                     if (fnIndexedStatement.AttributeList != null)
                     {
