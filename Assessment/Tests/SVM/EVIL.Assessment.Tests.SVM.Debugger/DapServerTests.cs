@@ -201,13 +201,30 @@ public partial class DapServerInspectionTests : DapServerTestBase
                 outStream,
                 "stackTrace",
                 new { threadId },
-                4);
+                4
+            );
+            
             var topFrame = stackTrace.GetProperty("body").GetProperty("stackFrames")[0];
             topFrame.GetProperty("source").GetProperty("path").GetString().ShouldBe(programPath);
             topFrame.GetProperty("line").GetInt32().ShouldBe(1);
+            
             var frameId = topFrame
                 .GetProperty("id")
                 .GetInt32();
+
+            var repeatedStackTrace = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "stackTrace",
+                new { threadId },
+                5
+            );
+            
+            repeatedStackTrace.GetProperty("body").GetProperty("stackFrames")[0]
+                .GetProperty("id")
+                .GetInt32()
+                .ShouldBe(frameId);
 
             var evaluate = await SendDapRequestAsync(
                 server,
@@ -215,7 +232,8 @@ public partial class DapServerInspectionTests : DapServerTestBase
                 outStream,
                 "evaluate",
                 new { expression = "_G", frameId, context = "repl" },
-                5);
+                6
+            );
 
             evaluate.GetProperty("success").GetBoolean().ShouldBeTrue();
             evaluate.GetProperty("body").GetProperty("type").GetString().ShouldBe("Table");
@@ -231,7 +249,8 @@ public partial class DapServerInspectionTests : DapServerTestBase
                     outStream,
                     "continue",
                     new { threadId },
-                    6);
+                    7
+                );
                 await WaitForDapEventAsync(outStream, "continued");
                 await WaitForDapEventAsync(outStream, "terminated");
             }
@@ -242,8 +261,10 @@ public partial class DapServerInspectionTests : DapServerTestBase
         var events = ReadAllDapMessages(outStream)
             .Where(message => message.TryGetProperty("event", out _))
             .ToArray();
+        
         events.Count(message => message.GetProperty("event").GetString() == "stopped")
             .ShouldBe(1);
+        
         events.Count(message => message.GetProperty("event").GetString() == "continued")
             .ShouldBe(1);
     }
@@ -271,6 +292,7 @@ public partial class DapProtocolTests : DapServerTestBase
                 "disassemble",
                 "disconnect",
                 "evaluate",
+                "evil/disassembleProgram",
                 "exceptionInfo",
                 "initialize",
                 "launch",
@@ -461,10 +483,44 @@ public partial class DapServerLifecycleTests : DapServerTestBase
                 new { memoryReference = "0:0", instructionCount = 1 },
                 9);
             currentRoot.GetProperty("success").GetBoolean().ShouldBeTrue();
+
+            var programDisassembly = await SendDapRequestAsync(
+                server,
+                inStream,
+                outStream,
+                "evil/disassembleProgram",
+                new { },
+                10);
+            programDisassembly.GetProperty("success").GetBoolean().ShouldBeTrue();
+            var instructions = programDisassembly.GetProperty("body")
+                .GetProperty("instructions")
+                .EnumerateArray()
+                .ToArray();
+            var chunkIds = instructions
+                .Select(instruction =>
+                {
+                    var address = instruction.GetProperty("address").GetString()!;
+                    return Convert.ToUInt64(address.Substring(2), 16) >> 32;
+                })
+                .ToArray();
+            chunkIds.ShouldContain(0UL);
+            chunkIds.ShouldContain(chunkId => chunkId > 0);
+            var childChunkNames = instructions
+                .Select(instruction =>
+                {
+                    var address = instruction.GetProperty("address").GetString()!;
+                    var chunkId = Convert.ToUInt64(address.Substring(2), 16) >> 32;
+                    return chunkId > 0 && instruction.TryGetProperty("chunkName", out var name)
+                        ? name.GetString()
+                        : null;
+                })
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToArray();
+            childChunkNames.Length.ShouldBeGreaterThan(0);
         }
         finally
         {
-            await SendDapRequestAsync(server, inStream, outStream, "disconnect", new { }, 10);
+            await SendDapRequestAsync(server, inStream, outStream, "disconnect", new { }, 11);
             File.Delete(firstProgramPath);
             File.Delete(secondProgramPath);
         }
@@ -912,7 +968,7 @@ public partial class DapServerLifecycleTests
 public partial class DapProtocolTests
 {
     [Test]
-    public async Task Initialize_WithDisassemblyAndInstructionBreakpointSupport_AdvertisesCapabilities()
+    public async Task Initialize_HidesNativeDisassemblyButAdvertisesInstructionBreakpointSupport()
     {
         var (vm, session, rootChunk) = CreateTestContext("val a = 1;");
         using var inStream = new MemoryStream();
@@ -931,7 +987,7 @@ public partial class DapProtocolTests
         initResp.GetProperty("success").GetBoolean().ShouldBeTrue();
 
         var body = initResp.GetProperty("body");
-        body.GetProperty("supportsDisassembleRequest").GetBoolean().ShouldBeTrue();
+        body.GetProperty("supportsDisassembleRequest").GetBoolean().ShouldBeFalse();
         body.GetProperty("supportsInstructionBreakpoints").GetBoolean().ShouldBeTrue();
         body.GetProperty("supportsSteppingGranularity").GetBoolean().ShouldBeTrue();
     }

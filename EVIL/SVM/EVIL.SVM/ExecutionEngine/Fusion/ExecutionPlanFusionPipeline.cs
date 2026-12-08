@@ -36,8 +36,8 @@ internal static class ExecutionPlanFusionPipeline
 
                 fused.Add(fusedOperation);
                 index += fusedOperation.SourceInstructionCount;
-                matched = true;
                 
+                matched = true;
                 break;
             }
 

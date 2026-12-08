@@ -15,7 +15,7 @@ internal sealed class InitializeRequestHandler : IDapRequestHandler
             supportsHitConditionalBreakpoints = true,
             supportsEvaluateForHovers = true,
             supportsSetVariable = true,
-            supportsDisassembleRequest = true,
+            supportsDisassembleRequest = false,
             supportsInstructionBreakpoints = true,
             supportsSteppingGranularity = true,
             supportsExceptionInfoRequest = true

@@ -55,6 +55,10 @@ public sealed class DisassembledInstructionDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Symbol { get; set; }
 
+    [JsonPropertyName("chunkName")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ChunkName { get; set; }
+
     [JsonPropertyName("location")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SourceDto? Location { get; set; }

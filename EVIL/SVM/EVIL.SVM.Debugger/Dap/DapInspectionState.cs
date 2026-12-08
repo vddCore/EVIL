@@ -12,6 +12,9 @@ internal sealed class DapInspectionState
 {
     private readonly ConcurrentDictionary<int, VariableContainer> _variableReferenceLookup = new();
     private readonly Lock _variableReferenceCacheLock = new();
+    private readonly Dictionary<ScriptStackFrame, int> _frameIdCache = new(
+        ReferenceEqualityComparer.Instance
+    );
     private readonly Dictionary<ScriptStackFrame, Dictionary<DapScopeReferenceKind, int>> _scopeReferenceCache = new(
         ReferenceEqualityComparer.Instance
     );
@@ -28,9 +31,18 @@ internal sealed class DapInspectionState
 
     public int RegisterFrame(ScriptStackFrame frame)
     {
-        var frameId = _nextFrameId++;
-        FrameLookup[frameId] = frame;
-        return frameId;
+        lock (_variableReferenceCacheLock)
+        {
+            if (_frameIdCache.TryGetValue(frame, out var existingFrameId))
+            {
+                return existingFrameId;
+            }
+
+            var frameId = _nextFrameId++;
+            FrameLookup[frameId] = frame;
+            _frameIdCache[frame] = frameId;
+            return frameId;
+        }
     }
 
     public ScriptStackFrame? GetFrame(int frameId)
@@ -49,10 +61,10 @@ internal sealed class DapInspectionState
 
     public void Invalidate()
     {
-        FrameLookup.Clear();
-
         lock (_variableReferenceCacheLock)
         {
+            FrameLookup.Clear();
+            _frameIdCache.Clear();
             _variableReferenceLookup.Clear();
             _scopeReferenceCache.Clear();
             _collectionReferenceCache.Clear();

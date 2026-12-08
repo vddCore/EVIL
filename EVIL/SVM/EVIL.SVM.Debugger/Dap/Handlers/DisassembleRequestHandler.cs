@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using EVIL.SVM.Debugger.Dap.Messages;
+using EVIL.SVM.ExecutionEngine.Diagnostics;
 using EVIL.SVM.ExecutionEngine.Diagnostics.Disassembly;
 
 [DapRequestHandler("disassemble")]
@@ -85,83 +86,91 @@ internal sealed class DisassembleRequestHandler : IDapRequestHandler
 
         for (var i = clampedStart; i < clampedStart + takeCount; i++)
         {
-            var instruction = instructions[i];
-            var address = chunkId == 0
-                ? $"0x{instruction.Offset:X4}"
-                : $"0x{((ulong)(uint)chunkId << 32) | (uint)instruction.Offset:X8}";
-            var instructionBytes = BitConverter.ToString(instruction.RawBytes.ToArray()).Replace("-", " ");
-            var operands = instruction.Operands.Count > 0
-                ? " " + string.Join(" ", instruction.Operands.Select(operand => operand.FormattedText))
-                : string.Empty;
-            var annotation = resolveSymbols && !string.IsNullOrEmpty(instruction.SymbolicAnnotation)
-                ? $"  ; {instruction.SymbolicAnnotation}"
-                : string.Empty;
-            var instructionText = $"{instruction.Mnemonic}{operands}{annotation}";
-
-            string? symbol = null;
-            if (resolveSymbols)
-            {
-                if (instruction.Offset == 0 && !string.IsNullOrEmpty(targetChunk.Name))
-                {
-                    symbol = targetChunk.Name;
-                }
-                else if (!string.IsNullOrEmpty(instruction.Label))
-                {
-                    symbol = instruction.Label;
-                }
-            }
-
-            SourceDto? location = null;
-            int? line = null;
-            int? column = null;
-            int? endLine = null;
-            int? endColumn = null;
-            var sourceLocation = instruction.Location;
-
-            if (instruction.Statement != null)
-            {
-                sourceLocation = instruction.Statement.Location;
-                line = sourceLocation.Line;
-                column = sourceLocation.Column;
-                endLine = sourceLocation.EndLine;
-                endColumn = sourceLocation.EndColumn;
-            }
-            else if (sourceLocation.Line > 0)
-            {
-                line = sourceLocation.Line;
-                column = sourceLocation.Column > 0 ? sourceLocation.Column : 1;
-                endLine = sourceLocation.EndLine > 0 ? sourceLocation.EndLine : sourceLocation.Line;
-                endColumn = sourceLocation.EndColumn > 0 ? sourceLocation.EndColumn : column;
-            }
-
-            var sourceFile = string.IsNullOrEmpty(sourceLocation.FilePath)
-                ? targetChunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty
-                : sourceLocation.FilePath;
-
-            if (!string.IsNullOrEmpty(sourceFile) && line > 0)
-            {
-                location = new SourceDto
-                {
-                    Name = Path.GetFileName(sourceFile),
-                    Path = sourceFile
-                };
-            }
-
-            result.Add(new DisassembledInstructionDto
-            {
-                Address = address,
-                InstructionBytes = instructionBytes,
-                Instruction = instructionText,
-                Symbol = symbol,
-                Location = location,
-                Line = line,
-                Column = column,
-                EndLine = endLine,
-                EndColumn = endColumn
-            });
+            result.Add(CreateInstructionDto(targetChunk, chunkId, instructions[i], resolveSymbols));
         }
 
         context.SendSuccessResponse(request, new { instructions = result });
         return Task.CompletedTask;
+    }
+
+    internal static DisassembledInstructionDto CreateInstructionDto(
+        Chunk targetChunk,
+        int chunkId,
+        Instruction instruction,
+        bool resolveSymbols)
+    {
+        var address = chunkId == 0
+            ? $"0x{instruction.Offset:X4}"
+            : $"0x{((ulong)(uint)chunkId << 32) | (uint)instruction.Offset:X8}";
+        var instructionBytes = BitConverter.ToString(instruction.RawBytes.ToArray()).Replace("-", " ");
+        var operands = instruction.Operands.Count > 0
+            ? " " + string.Join(" ", instruction.Operands.Select(operand => operand.FormattedText))
+            : string.Empty;
+        var annotation = resolveSymbols && !string.IsNullOrEmpty(instruction.SymbolicAnnotation)
+            ? $"  ; {instruction.SymbolicAnnotation}"
+            : string.Empty;
+        var instructionText = $"{instruction.Mnemonic}{operands}{annotation}";
+
+        string? symbol = null;
+        if (resolveSymbols)
+        {
+            if (instruction.Offset == 0 && !string.IsNullOrEmpty(targetChunk.Name))
+            {
+                symbol = targetChunk.Name;
+            }
+            else if (!string.IsNullOrEmpty(instruction.Label))
+            {
+                symbol = instruction.Label;
+            }
+        }
+
+        SourceDto? location = null;
+        int? line = null;
+        int? column = null;
+        int? endLine = null;
+        int? endColumn = null;
+        var sourceLocation = instruction.Location;
+
+        if (instruction.Statement != null)
+        {
+            sourceLocation = instruction.Statement.Location;
+            line = sourceLocation.Line;
+            column = sourceLocation.Column;
+            endLine = sourceLocation.EndLine;
+            endColumn = sourceLocation.EndColumn;
+        }
+        else if (sourceLocation.Line > 0)
+        {
+            line = sourceLocation.Line;
+            column = sourceLocation.Column > 0 ? sourceLocation.Column : 1;
+            endLine = sourceLocation.EndLine > 0 ? sourceLocation.EndLine : sourceLocation.Line;
+            endColumn = sourceLocation.EndColumn > 0 ? sourceLocation.EndColumn : column;
+        }
+
+        var sourceFile = string.IsNullOrEmpty(sourceLocation.FilePath)
+            ? targetChunk.DebugDatabase.DefinedAt.FilePath ?? string.Empty
+            : sourceLocation.FilePath;
+
+        if (!string.IsNullOrEmpty(sourceFile) && line > 0)
+        {
+            location = new SourceDto
+            {
+                Name = Path.GetFileName(sourceFile),
+                Path = sourceFile
+            };
+        }
+
+        return new DisassembledInstructionDto
+        {
+            Address = address,
+            InstructionBytes = instructionBytes,
+            Instruction = instructionText,
+            Symbol = symbol,
+            Location = location,
+            Line = line,
+            Column = column,
+            EndLine = endLine,
+            EndColumn = endColumn
+        };
     }
 }
