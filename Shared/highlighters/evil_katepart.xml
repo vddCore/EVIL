@@ -9,29 +9,93 @@
   <highlighting>
     <list name="control_flow">
       <item>break</item>
+      <item>by</item>
+      <item>catch</item>
       <item>do</item>
+      <item>each</item>
       <item>elif</item>
       <item>else</item>
       <item>for</item>
       <item>if</item>
-      <item>skip</item>
       <item>ret</item>
+      <item>retry</item>
+      <item>skip</item>
+      <item>throw</item>
+      <item>try</item>
       <item>while</item>
     </list>
     <list name="keywords">
-      <item>in</item>
+      <item>array</item>
+      <item>error</item>
       <item>var</item>
       <item>fn</item>
-      <item>nil</item>
+      <item>self</item>
       <item>typeof</item>
+      <item>nameof</item>
+      <item>with</item>
+      <item>yield</item>
+    </list>
+    <list name="modifiers">
+      <item>loc</item>
+      <item>rw</item>
+      <item>val</item>
     </list>
     <list name="aliases">
+      <item>nil</item>
       <item>true</item>
       <item>false</item>
+      <item>Infinity</item>
+      <item>NaN</item>
+    </list>
+    <list name="types">
+      <item>Array</item>
+      <item>Boolean</item>
+      <item>Error</item>
+      <item>Extension</item>
+      <item>Fiber</item>
+      <item>Fn</item>
+      <item>Function</item>
+      <item>NativeFunction</item>
+      <item>NativeObject</item>
+      <item>Nil</item>
+      <item>Number</item>
+      <item>String</item>
+      <item>Table</item>
+      <item>Type</item>
     </list>
 
     <contexts>
       <context attribute="Normal Text" lineEndContext="#pop" name="Normal Text">
+        <Detect2Chars attribute="Comment"
+                      context="Line Comment"
+                      char="/"
+                      char1="/" />
+
+        <Detect2Chars attribute="Comment"
+                      context="Block Comment"
+                      char="/"
+                      char1="*" />
+
+        <RegExpr attribute="Control Flow"
+                 context="Import"
+                 String="\buse\b" />
+
+        <RegExpr attribute="Control Flow"
+                 context="Do Label Prefix"
+                 String="\bdo(?=\s*::)" />
+
+        <RegExpr attribute="Control Flow"
+                 context="Transfer Label"
+                 String="\b(?:break|skip)(?=\s+[A-Za-z_][A-Za-z0-9_]*\b)" />
+
+        <RegExpr attribute="Operator"
+                 context="Paren Loop Label"
+                 String="(?&lt;=\))\s*::(?=\s*[A-Za-z_][A-Za-z0-9_]*\b)" />
+
+        <RegExpr attribute="Keyword"
+                 context="Function Definition Name"
+                 String="\bfn\b(?=\s+[A-Za-z_][A-Za-z0-9_]*\s*\()" />
+
         <keyword attribute="Control Flow"
                  context="#stay"
                  String="control_flow" />
@@ -40,17 +104,41 @@
                  context="#stay"
                  String="keywords" />
 
+        <keyword attribute="Keyword"
+                 context="#stay"
+                 String="modifiers" />
+
         <keyword attribute="Alias"
                  context="#stay"
                  String="aliases"/>
 
-        <HlCHex attribute="Decimal" />
+        <RegExpr attribute="Type Name"
+                 context="Extension Generic"
+                 String="\bExtension(?=\s*&lt;)" />
 
-        <Int attribute="Decimal" />
+        <keyword attribute="Type Name"
+                 context="#stay"
+                 String="types" />
+
+        <RegExpr attribute="Operator"
+                 String="(?:&lt;==&gt;|&lt;!=&gt;|\.\.\.\?|\?\?=|&gt;&gt;=|&lt;&lt;=|#\[|\+=|-=|\*=|/=|%=|&amp;=|\|=|\^=|\?\(|\?\[|\?\.|\?:|\?\?|::|\.\.\.|\.\.|=&gt;|-&gt;|&lt;-|==|!=|&lt;=|&gt;=|&lt;&lt;|&gt;&gt;|&amp;&amp;|\|\||\+\+|--|!in\b|!is\b)" />
+
+        <RegExpr attribute="Operator"
+                 String="(?:\bin\b|\bis\b)" />
+
+        <RegExpr attribute="Hexadecimal"
+                 String="(?&lt;![A-Za-z0-9_])0[xX][A-Fa-f0-9]+(?![A-Za-z0-9_])" />
+
+        <RegExpr attribute="Decimal"
+                 String="(?&lt;![A-Za-z0-9_])(?:[0-9]+\.(?!\.)[0-9]*|\.[0-9]+|[0-9]+)(?:[eE][+-]?[0-9]+)?(?![A-Za-z0-9_])" />
 
         <DetectChar attribute="String"
                     context="String"
                     char="&quot;" />
+
+        <DetectChar attribute="String"
+                    context="Single String"
+                    char="'" />
 
         <DetectChar attribute="Operator"
                     context="#stay"
@@ -63,22 +151,13 @@
                     endRegion="Brace1" />
 
         <AnyChar attribute="Operator"
-                 String="$!-+@#%^&amp;*()[]?:=|&lt;&gt;" />
-
-        <RegExpr attribute="Comment"
-                 String="(?:\/\/)(?:.+)?" />
-
-        <RegExpr attribute="Decimal"
-                 String="(?:\b[0-9]+\.[0-9]*|\.[0-9]+)" />
+                 String="$!-+@#%^&amp;*()[]?:=|&lt;&gt;,;~" />
 
         <RegExpr attribute="Indexing"
                  String="(?&lt;=\.)(?:(\s+)?[A-Za-z_][A-Za-z_0-9]*)" />
 
-        <RegExpr attribute="Function Definition"
-                 String="(?&lt;=fn\ )(?:[A-Za-z_][A-Za-z_0-9]+)?(?=(\s+)?(\(.*)(\s+)?)" />
-
         <RegExpr attribute="Function Call"
-                 String="([A-Za-z_][A-Za-z_0-9]+)(?=(\s+)?(\(.*)(\s+)?)" />
+                 String="\b[A-Za-z_][A-Za-z_0-9]*(?=\s*\()" />
 
 <!--        <RegExpr attribute="Parent Object"
                  String="(?:[A-Za-z_](?:[A-Za-z_0-9]+)?)(?=(?:\..+))" />-->
@@ -91,6 +170,84 @@
       <context name="String" attribute="String" lineEndContext="#pop" >
         <DetectChar attribute="String" context="#pop" char="&quot;"/>
         <HlCStringChar />
+        <RegExpr attribute="Operator"
+                 context="Interpolation"
+                 String="\$\{" />
+        <RegExpr attribute="Interpolated Variable"
+                 String="\$[A-Za-z_][A-Za-z0-9_]*" />
+      </context>
+
+      <context name="Single String" attribute="String" lineEndContext="#pop">
+        <DetectChar attribute="String" context="#pop" char="'" />
+        <HlCStringChar />
+      </context>
+
+      <context name="Line Comment" attribute="Comment" lineEndContext="#pop">
+      </context>
+
+      <context name="Block Comment" attribute="Comment" lineEndContext="#stay">
+        <Detect2Chars attribute="Comment"
+                      context="#pop"
+                      char="*"
+                      char1="/" />
+      </context>
+
+      <context name="Interpolation" attribute="Normal Text" lineEndContext="#stay">
+        <DetectChar attribute="Operator" context="#pop" char="}" />
+        <DetectChar attribute="Operator" context="Interpolation Block" char="{" />
+        <IncludeRules context="Normal Text" />
+      </context>
+
+      <context name="Interpolation Block" attribute="Normal Text" lineEndContext="#stay">
+        <DetectChar attribute="Operator" context="#pop" char="}" endRegion="Brace1" />
+        <DetectChar attribute="Operator" context="Interpolation Block" char="{" beginRegion="Brace1" />
+        <IncludeRules context="Normal Text" />
+      </context>
+
+      <context name="Import" attribute="Normal Text" lineEndContext="#stay">
+        <DetectChar attribute="Operator" context="#pop" char=";" />
+        <RegExpr attribute="Control Flow"
+                 context="Import Alias"
+                 String="\bas(?=\s+[A-Za-z_][A-Za-z0-9_]*\b)" />
+        <IncludeRules context="Normal Text" />
+      </context>
+
+      <context name="Import Alias" attribute="Normal Text" lineEndContext="#pop">
+        <DetectSpaces />
+        <DetectIdentifier attribute="Import Alias" context="#pop" />
+      </context>
+
+      <context name="Do Label Prefix" attribute="Normal Text" lineEndContext="#pop">
+        <DetectSpaces />
+        <StringDetect attribute="Operator" context="Do Loop Label" String="::" />
+      </context>
+
+      <context name="Do Loop Label" attribute="Normal Text" lineEndContext="#pop">
+        <DetectIdentifier attribute="Label" context="#pop#pop" />
+      </context>
+
+      <context name="Transfer Label" attribute="Normal Text" lineEndContext="#pop">
+        <DetectSpaces />
+        <DetectIdentifier attribute="Label" context="#pop" />
+      </context>
+
+      <context name="Paren Loop Label" attribute="Normal Text" lineEndContext="#pop">
+        <DetectSpaces />
+        <DetectIdentifier attribute="Label" context="#pop" />
+      </context>
+
+      <context name="Function Definition Name" attribute="Normal Text" lineEndContext="#pop">
+        <DetectSpaces />
+        <RegExpr attribute="Function Definition"
+                 context="#pop"
+                 String="[A-Za-z_][A-Za-z0-9_]*" />
+      </context>
+
+      <context name="Extension Generic" attribute="Normal Text" lineEndContext="#pop">
+        <DetectChar attribute="Operator" context="#stay" char="&lt;" />
+        <RegExpr attribute="Generic Type"
+                 String="\b[A-Za-z][A-Za-z0-9]*\b(?=\s*&gt;)" />
+        <DetectChar attribute="Operator" context="#pop" char="&gt;" />
       </context>
     </contexts>
 
@@ -114,6 +271,30 @@
       <itemData name="Decimal"
                 defStyleNum="dsDecVal"
                 spellChecking="false"/>
+
+      <itemData name="Hexadecimal"
+                defStyleNum="dsBaseN"
+                spellChecking="false" />
+
+      <itemData name="Type Name"
+                defStyleNum="dsDataType"
+                spellChecking="false" />
+
+      <itemData name="Generic Type"
+                defStyleNum="dsDataType"
+                spellChecking="false" />
+
+      <itemData name="Label"
+                defStyleNum="dsVariable"
+                spellChecking="false" />
+
+      <itemData name="Import Alias"
+                defStyleNum="dsVariable"
+                spellChecking="false" />
+
+      <itemData name="Interpolated Variable"
+                defStyleNum="dsVariable"
+                spellChecking="false" />
 
       <itemData name="Operator"
                 defStyleNum="dsOperator"
@@ -151,6 +332,7 @@
   <general>
     <comments>
       <comment name="singleLine" start="//" />
+      <comment name="multiLine" start="/*" end="*/" />
     </comments>
     <folding indentationsensitive="0" />
     <keywords casesensitive="1" />
