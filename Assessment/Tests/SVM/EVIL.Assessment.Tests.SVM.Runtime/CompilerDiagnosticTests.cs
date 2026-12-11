@@ -79,7 +79,7 @@ public class CompilerDiagnosticTests
         Should.Throw<CompilerException>(() => compiler.Compile(source, "unknown-loop-label.vil"));
 
         compiler.Log.Diagnostics.Single().Id.ShouldBe("EV1007");
-        compiler.Log.Diagnostics.Single().Message.ShouldBe("No active loop has the label 'missing'.");
+        compiler.Log.Diagnostics.Single().Message.ShouldBe("Loop label unresolved: 'missing'.");
     }
 
     [TestCase(false, "break")]

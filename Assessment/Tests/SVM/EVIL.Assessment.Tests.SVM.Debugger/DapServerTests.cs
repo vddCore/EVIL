@@ -759,7 +759,7 @@ public partial class DapServerLifecycleTests
             $"dap_pause_while_running_{Guid.NewGuid():N}.vil");
         await File.WriteAllTextAsync(
             programPath,
-            "io.println(\"dap_running_marker\"); rw val i = 0; while (i < 100000000) { i += 1; } io.println(\"dap_finished_marker\");");
+            "io.println(\"dap_running_marker\"); rw val stop = false; while (stop == false) { } io.println(\"dap_finished_marker\");");
 
         using var inStream = new MemoryStream();
         using var outStream = new MemoryStream();
@@ -827,14 +827,14 @@ public partial class DapServerLifecycleTests
                 .Single(scope => scope.GetProperty("name").GetString() == "Locals")
                 .GetProperty("variablesReference")
                 .GetInt32();
-            var setCounter = await SendDapRequestAsync(
+            var setStopFlag = await SendDapRequestAsync(
                 server,
                 inStream,
                 outStream,
                 "setVariable",
-                new { variablesReference = localsReference, name = "i", value = "100000000" },
+                new { variablesReference = localsReference, name = "stop", value = "true" },
                 8);
-            setCounter.GetProperty("success").GetBoolean().ShouldBeTrue();
+            setStopFlag.GetProperty("success").GetBoolean().ShouldBeTrue();
 
             var continueResponse = await SendDapRequestAsync(
                 server,
