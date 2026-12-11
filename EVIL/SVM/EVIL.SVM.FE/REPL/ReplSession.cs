@@ -81,14 +81,19 @@ public sealed class ReplSession
 
     private void InitializeRuntime()
     {
+        _runtime.RegisterBuiltInGlobals();
         _runtime.RegisterBuiltInModules();
 
-        var moduleStorePath = Path.Combine(AppContext.BaseDirectory, "modules");
+        var moduleStorePath = Path.Combine(
+            AppContext.BaseDirectory,
+            "clr"
+        );
+        
         if (Directory.Exists(moduleStorePath))
         {
             try
             {
-                _runtimeModuleLoader.RegisterUserRuntimeModules(moduleStorePath);
+                _runtimeModuleLoader.RegisterUserRuntimeModules([moduleStorePath]);
             }
             catch (RuntimeModuleLoadException exception)
             {
@@ -96,41 +101,6 @@ public sealed class ReplSession
                 _output.WriteLine(exception);
             }
         }
-
-        SetStandardGlobals();
-    }
-
-    private void SetStandardGlobals()
-    {
-        _vm.Global["_G"] = _vm.Global;
-        _vm.Global["__SCRIPT_HOME"] = Environment.CurrentDirectory.Replace('\\', '/');
-        _vm.Global["__SCRIPT_FILE"] = ReplFileName;
-
-        var importConfigPath = Path.Combine(AppContext.BaseDirectory, "config", "default.imports");
-        if (!File.Exists(importConfigPath))
-        {
-            return;
-        }
-
-        var evilHomeDir = AppContext.BaseDirectory
-            .Replace('\\', '/')
-            .TrimEnd('/');
-        
-        var appDataDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
-            .Replace('\\', '/')
-            .TrimEnd('/');
-        
-        var lines = File.ReadAllLines(importConfigPath);
-        var importPaths = new EvilArray(lines.Length);
-
-        for (var i = 0; i < lines.Length; i++)
-        {
-            importPaths[i] = lines[i]
-                .Replace("$EVILHOME", evilHomeDir)
-                .Replace("$APPDATA", appDataDir);
-        }
-
-        _vm.Global["__IMPORT_PATHS"] = importPaths;
     }
 
     private async Task ReadSubmissionsAsync()
@@ -154,6 +124,7 @@ public sealed class ReplSession
                 _readKey,
                 _syntaxHighlighter.Render
             );
+            
             if (line == null)
             {
                 return;
@@ -174,6 +145,7 @@ public sealed class ReplSession
             catch (ParserException exception) when (exception.IsIncomplete)
             {
                 continuation = true;
+                
                 continue;
             }
             catch (ParserException exception)
@@ -181,6 +153,7 @@ public sealed class ReplSession
                 _output.WriteLine($"Syntax error: {exception.Message}");
                 source.Clear();
                 continuation = false;
+                
                 continue;
             }
             catch (LexerException exception)
@@ -188,6 +161,7 @@ public sealed class ReplSession
                 _output.WriteLine($"Syntax error: {exception.Message}");
                 source.Clear();
                 continuation = false;
+                
                 continue;
             }
 

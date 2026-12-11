@@ -1,4 +1,4 @@
-namespace EVIL.SVM.FE;
+namespace EVIL.SVM.Runtime;
 
 using System;
 

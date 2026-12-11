@@ -439,12 +439,12 @@ public partial class EvmFrontEnd
             
         ret.AddRange(_runtime.RegisterBuiltInModules());
 
-        var moduleStorePath = Path.Combine(AppContext.BaseDirectory, "modules");
+        var moduleStorePath = Path.Combine(AppContext.BaseDirectory, "clr");
         if (Directory.Exists(moduleStorePath))
         {
             try
             {
-                ret.AddRange(_runtimeModuleLoader.RegisterUserRuntimeModules(moduleStorePath));
+                ret.AddRange(_runtimeModuleLoader.RegisterUserRuntimeModules([moduleStorePath]));
             }
             catch (RuntimeModuleLoadException rmle)
             {

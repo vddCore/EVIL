@@ -15,15 +15,15 @@ public sealed class EvilRuntime
 {
     private readonly VirtualMachineBase _vm;
 
+    private Table Global => _vm.Global;
+    
+    public MarshalingRegistry Marshaling => _vm.Marshal;
+
     public EvilRuntime(VirtualMachineBase vm)
     {
         _vm = vm;
         vm.ScriptModuleResolver ??= new DefaultScriptModuleResolver(vm);
     }
-
-    public MarshalingRegistry Marshaling => _vm.Marshal;
-
-    private Table Global => _vm.Global;
 
     public List<RuntimeModule> RegisterBuiltInModules()
     {
@@ -45,25 +45,12 @@ public sealed class EvilRuntime
         return modules;
     }
 
-    public void RegisterBuiltInGlobals(string scriptPath)
+    public void RegisterBuiltInGlobals(string? scriptPath = null)
     {
         _vm.Global["_G"] = _vm.Global;
 
-        var scriptHomeDir = Path.GetDirectoryName(scriptPath);
+        var resolver = new ConfigTemplateResolver();
         
-        _vm.Global["__SCRIPT_HOME"] = (
-            scriptHomeDir ?? string.Empty
-        ).Replace('\\', '/');
-        
-
-        _vm.Global["__SCRIPT_FILE"] = Path.GetFileName(scriptPath);
-
-        var importConfigPath = Path.Combine(
-            AppContext.BaseDirectory,
-            "config",
-            "default.imports"
-        );
-
         var evilHomeDir = AppContext.BaseDirectory
             .Replace('\\', '/')
             .TrimEnd('/');
@@ -72,21 +59,41 @@ public sealed class EvilRuntime
             .Replace('\\', '/')
             .TrimEnd('/');
 
-        if (File.Exists(importConfigPath))
+        var scriptHomeDir = Environment.CurrentDirectory;
+        var scriptFileName = "<unknown>";
+        
+        if (scriptPath != null)
         {
-            var lines = File.ReadAllLines(importConfigPath);
-            var array = new Array(lines.Length);
-
-            for (var i = 0; i < lines.Length; i++)
-            {
-                array[i] = lines[i]
-                    .Replace("$SCRIPTDIR", scriptHomeDir)
-                    .Replace("$EVILHOME", evilHomeDir)
-                    .Replace("$APPDATA", appDataDir);
-            }
-
-            _vm.Global["__IMPORT_PATHS"] = array;
+            scriptHomeDir = Path.GetDirectoryName(scriptPath);
+            scriptFileName = Path.GetFileName(scriptPath);
         }
+
+        _vm.Global["__SCRIPT_HOME"] = (
+            scriptHomeDir ?? string.Empty
+        ).Replace('\\', '/')
+         .TrimEnd('/');
+        
+        _vm.Global["__SCRIPT_FILE"] = scriptFileName;
+
+        resolver
+            .Add("$SCRIPTHOME", () => scriptHomeDir!)
+            .Add("$EVILHOME", () => evilHomeDir)
+            .Add("$APPDATA", () => appDataDir);
+
+        var importConfigPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "config",
+            "default.imports"
+        );
+
+        var nativeConfigPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "config",
+            "default.natives"
+        );
+        
+        InitializeBuiltInConfig(importConfigPath, "__IMPORT_PATHS", resolver);
+        InitializeBuiltInConfig(nativeConfigPath, "__NATIVE_PATHS", resolver);
     }
 
     public T RegisterModule<T>(out DynamicValue table) where T : RuntimeModule, new()
@@ -109,4 +116,23 @@ public sealed class EvilRuntime
 
     public DynamicValue Register(string fullyQualifiedName, DynamicValue value, bool replaceIfExists = true)
         => Global.SetUsingPath<PropertyTable>(fullyQualifiedName, value, replaceIfExists);
+
+    private void InitializeBuiltInConfig(string configPath, string globalKey, ConfigTemplateResolver resolver)
+    {
+        if (File.Exists(configPath))
+        {
+            var lines = File.ReadAllLines(configPath);
+            var array = new Array(lines.Length);
+
+            for (var i = 0; i < lines.Length; i++)
+            {
+                array[i] = resolver.Resolve(
+                    ["$SCRIPTHOME", "$EVILHOME", "$APPDATA"],
+                    lines[i]
+                );
+            }
+
+            _vm.Global[globalKey] = array;
+        }
+    }
 }
