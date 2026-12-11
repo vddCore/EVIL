@@ -49,8 +49,10 @@ public sealed class EvilRuntime
     {
         _vm.Global["_G"] = _vm.Global;
 
+        var scriptHomeDir = Path.GetDirectoryName(scriptPath);
+        
         _vm.Global["__SCRIPT_HOME"] = (
-            Path.GetDirectoryName(scriptPath) ?? string.Empty
+            scriptHomeDir ?? string.Empty
         ).Replace('\\', '/');
         
 
@@ -78,6 +80,7 @@ public sealed class EvilRuntime
             for (var i = 0; i < lines.Length; i++)
             {
                 array[i] = lines[i]
+                    .Replace("$SCRIPTDIR", scriptHomeDir)
                     .Replace("$EVILHOME", evilHomeDir)
                     .Replace("$APPDATA", appDataDir);
             }

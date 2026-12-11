@@ -4,13 +4,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using EVIL.SVM.ExecutionEngine.Marshaling.Adapters;
 using EVIL.SVM.ExecutionEngine.Marshaling.Adapters.Internal;
 using EVIL.VM.VIK.TypeSystem;
 
 public sealed class MarshalingRegistry
 {
-    private readonly object _gate = new();
+    private readonly Lock _lock = new();
     private readonly Dictionary<Type, SimpleAdapter> _adapters = new();
 
     private bool _isFrozen;
@@ -20,7 +21,7 @@ public sealed class MarshalingRegistry
     {
         get
         {
-            lock (_gate)
+            lock (_lock)
             {
                 return _isFrozen;
             }
@@ -31,7 +32,7 @@ public sealed class MarshalingRegistry
     {
         get
         {
-            lock (_gate)
+            lock (_lock)
             {
                 return _fallbackMode;
             }
@@ -43,7 +44,7 @@ public sealed class MarshalingRegistry
                 throw new ArgumentOutOfRangeException(nameof(value), value, null);
             }
 
-            lock (_gate)
+            lock (_lock)
             {
                 EnsureMutable();
                 _fallbackMode = value;
@@ -90,7 +91,7 @@ public sealed class MarshalingRegistry
             );
         }
 
-        lock (_gate)
+        lock (_lock)
         {
             EnsureMutable();
 
@@ -108,7 +109,7 @@ public sealed class MarshalingRegistry
 
     public void Freeze()
     {
-        lock (_gate)
+        lock (_lock)
         {
             _isFrozen = true;
         }
@@ -315,7 +316,9 @@ public sealed class MarshalingRegistry
                         return null;
                     }
 
-                    throw new InvalidCastException("The adapter returned null for a non-nullable target type.");
+                    throw new InvalidCastException(
+                        "The adapter returned null for a non-nullable target type."
+                    );
                 }
 
                 if (!effectiveTargetType.IsInstanceOfType(converted))
@@ -409,7 +412,7 @@ public sealed class MarshalingRegistry
 
     private SimpleAdapter? ResolveForClrType(Type sourceType, out Type[] ambiguousTypes)
     {
-        lock (_gate)
+        lock (_lock)
         {
             if (_adapters.TryGetValue(sourceType, out var exactMatch))
             {
@@ -426,7 +429,7 @@ public sealed class MarshalingRegistry
 
     private SimpleAdapter? ResolveForTargetType(Type targetType, out Type[] ambiguousTypes)
     {
-        lock (_gate)
+        lock (_lock)
         {
             if (_adapters.TryGetValue(targetType, out var exactMatch))
             {
