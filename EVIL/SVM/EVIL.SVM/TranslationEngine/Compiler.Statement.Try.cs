@@ -10,6 +10,7 @@ public partial class Compiler
         var statementEndLabel = Chunk.CreateLabel();
         var regionId = Chunk.ProtectedRegions.Count;
         var region = Chunk.AllocateProtectedRegion();
+        region.HandlerExceptionTypeIdentifier = tryStatement.HandlerExceptionTypeIdentifier?.Name;
 
         Chunk.CodeGenerator.Emit(OpCode.ENTER, regionId);
 
@@ -19,8 +20,10 @@ public partial class Compiler
             region.BodyStartAddress = Chunk.CodeGenerator.IP;
             Visit(tryStatement.InnerStatement);
             region.BodyEndAddress = Chunk.CodeGenerator.IP;
+            
             Chunk.CodeGenerator.Emit(OpCode.LEAVE, regionId);
             Chunk.CodeGenerator.Emit(OpCode.JUMP, statementEndLabel);
+            
             region.HandlerAddress = Chunk.CodeGenerator.IP;
 
             if (tryStatement.HandlerStatement != null)

@@ -806,6 +806,34 @@ public sealed record ScriptStackFrame : StackFrame
         stack.Push(activation);
         return activation;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ProtectedRegionActivation PeekProtectedHandler()
+    {
+        var stack = ProtectedRegionStack;
+        if (stack.Count == 0)
+        {
+            throw new VirtualMachineException(
+                "Attempt to inspect a protected region without an active region."
+            );
+        }
+
+        return stack.Peek();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SkipProtectedHandler()
+    {
+        var stack = ProtectedRegionStack;
+        if (stack.Count == 0 || stack.Peek().Phase != ProtectedRegionPhase.Body)
+        {
+            throw new VirtualMachineException(
+                "Attempt to skip a protected region outside its body."
+            );
+        }
+
+        stack.Pop();
+    }
         
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal DynamicValue[] GetExtraArguments()

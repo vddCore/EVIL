@@ -2,6 +2,7 @@ namespace EVIL.Core.Grammar;
 
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.Core.Lexical;
 
 public partial class Parser
@@ -9,6 +10,16 @@ public partial class Parser
     private ErrorExpression ErrorExpression()
     {
         var location = Match(Token.Error);
+        IdentifierNode? typeIdentifier = null;
+
+        if (CurrentToken.Type == TokenType.LessThan)
+        {
+            Match(Token.LessThan);
+            ValidateTypeIdentifier("Invalid error type identifier.");
+            typeIdentifier = Identifier();
+            Match(Token.GreaterThan);
+        }
+
         StringConstant? implicitMessage = null;
 
         if (CurrentToken.Type == TokenType.LParenthesis)
@@ -37,14 +48,15 @@ public partial class Parser
                 userData = TableExpression();
             }
         }
-        else
+        else if (typeIdentifier == null || CurrentToken.Type == TokenType.LBrace)
         {
             userData = TableExpression();
         }
             
         return new ErrorExpression(
             implicitMessage,
-            userData
+            userData,
+            typeIdentifier
         ) { Location = location };
     }
 }

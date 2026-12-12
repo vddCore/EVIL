@@ -65,7 +65,7 @@ public class ChunkSerializationTests
     }
 
     [Test]
-    public void Serialize_WithV6SectionDirectoryAndDigest_WritesExpectedFrame()
+    public void Serialize_WithV7SectionDirectoryAndDigest_WritesExpectedFrame()
     {
         var chunk = new Chunk("directory");
         using var stream = new MemoryStream();
@@ -80,7 +80,7 @@ public class ChunkSerializationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(frame.AsSpan(0, 4).ToArray(), Is.EqualTo(new byte[] { 0x45, 0x56, 0x43, 0x06 }));
+            Assert.That(frame.AsSpan(0, 4).ToArray(), Is.EqualTo(new byte[] { 0x45, 0x56, 0x43, 0x07 }));
             Assert.That(frame[4], Is.EqualTo(Chunk.FormatVersion));
             Assert.That(frame[5], Is.EqualTo(28));
             Assert.That(frameLength, Is.EqualTo((uint)frame.Length));
@@ -427,6 +427,30 @@ public class ChunkSerializationTests
     }
 
     [Test]
+    public void SerializeDeserialize_WithFilteredProtectedRegion_PreservesFilter()
+    {
+        var originalChunk = new Compiler().Compile(
+            "try { throw error<NetworkFailure>; } catch (e if NetworkFailure) { }"
+        );
+
+        using var stream = new MemoryStream();
+        originalChunk.Serialize(stream);
+        stream.Position = 0;
+        var deserializedChunk = Chunk.Deserialize(stream, out var version, out _);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(version, Is.EqualTo(Chunk.FormatVersion));
+            Assert.That(deserializedChunk, Is.EqualTo(originalChunk));
+            Assert.That(deserializedChunk.ProtectedRegions, Has.Count.EqualTo(1));
+            Assert.That(
+                deserializedChunk.ProtectedRegions[0].HandlerExceptionTypeIdentifier,
+                Is.EqualTo("NetworkFailure")
+            );
+        }
+    }
+
+    [Test]
     public void SerializeDeserialize_WithGeneratedNamesAndDebugLocations_PreservesMetadata()
     {
         var compiler = new Compiler();
@@ -485,7 +509,7 @@ public class ChunkSerializationTests
         using var expectedSection = new MemoryStream();
         using (var writer = new BinaryWriter(expectedSection))
         {
-            var filePath = Encoding.UTF8.GetBytes("chunk.vil");
+            var filePath = "chunk.vil"u8.ToArray();
             writer.Write(definedAt.Line);
             writer.Write((uint)filePath.Length);
             writer.Write(filePath);
@@ -528,13 +552,16 @@ public class ChunkSerializationTests
     }
 
     [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
     [TestCase(3)]
     [TestCase(4)]
     [TestCase(5)]
+    [TestCase(6)]
     public void Deserialize_WithUnsupportedVersion_RejectsFrame(int version)
     {
         using var stream = new MemoryStream([
-            (byte)'E', (byte)'V', (byte)'C', 0x06, (byte)version
+            (byte)'E', (byte)'V', (byte)'C', 0x07, (byte)version
         ]);
 
         var exception = Assert.Throws<ChunkDeserializationException>(

@@ -223,7 +223,7 @@ internal static class DynamicValueSerializer
                 || length > BinaryChunkLimits.MaximumFrameSize)
             {
                 throw new InvalidDataException(
-                    $"Embedded chunk length '{length}' is outside the v6 limits."
+                    $"Embedded chunk length '{length}' is outside the v7 limits."
                 );
             }
 

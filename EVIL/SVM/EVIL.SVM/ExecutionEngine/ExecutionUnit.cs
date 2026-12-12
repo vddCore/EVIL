@@ -2043,7 +2043,24 @@ internal class ExecutionUnit
                         );
                     }
 
-                    PushValue(DynamicValue.FromExtension(new Error(a.Table!)));
+                    var typeIdentifier = PopValue(out var typeOrigin);
+                    if (typeIdentifier.Type is not (DynamicValueType.Nil or DynamicValueType.String))
+                    {
+                        throw new UnsupportedDynamicValueOperationException(
+                            $"Attempt to create an Error with a type identifier of '{DescribeOperand(typeIdentifier, typeOrigin)}'."
+                        );
+                    }
+
+                    PushValue(
+                        DynamicValue.FromExtension(
+                            new Error(
+                                a.Table!,
+                                null,
+                                typeIdentifier.String
+                            )
+                        )
+                    );
+                    
                     break;
                 }
 

@@ -32,7 +32,7 @@ public sealed partial class Chunk
         {
             if (count < 0 || count > BinaryChunkLimits.MaximumItemCount)
             {
-                throw new InvalidDataException($"Chunk item count '{count}' exceeds the v6 limit.");
+                throw new InvalidDataException($"Chunk item count '{count}' exceeds the v7 limit.");
             }
 
             bw.Write((uint)count);
@@ -44,7 +44,7 @@ public sealed partial class Chunk
             if (bytes.Length > BinaryChunkLimits.MaximumStringSize)
             {
                 throw new InvalidDataException(
-                    $"Chunk string length '{bytes.Length}' exceeds the v6 limit."
+                    $"Chunk string length '{bytes.Length}' exceeds the v7 limit."
                 );
             }
 
@@ -95,7 +95,7 @@ public sealed partial class Chunk
             var data = stream.ToArray();
             if (data.Length > BinaryChunkLimits.MaximumFrameSize)
             {
-                throw new InvalidDataException($"Chunk section '{tag}' exceeds the v6 limit.");
+                throw new InvalidDataException($"Chunk section '{tag}' exceeds the v7 limit.");
             }
 
             return new BinaryChunkSection(tag, data);
@@ -170,6 +170,12 @@ public sealed partial class Chunk
                 bw.Write(region.BodyStartAddress);
                 bw.Write(region.BodyEndAddress);
                 bw.Write(region.HandlerAddress);
+                bw.Write(region.HandlerExceptionTypeIdentifier != null);
+                
+                if (region.HandlerExceptionTypeIdentifier != null)
+                {
+                    WriteString(bw, region.HandlerExceptionTypeIdentifier);
+                }
             }
         }
 
@@ -231,13 +237,13 @@ public sealed partial class Chunk
         {
             if (depth >= BinaryChunkLimits.MaximumNestingDepth)
             {
-                throw new InvalidDataException("Chunk nesting exceeds the v6 limit.");
+                throw new InvalidDataException("Chunk nesting exceeds the v7 limit.");
             }
 
             var sections = BuildSections(depth);
             if (sections.Count > ushort.MaxValue)
             {
-                throw new InvalidDataException("Chunk section count exceeds the v6 limit.");
+                throw new InvalidDataException("Chunk section count exceeds the v7 limit.");
             }
 
             long payloadLength = 0;
@@ -254,13 +260,13 @@ public sealed partial class Chunk
             var frameLength = checked(bodyLength + BinaryChunkLimits.DigestSize);
             if (frameLength > BinaryChunkLimits.MaximumFrameSize)
             {
-                throw new InvalidDataException("Chunk frame exceeds the v6 size limit.");
+                throw new InvalidDataException("Chunk frame exceeds the v7 size limit.");
             }
 
             using var frame = new MemoryStream((int)bodyLength);
             using (var bw = new BinaryWriter(frame, Utf8, true))
             {
-                bw.Write(new[] { (byte)'E', (byte)'V', (byte)'C', (byte)0x06 });
+                bw.Write(new[] { (byte)'E', (byte)'V', (byte)'C', (byte)0x07 });
                 bw.Write(FormatVersion);
                 bw.Write((byte)BinaryChunkLimits.HeaderSize);
                 bw.Write((ushort)sections.Count);

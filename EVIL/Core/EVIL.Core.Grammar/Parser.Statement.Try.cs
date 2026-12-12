@@ -13,6 +13,7 @@ public partial class Parser
         Statement protectedStatement = Statement();
         Statement? handlerStatement = null;
         IdentifierNode? exceptionObjectIdentifier = null;
+        IdentifierNode? exceptionTypeIdentifier = null;
         
         if (CurrentToken == Token.Catch)
         {
@@ -22,6 +23,14 @@ public partial class Parser
             {
                 Match(Token.LParenthesis);
                 exceptionObjectIdentifier = Identifier();
+
+                if (CurrentToken.Type == TokenType.If)
+                {
+                    Match(Token.If);
+                    ValidateTypeIdentifier("Invalid error type identifier.");
+                    exceptionTypeIdentifier = Identifier();
+                }
+
                 Match(Token.RParenthesis);
             }
 
@@ -31,7 +40,8 @@ public partial class Parser
         return new TryStatement(
             protectedStatement,
             exceptionObjectIdentifier,
-            handlerStatement
+            handlerStatement,
+            exceptionTypeIdentifier
         ) { Location = location };
     }
 }

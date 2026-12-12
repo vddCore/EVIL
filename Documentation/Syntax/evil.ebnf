@@ -149,7 +149,10 @@ if_branch
     | "->", assignment_expression, ";" ;
 
 try_statement
-    = "try", statement, [ "catch", [ "(", identifier, ")" ], block_statement ] ;
+    = "try", statement, [ "catch", [ "(", identifier, [ "if", error_type_identifier ], ")" ], block_statement ] ;
+
+error_type_identifier
+    = letter, { letter | digit } ;
 
 fn_statement
     = { attribute_list }, fn_head, fn_body ;
@@ -348,7 +351,8 @@ array_expression
     | "array", "{", [ assignment_expression, { ",", assignment_expression }, [ "," ] ], "}" ;
 
 error_expression
-    = "error", "(", ( plain_string | interpolated_string ), ")", [ table_expression ]
+    = "error", "<", error_type_identifier, ">", [ "(", ( plain_string | interpolated_string ), ")" ], [ table_expression ]
+    | "error", "(", ( plain_string | interpolated_string ), ")", [ table_expression ]
     | "error", table_expression ;
 
 typeof_expression

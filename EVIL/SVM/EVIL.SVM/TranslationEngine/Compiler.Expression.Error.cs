@@ -8,7 +8,9 @@ public partial class Compiler
 {
     protected override void Visit(ErrorExpression errorExpression)
     {
-        if (errorExpression.UserDataTable == null && errorExpression.ImplicitMessageConstant == null)
+        if (errorExpression.UserDataTable == null
+            && errorExpression.ImplicitMessageConstant == null
+            && errorExpression.TypeIdentifier == null)
         {
             Log.TerminateWithFatal(
                 CompilerDiagnostics.MissingErrorInformation.Create(
@@ -17,6 +19,20 @@ public partial class Compiler
             );
                 
             return;
+        }
+
+        if (errorExpression.TypeIdentifier != null)
+        {
+            Chunk.CodeGenerator.Emit(
+                OpCode.LDSTR,
+                (int)Chunk.StringPool.FetchOrAdd(
+                    errorExpression.TypeIdentifier.Name
+                )
+            );
+        }
+        else
+        {
+            Chunk.CodeGenerator.Emit(OpCode.LDNIL);
         }
             
         if (errorExpression.UserDataTable != null)

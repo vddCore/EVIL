@@ -798,45 +798,61 @@ public sealed class Fiber : IDynamicValueExtension, IFiberRuntime
         lock (CallStack)
         {
             var exceptionObject = PeekValue();
-            ScriptStackFrame? handlerFrame = null;
-
-            for (var index = 0; index < CallStack.Count; index++)
+            
+            while (true)
             {
-                var candidate = CallStack[index].As<ScriptStackFrame>();
-                
-                if (candidate.IsProtectedState)
+                ScriptStackFrame? handlerFrame = null;
+
+                for (var index = 0; index < CallStack.Count; index++)
                 {
-                    handlerFrame = candidate;
-                    break;
-                }
-            }
-
-            if (handlerFrame == null)
-            {
-                throw new UserUnhandledExceptionException(
-                    "A user-unhandled exception has been thrown.",
-                    exceptionObject,
-                    CallStack.ToArray()
-                );
-            }
-
-            while (CallStack.Count > 1)
-            {
-                var scriptFrame = CallStack.Peek().As<ScriptStackFrame>();
-                
-                if (ReferenceEquals(scriptFrame, handlerFrame))
-                {
-                    break;
+                    var candidate = CallStack[index].As<ScriptStackFrame>();
+                    
+                    if (candidate.IsProtectedState)
+                    {
+                        handlerFrame = candidate;
+                        break;
+                    }
                 }
 
-                CallStack.Pop();
-                ReturnScriptFrame(scriptFrame);
-            }
+                if (handlerFrame == null)
+                {
+                    throw new UserUnhandledExceptionException(
+                        "A user-unhandled exception has been thrown.",
+                        exceptionObject,
+                        CallStack.ToArray()
+                    );
+                }
 
-            var activation = handlerFrame.BeginProtectedHandler();
-            EvaluationStack.RestoreTo(activation.EvaluationStackDepth);
-            EvaluationStack.Push(exceptionObject);
-            handlerFrame.JumpAbsolute(activation.Region.HandlerAddress);
+                while (CallStack.Count > 1)
+                {
+                    var scriptFrame = CallStack.Peek().As<ScriptStackFrame>();
+                    if (ReferenceEquals(scriptFrame, handlerFrame))
+                    {
+                        break;
+                    }
+
+                    CallStack.Pop();
+                    ReturnScriptFrame(scriptFrame);
+                }
+
+                var activation = handlerFrame.PeekProtectedHandler();
+                
+                if (activation.Region.HandlerExceptionTypeIdentifier is { } typeIdentifier
+                    && (exceptionObject.Type != DynamicValueType.Error
+                        || exceptionObject.GetExtensionValue<Error>()?.TypeIdentifier != typeIdentifier))
+                {
+                    handlerFrame.SkipProtectedHandler();
+                    continue;
+                }
+
+                activation = handlerFrame.BeginProtectedHandler();
+                
+                EvaluationStack.RestoreTo(activation.EvaluationStackDepth);
+                EvaluationStack.Push(exceptionObject);
+                
+                handlerFrame.JumpAbsolute(activation.Region.HandlerAddress);
+                return;
+            }
         }
     }
     

@@ -13,15 +13,7 @@ public partial class Parser
         Match(Token.LessThan);
 
         var identifierToken = CurrentToken;
-        if (identifierToken.Type != TokenType.Identifier
-            || !IsValidExtensionTypeName(identifierToken.Value))
-        {
-            throw new ParserException(
-                "Invalid dynamic value extension type name.",
-                identifierToken.Location with { FilePath = FilePath ?? identifierToken.Location.FilePath }
-            );
-        }
-
+        ValidateTypeIdentifier("Invalid dynamic value extension type name.");
         Match(Token.Identifier);
         var endToken = CurrentToken;
         Match(Token.GreaterThan);
@@ -31,6 +23,21 @@ public partial class Parser
             startToken,
             endToken
         );
+    }
+
+    private void ValidateTypeIdentifier(string errorMessage)
+    {
+        var identifierToken = CurrentToken;
+        
+        if (identifierToken.Type != TokenType.Identifier
+            || !IsValidExtensionTypeName(identifierToken.Value))
+        {
+            throw new ParserException(
+                errorMessage,
+                identifierToken.Location with { FilePath = FilePath ?? identifierToken.Location.FilePath }
+            );
+        }
+
     }
 
     private static bool IsValidExtensionTypeName(string value)

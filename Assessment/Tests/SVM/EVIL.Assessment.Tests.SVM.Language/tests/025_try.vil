@@ -305,3 +305,107 @@ fn try_catchless_body_retry_does_not_retain_completed_protection {
   assert.equal(throw_count, 1);
   assert.equal(result, 1);
 }
+
+loc fn throw_value(value) {
+  throw value;
+}
+
+#[test]
+fn try_typed_error_matching_filter_and_type_view {
+  rw val result;
+
+  try {
+    throw error<NetworkFailure>("service unavailable") { type: "user-data" };
+  } catch (e if NetworkFailure) {
+    assert(e is Error);
+    assert.equal(e.type, "NetworkFailure");
+    result = e.type;
+  }
+
+  assert.equal(result, "NetworkFailure");
+}
+
+#[test]
+fn try_typed_error_mismatch_propagates_to_outer_match {
+  rw val result;
+  val original = error<NetworkFailure>("service unavailable");
+
+  try {
+    try {
+      throw_value(original);
+    } catch (e if DatabaseFailure) {
+      result = "wrong handler";
+    }
+  } catch (e if NetworkFailure) {
+    assert(e == original);
+    result = e.type;
+  }
+
+  assert.equal(result, "NetworkFailure");
+}
+
+#[test]
+fn try_typed_error_mismatch_propagates_to_catch_all {
+  rw val result;
+  val original = error<NetworkFailure>("service unavailable");
+
+  try {
+    try {
+      throw_value(original);
+    } catch (e if DatabaseFailure) {
+      result = "wrong handler";
+    }
+  } catch (e) {
+    result = e;
+  }
+
+  assert(result == original);
+}
+
+#[test]
+fn try_typed_filter_does_not_match_untyped_error_or_non_error {
+  rw val untyped_result;
+  rw val non_error_result;
+  val untyped_error = error("untyped");
+
+  try {
+    try {
+      throw untyped_error;
+    } catch (e if NetworkFailure) {
+      untyped_result = "wrong handler";
+    }
+  } catch (e) {
+    untyped_result = e;
+  }
+
+  try {
+    try {
+      throw "raw value";
+    } catch (e if NetworkFailure) {
+      non_error_result = "wrong handler";
+    }
+  } catch (e) {
+    non_error_result = e;
+  }
+
+  assert(untyped_result == untyped_error);
+  assert.equal(non_error_result, "raw value");
+}
+
+#[test]
+fn try_typed_filter_does_not_match_native_runtime_error {
+  rw val result;
+
+  try {
+    try {
+      nil["missing"];
+    } catch (e if NativeFailure) {
+      result = "wrong handler";
+    }
+  } catch (e) {
+    result = e;
+  }
+
+  assert(result is Error);
+  assert.equal(result.type, nil);
+}

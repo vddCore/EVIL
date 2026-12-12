@@ -34,10 +34,10 @@ public sealed partial class Chunk
             if (signature[0] != 'E'
                 || signature[1] != 'V'
                 || signature[2] != 'C'
-                || signature[3] != 0x06)
+                || signature[3] != 0x07)
             {
                 throw new ChunkDeserializationException(
-                    "Expected signature 'E' 'V' 'C' '\\x06', found " +
+                    "Expected signature 'E' 'V' 'C' '\\x07', found " +
                     $"'{(char)signature[0]}' '{(char)signature[1]}' '{(char)signature[2]}' '\\x{signature[3]:X2}' instead."
                 );
             }
@@ -55,7 +55,7 @@ public sealed partial class Chunk
         {
             if (header.Length != BinaryChunkLimits.HeaderSize)
             {
-                throw new ChunkDeserializationException("Truncated v6 chunk header.");
+                throw new ChunkDeserializationException("Truncated v7 chunk header.");
             }
 
             ValidateSignature(header[..5], out _);
@@ -63,7 +63,7 @@ public sealed partial class Chunk
             if (header[5] != BinaryChunkLimits.HeaderSize)
             {
                 throw new ChunkDeserializationException(
-                    $"Invalid v6 header size '{header[5]}'."
+                    $"Invalid v7 header size '{header[5]}'."
                 );
             }
 
@@ -76,7 +76,7 @@ public sealed partial class Chunk
             if (sectionCount < 3 || sectionCount > BinaryChunkLimits.MaximumSectionCount)
             {
                 throw new ChunkDeserializationException(
-                    $"Invalid v6 section count '{sectionCount}'."
+                    $"Invalid v7 section count '{sectionCount}'."
                 );
             }
 
@@ -89,7 +89,7 @@ public sealed partial class Chunk
                 || frameLength > BinaryChunkLimits.MaximumFrameSize)
             {
                 throw new ChunkDeserializationException(
-                    $"Invalid v6 frame length '{frameLength}'."
+                    $"Invalid v7 frame length '{frameLength}'."
                 );
             }
 
@@ -384,14 +384,17 @@ public sealed partial class Chunk
                 chunk._attributes.Add(attribute);
             }
 
-            var regionCount = reader.ReadCount(12);
+            var regionCount = reader.ReadCount(13);
             for (var i = 0; i < regionCount; i++)
             {
                 var region = new BlockProtectionInfo
                 {
                     BodyStartAddress = reader.ReadInt32(),
                     BodyEndAddress = reader.ReadInt32(),
-                    HandlerAddress = reader.ReadInt32()
+                    HandlerAddress = reader.ReadInt32(),
+                    HandlerExceptionTypeIdentifier = reader.ReadBoolean()
+                        ? reader.ReadString()
+                        : null
                 };
 
                 ValidateCodeAddress(region.BodyStartAddress, codeLength, "protected-region start");
@@ -493,12 +496,12 @@ public sealed partial class Chunk
         {
             if (depth >= BinaryChunkLimits.MaximumNestingDepth)
             {
-                throw new ChunkDeserializationException("Chunk nesting exceeds the v6 limit.");
+                throw new ChunkDeserializationException("Chunk nesting exceeds the v7 limit.");
             }
 
             if (frame.Length < BinaryChunkLimits.HeaderSize)
             {
-                throw new ChunkDeserializationException("Truncated v6 chunk frame.");
+                throw new ChunkDeserializationException("Truncated v7 chunk frame.");
             }
 
             var header = ReadHeader(frame.Span[..BinaryChunkLimits.HeaderSize]);

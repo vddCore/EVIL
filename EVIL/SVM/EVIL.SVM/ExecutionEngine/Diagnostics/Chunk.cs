@@ -16,7 +16,7 @@ using EVIL.VM.VIK.TypeSystem;
 
 public sealed partial class Chunk : IDisposable, IEquatable<Chunk>, IDynamicValueExtension
 {
-    public const byte FormatVersion = 6;
+    public const byte FormatVersion = 7;
     
     private byte[]? _cachedCode;
     private byte[]? _publicCodeView;

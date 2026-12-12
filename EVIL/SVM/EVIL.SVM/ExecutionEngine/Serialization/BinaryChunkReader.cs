@@ -106,7 +106,7 @@ public sealed class BinaryChunkReader
         if (count > BinaryChunkLimits.MaximumItemCount)
         {
             throw new ChunkDeserializationException(
-                $"Chunk item count '{count}' exceeds the v6 limit."
+                $"Chunk item count '{count}' exceeds the v7 limit."
             );
         }
 
@@ -128,7 +128,7 @@ public sealed class BinaryChunkReader
             || length > (uint)Remaining)
         {
             throw new ChunkDeserializationException(
-                $"Chunk string length '{length}' is invalid or exceeds the v6 limit."
+                $"Chunk string length '{length}' is invalid or exceeds the v7 limit."
             );
         }
 

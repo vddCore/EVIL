@@ -131,6 +131,8 @@ void yyerror(const char *s);
 %precedence TOKEN_ELSE
 %precedence LOWER_THAN_CATCH
 %precedence TOKEN_CATCH
+%precedence LOWER_THAN_ERROR_USER_DATA
+%precedence '{'
 
 %right '=' TOKEN_ASSIGN_ADD TOKEN_ASSIGN_SUBTRACT TOKEN_ASSIGN_MULTIPLY TOKEN_ASSIGN_DIVIDE TOKEN_ASSIGN_MODULO TOKEN_ASSIGN_BITWISE_AND TOKEN_ASSIGN_BITWISE_OR TOKEN_ASSIGN_BITWISE_XOR TOKEN_ASSIGN_SHIFT_RIGHT TOKEN_ASSIGN_SHIFT_LEFT TOKEN_ASSIGN_COALESCE
 %right '?' ':'
@@ -367,6 +369,7 @@ catch_clause_opt
     : /* empty */ %prec LOWER_THAN_CATCH
     | TOKEN_CATCH block_statement
     | TOKEN_CATCH '(' IDENTIFIER ')' block_statement
+    | TOKEN_CATCH '(' IDENTIFIER TOKEN_IF IDENTIFIER ')' block_statement
     ;
 
 /* Function Statement */
@@ -809,6 +812,10 @@ error_expression
     : TOKEN_ERROR '(' string_literal ')'
     | TOKEN_ERROR '(' string_literal ')' table_expression
     | TOKEN_ERROR table_expression
+    | TOKEN_ERROR '<' IDENTIFIER '>' %prec LOWER_THAN_ERROR_USER_DATA
+    | TOKEN_ERROR '<' IDENTIFIER '>' '(' string_literal ')' %prec LOWER_THAN_ERROR_USER_DATA
+    | TOKEN_ERROR '<' IDENTIFIER '>' '(' string_literal ')' table_expression
+    | TOKEN_ERROR '<' IDENTIFIER '>' table_expression
     ;
 
 typeof_expression
