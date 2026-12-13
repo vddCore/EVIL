@@ -2,6 +2,7 @@ namespace EVIL.Assessment.Tests.Core.Grammar;
 
 using System.Linq;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.Core.Grammar.AST.Statements;
 using NUnit.Framework;
 using Shouldly;
@@ -49,11 +50,11 @@ public class TableSpreadParserTests : ParserTestBase
         table.Keyed.ShouldBeTrue();
         table.Initializers.Count.ShouldBe(3);
 
-        table.Initializers[0].ShouldBeOfType<KeyValuePairExpression>();
+        table.Initializers[0].ShouldBeOfType<KeyValuePairNode>();
         var spread = table.Initializers[1].ShouldBeOfType<TableSpreadExpression>();
         spread.IsNilTolerant.ShouldBeTrue();
         spread.Target.ShouldBeOfType<SymbolReferenceExpression>().Identifier.ShouldBe("defaults");
-        table.Initializers[2].ShouldBeOfType<KeyValuePairExpression>();
+        table.Initializers[2].ShouldBeOfType<KeyValuePairNode>();
     }
 
     [Test]
@@ -69,7 +70,7 @@ public class TableSpreadParserTests : ParserTestBase
         var spread = withExpr.TableExpansionExpression.Initializers[0].ShouldBeOfType<TableSpreadExpression>();
         spread.IsNilTolerant.ShouldBeTrue();
         spread.Target.ShouldBeOfType<SymbolReferenceExpression>().Identifier.ShouldBe("extra");
-        withExpr.TableExpansionExpression.Initializers[1].ShouldBeOfType<KeyValuePairExpression>();
+        withExpr.TableExpansionExpression.Initializers[1].ShouldBeOfType<KeyValuePairNode>();
     }
 }
     

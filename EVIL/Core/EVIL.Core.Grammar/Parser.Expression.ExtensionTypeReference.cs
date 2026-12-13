@@ -1,11 +1,11 @@
 namespace EVIL.Core.Grammar;
 
-using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.Core.Lexical;
 
 public partial class Parser
 {
-    private ExtensionTypeReferenceExpression ParseExtensionTypeReference()
+    private ExtensionTypeNode ParseExtensionTypeReference()
     {
         var startToken = CurrentToken;
         
@@ -19,7 +19,7 @@ public partial class Parser
         Match(Token.GreaterThan);
 
         return WithSourceRange(
-            new ExtensionTypeReferenceExpression(identifierToken),
+            new ExtensionTypeNode(identifierToken),
             startToken,
             endToken
         );

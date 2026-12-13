@@ -2,6 +2,7 @@ namespace EVIL.SVM.TranslationEngine;
 
 using EVIL.Core.Grammar;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 
 public partial class Compiler
@@ -9,7 +10,7 @@ public partial class Compiler
     protected override void Visit(TypeOfExpression typeOfExpression)
     {
         if (!typeOfExpression.IsNative
-            && typeOfExpression.Target is ExtensionTypeReferenceExpression extensionTypeReference)
+            && typeOfExpression.Target is ExtensionTypeNode extensionTypeReference)
         {
             var stringId = Chunk.StringPool.FetchOrAdd(
                 extensionTypeReference.Name

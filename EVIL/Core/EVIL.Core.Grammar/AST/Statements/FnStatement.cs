@@ -6,14 +6,14 @@ using EVIL.Core.Grammar.AST.Miscellaneous;
 public sealed class FnStatement : Statement
 {
     public IdentifierNode Identifier { get; }
-    public AttributeList? AttributeList { get; }
+    public AttributeListNode? AttributeList { get; }
     public ParameterList? ParameterList { get; }
     public Statement Statement { get; }
     public bool IsLocalDefinition { get; }
 
     public FnStatement(
         IdentifierNode identifier,
-        AttributeList? attributeList,
+        AttributeListNode? attributeList,
         ParameterList? parameterList,
         Statement statement,
         bool isLocalDefinition)

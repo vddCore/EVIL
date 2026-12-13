@@ -2,6 +2,7 @@ namespace EVIL.SVM.TranslationEngine;
 
 using System.Linq;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 
 public partial class Compiler
@@ -22,7 +23,7 @@ public partial class Compiler
             {
                 foreach (var expr in tableExpression.Initializers)
                 {
-                    var kvpe = (KeyValuePairExpression)expr;
+                    var kvpe = (KeyValuePairNode)expr;
                     
                     Visit(kvpe.ValueNode);
                     Visit(kvpe.KeyNode);
@@ -43,7 +44,7 @@ public partial class Compiler
                     {
                         Visit(spread);
                     }
-                    else if (expr is KeyValuePairExpression kvpe)
+                    else if (expr is KeyValuePairNode kvpe)
                     {
                         Visit(kvpe.ValueNode);
                         Visit(kvpe.KeyNode);

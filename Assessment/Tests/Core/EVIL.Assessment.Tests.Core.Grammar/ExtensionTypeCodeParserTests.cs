@@ -3,6 +3,7 @@ namespace EVIL.Assessment.Tests.Core.Grammar;
 using EVIL.Core.Grammar;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.Core.Grammar.AST.Statements;
 using NUnit.Framework;
 using Shouldly;
@@ -75,7 +76,7 @@ public class ExtensionTypeCodeParserTests : ParserTestBase
         var statement = program.Statements[0].ShouldBeOfType<ExpressionStatement>();
         var expression = statement.Expression.ShouldBeOfType<TypeOfExpression>();
 
-        expression.Target.ShouldBeOfType<ExtensionTypeReferenceExpression>()
+        expression.Target.ShouldBeOfType<ExtensionTypeNode>()
             .Name.ShouldBe("SomeExtensionName");
     }
 

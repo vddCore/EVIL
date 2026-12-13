@@ -9,7 +9,7 @@ using EVIL.Core.Lexical;
 
 public partial class Parser
 {
-    private ArgumentList ArgumentList()
+    private ArgumentListNode ArgumentList()
     {
         SourceLocation location;
         
@@ -77,7 +77,7 @@ public partial class Parser
         Match(Token.RParenthesis);
 
         return WithSourceRange(
-            new ArgumentList(
+            new ArgumentListNode(
                 arguments,
                 isVariadic
             ) { Location = location },

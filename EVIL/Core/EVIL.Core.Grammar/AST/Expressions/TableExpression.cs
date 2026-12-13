@@ -5,10 +5,10 @@ using EVIL.Core.Grammar.AST.Base;
 
 public sealed class TableExpression : Expression
 {
-    public List<Expression> Initializers { get; }
+    public List<AstNode> Initializers { get; }
     public bool Keyed { get; }
 
-    public TableExpression(List<Expression> initializers, bool keyed)
+    public TableExpression(List<AstNode> initializers, bool keyed)
     {
         Initializers = initializers;
         Keyed = keyed;

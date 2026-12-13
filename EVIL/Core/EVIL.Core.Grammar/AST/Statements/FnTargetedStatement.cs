@@ -8,7 +8,7 @@ public class FnTargetedStatement : Statement
 {
     public AstNode PrimaryTarget { get; }
     public IdentifierNode SecondaryIdentifier { get; }
-    public AttributeList? AttributeList { get; }
+    public AttributeListNode? AttributeList { get; }
     public ParameterList? ParameterList { get; }
     public Statement InnerStatement { get; }
 
@@ -17,7 +17,7 @@ public class FnTargetedStatement : Statement
     public FnTargetedStatement(
         AstNode primaryTarget,
         IdentifierNode secondaryIdentifier,
-        AttributeList? attributeList,
+        AttributeListNode? attributeList,
         ParameterList? parameterList,
         Statement innerStatement)
     {

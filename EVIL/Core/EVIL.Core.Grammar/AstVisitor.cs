@@ -65,9 +65,9 @@ public abstract class AstVisitor
     }
 
     public abstract void Visit(ProgramNode programNode);
-    protected abstract void Visit(AttributeList attributeList);
+    protected abstract void Visit(AttributeListNode attributeList);
     protected abstract void Visit(ParameterList parameterList);
-    protected abstract void Visit(ArgumentList argumentList);
+    protected abstract void Visit(ArgumentListNode argumentList);
     protected abstract void Visit(BlockStatement blockStatement);
     protected abstract void Visit(ConditionalExpression conditionalExpression);
     protected abstract void Visit(CoalescingExpression coalescingExpression);
@@ -123,7 +123,7 @@ public abstract class AstVisitor
     protected virtual void Visit(IdentifierNode identifierNode) { }
     protected virtual void Visit(DiagnosticNode diagnosticNode) { }
     protected virtual void Visit(ParameterNode parameterNode) { }
-    protected virtual void Visit(KeyValuePairExpression keyValuePairExpression) { }
-    protected virtual void Visit(ExtensionTypeReferenceExpression extensionTypeReferenceExpression) { }
+    protected virtual void Visit(KeyValuePairNode keyValuePairNode) { }
+    protected virtual void Visit(ExtensionTypeNode extensionTypeNode) { }
     protected virtual void Visit(ByArmNode byArmNode) { }
 }

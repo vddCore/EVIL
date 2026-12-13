@@ -4,9 +4,11 @@ using EVIL.Core.Grammar.AST.Miscellaneous;
 
 public partial class Compiler
 {
-    protected override void Visit(AttributeList attributeList)
+    protected override void Visit(AttributeListNode attributeList)
     {
-        foreach (var attr in attributeList.Attributes)
-            Visit(attr);
+        for (var i = 0; i < attributeList.Attributes.Count; i++)
+        {
+            Visit(attributeList.Attributes[i]);
+        }
     }
 }

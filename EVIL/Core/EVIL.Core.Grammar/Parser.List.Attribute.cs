@@ -6,7 +6,7 @@ using EVIL.Core.Lexical;
 
 public partial class Parser
 {
-    private AttributeList AttributeList()
+    private AttributeListNode AttributeList()
     {
         if (_functionDescent > 0)
         {
@@ -31,7 +31,7 @@ public partial class Parser
             
         Match(Token.RBracket);
 
-        return new AttributeList(
+        return new AttributeListNode(
             attributes
         ) { Location = location };
     }

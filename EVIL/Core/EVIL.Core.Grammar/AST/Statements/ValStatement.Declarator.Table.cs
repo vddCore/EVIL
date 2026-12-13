@@ -6,10 +6,10 @@ using EVIL.Core.Grammar.AST.Miscellaneous;
 
 public sealed class TablePatternValDeclarator : ValDeclarator
 {
-    public IReadOnlyList<TablePatternField> Fields { get; }
+    public IReadOnlyList<TablePatternFieldNode> Fields { get; }
 
     public TablePatternValDeclarator(
-        IReadOnlyList<TablePatternField> fields,
+        IReadOnlyList<TablePatternFieldNode> fields,
         Expression initializer
     ) : base(initializer)
     {

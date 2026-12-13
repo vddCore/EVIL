@@ -6,12 +6,12 @@ using EVIL.Core.Grammar.AST.Miscellaneous;
 public sealed class InvocationExpression : Expression
 {
     public Expression Callee { get; }
-    public ArgumentList ArgumentList { get; }
+    public ArgumentListNode ArgumentList { get; }
     public bool IsConditional { get; }
 
     public InvocationExpression(
         Expression callee,
-        ArgumentList argumentList,
+        ArgumentListNode argumentList,
         bool isConditional = false)
     {
         Callee = callee;

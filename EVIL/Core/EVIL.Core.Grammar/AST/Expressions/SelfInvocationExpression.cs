@@ -7,13 +7,13 @@ public sealed class SelfInvocationExpression : Expression
 {
     public Expression Indexable { get; }
     public IdentifierNode Identifier { get; }
-    public ArgumentList ArgumentList { get; }
+    public ArgumentListNode ArgumentList { get; }
     public bool IsConditional { get; }
 
     public SelfInvocationExpression(
         Expression indexable, 
         IdentifierNode identifier, 
-        ArgumentList argumentList,
+        ArgumentListNode argumentList,
         bool isConditional = false)
     {
         Indexable = indexable;

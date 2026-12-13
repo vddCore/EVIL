@@ -5,6 +5,7 @@ using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.Core.Lexical;
 
 public partial class Parser
@@ -179,7 +180,7 @@ public partial class Parser
                         invert = true;
                     }
 
-                    ExtensionTypeReferenceExpression? extensionTypeReference = null;
+                    ExtensionTypeNode? extensionTypeReference = null;
                     TypeCodeConstant typeCodeConstant;
 
                     if (CurrentToken.Type == TokenType.ExtensionTypeCode

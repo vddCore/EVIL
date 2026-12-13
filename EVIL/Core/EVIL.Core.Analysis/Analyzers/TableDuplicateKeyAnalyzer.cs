@@ -6,6 +6,7 @@ using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 
 public sealed class TableDuplicateKeyAnalyzer : IDiagnosticAnalyzer
 {
@@ -29,7 +30,7 @@ public sealed class TableDuplicateKeyAnalyzer : IDiagnosticAnalyzer
 
         foreach (var init in context.Node.Initializers)
         {
-            if (init is KeyValuePairExpression kvp && TryGetKeyName(kvp.KeyNode, out var keyName))
+            if (init is KeyValuePairNode kvp && TryGetKeyName(kvp.KeyNode, out var keyName))
             {
                 if (!seenKeys.Add(keyName))
                 {
@@ -44,7 +45,7 @@ public sealed class TableDuplicateKeyAnalyzer : IDiagnosticAnalyzer
         }
     }
 
-    private static bool TryGetKeyName(Expression keyNode, out string keyName)
+    private static bool TryGetKeyName(AstNode keyNode, out string keyName)
     {
         switch (keyNode)
         {

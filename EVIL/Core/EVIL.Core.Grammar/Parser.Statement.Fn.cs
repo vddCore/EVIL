@@ -11,7 +11,7 @@ public partial class Parser
 {
     private Statement FnStatement()
     {
-        AttributeList? attributeList = null;
+        AttributeListNode? attributeList = null;
 
         while (CurrentToken == Token.AttributeList)
         {

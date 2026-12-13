@@ -7,13 +7,13 @@ using EVIL.Core.Grammar.AST.Miscellaneous;
 public sealed class FnIndexedStatement : Statement
 {
     public IndexerExpression Indexer { get; }
-    public AttributeList? AttributeList { get; }
+    public AttributeListNode? AttributeList { get; }
     public ParameterList? ParameterList { get; }
     public Statement InnerStatement { get; }
         
     public FnIndexedStatement(
         IndexerExpression indexer,
-        AttributeList? attributeList,
+        AttributeListNode? attributeList,
         ParameterList? parameterList,
         Statement innerStatement)
     {

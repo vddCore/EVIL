@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Constants;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.Core.Lexical;
 
 public partial class Parser
@@ -12,7 +13,7 @@ public partial class Parser
     {
         var openingToken = CurrentToken;
         var location = Match(Token.LBrace);
-        var initializers = new List<Expression>();
+        var initializers = new List<AstNode>();
 
         var keyed = false;
 
@@ -95,7 +96,7 @@ public partial class Parser
                     }
 
                     initializers.Add(
-                        new KeyValuePairExpression(
+                        new KeyValuePairNode(
                             key,
                             value
                         )

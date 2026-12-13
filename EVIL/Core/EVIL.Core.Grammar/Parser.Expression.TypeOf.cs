@@ -1,5 +1,6 @@
 ﻿namespace EVIL.Core.Grammar;
 
+using EVIL.Core.Grammar.AST.Base;
 using EVIL.Core.Grammar.AST.Expressions;
 using EVIL.Core.Lexical;
 
@@ -18,7 +19,7 @@ public partial class Parser
         
         Match(Token.LParenthesis);
         
-        var target = !isNative
+        AstNode target = !isNative
                   && CurrentToken.Type == TokenType.ExtensionTypeCode
                   && _lexer.PeekToken(1).Type == TokenType.LessThan
             ? ParseExtensionTypeReference()

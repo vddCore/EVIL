@@ -127,7 +127,7 @@ public partial class Parser
     private TablePatternValDeclarator TablePatternValDeclarator()
     {
         var location = Match(Token.LBrace);
-        var fields = new List<TablePatternField>();
+        var fields = new List<TablePatternFieldNode>();
         var names = new HashSet<string>(StringComparer.Ordinal);
         var keys = new HashSet<string>(StringComparer.Ordinal);
 
@@ -208,7 +208,7 @@ public partial class Parser
             }
 
             fields.Add(
-                new TablePatternField(
+                new TablePatternFieldNode(
                     bindingNode,
                     key
                 )

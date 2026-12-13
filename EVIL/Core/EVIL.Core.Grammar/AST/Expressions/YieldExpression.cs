@@ -15,7 +15,7 @@ public sealed class YieldExpression : Expression
         _ => Invocation
     };
 
-    public ArgumentList ArgumentList => Invocation switch
+    public ArgumentListNode ArgumentList => Invocation switch
     {
         InvocationExpression inv => inv.ArgumentList,
         SelfInvocationExpression self => self.ArgumentList,

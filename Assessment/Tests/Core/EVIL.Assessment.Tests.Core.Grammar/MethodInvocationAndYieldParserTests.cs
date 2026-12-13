@@ -72,7 +72,7 @@ public class MethodInvocationAndYieldParserTests : ParserTestBase
         var program = BuildProgramTree("val t = { act: self::fn(x) -> x + 1 };");
         var valStmt = program.Statements[0].ShouldBeOfType<ValStatement>();
         var table = valStmt.Definitions.Values.First()!.ShouldBeOfType<TableExpression>();
-        var kvp = table.Initializers[0].ShouldBeOfType<KeyValuePairExpression>();
+        var kvp = table.Initializers[0].ShouldBeOfType<KeyValuePairNode>();
         kvp.ValueNode.ShouldBeOfType<SelfFnExpression>();
     }
 

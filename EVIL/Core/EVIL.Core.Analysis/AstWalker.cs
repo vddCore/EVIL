@@ -205,7 +205,7 @@ public class AstWalker : AstVisitor
     {
     }
 
-    protected override void Visit(AttributeList attributeList)
+    protected override void Visit(AttributeListNode attributeList)
     {
         foreach (var attr in attributeList.Attributes)
         {
@@ -237,7 +237,7 @@ public class AstWalker : AstVisitor
         }
     }
 
-    protected override void Visit(ArgumentList argumentList)
+    protected override void Visit(ArgumentListNode argumentList)
     {
         foreach (var arg in argumentList.Arguments)
         {
@@ -387,7 +387,7 @@ public class AstWalker : AstVisitor
     {
     }
 
-    protected override void Visit(ExtensionTypeReferenceExpression extensionTypeReferenceExpression)
+    protected override void Visit(ExtensionTypeNode extensionTypeNode)
     {
     }
 
@@ -468,10 +468,10 @@ public class AstWalker : AstVisitor
     {
     }
 
-    protected override void Visit(KeyValuePairExpression keyValuePairExpression)
+    protected override void Visit(KeyValuePairNode keyValuePairNode)
     {
-        Visit(keyValuePairExpression.KeyNode);
-        Visit(keyValuePairExpression.ValueNode);
+        Visit(keyValuePairNode.KeyNode);
+        Visit(keyValuePairNode.ValueNode);
     }
 
     protected override void Visit(TableSpreadExpression tableSpreadExpression)

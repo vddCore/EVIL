@@ -4,10 +4,10 @@ using EVIL.Core.Grammar.AST.Base;
 
 public sealed class TypeOfExpression : Expression
 {
-    public Expression Target { get; }
+    public AstNode Target { get; }
     public bool IsNative { get; }
 
-    public TypeOfExpression(Expression target, bool isNative)
+    public TypeOfExpression(AstNode target, bool isNative)
     {
         Target = target;
         IsNative = isNative;

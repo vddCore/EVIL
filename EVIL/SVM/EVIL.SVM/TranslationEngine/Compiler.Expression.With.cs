@@ -2,6 +2,7 @@
 
 using EVIL.Core.Diagnostics;
 using EVIL.Core.Grammar.AST.Expressions;
+using EVIL.Core.Grammar.AST.Miscellaneous;
 using EVIL.SVM.ExecutionEngine.Diagnostics;
 
 public partial class Compiler
@@ -29,7 +30,7 @@ public partial class Compiler
             {
                 Visit(spread);
             }
-            else if (initializers[i] is KeyValuePairExpression kvp)
+            else if (initializers[i] is KeyValuePairNode kvp)
             {
                 Visit(kvp.ValueNode);
                 Visit(kvp.KeyNode);

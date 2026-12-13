@@ -3,11 +3,11 @@
 using System.Collections.Generic;
 using EVIL.Core.Grammar.AST.Base;
 
-public sealed class AttributeList : AstNode
+public sealed class AttributeListNode : AstNode
 {
     public List<AttributeNode> Attributes { get; }
 
-    public AttributeList(List<AttributeNode> attributes)
+    public AttributeListNode(List<AttributeNode> attributes)
     {
         Attributes = attributes;
         Reparent(Attributes);
